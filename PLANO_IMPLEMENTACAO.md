@@ -78,6 +78,7 @@ ai_litreview_desktop/
 │   ├── alr-sources/    IEEE, Scopus, OpenAlex, PubMed; busca de PDFs de acesso aberto
 │   ├── alr-pdf/        PDF → Markdown, localização de evidências no texto
 │   ├── alr-io/         BibTeX/RIS/Excel/CSV, exportações XLSX, JSON de projeto
+│   ├── alr-config/     configurações do app (settings.json), projetos recentes, chaves no cofre do SO
 │   ├── alr-jobs/       executor: fila persistida, concorrência, cancelamento, progresso
 │   └── alr-sync/       cliente da API de sincronização com a web: autenticação,
 │                       pull/push de alterações, arquivos, conflitos
@@ -231,6 +232,7 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Layout base: menu lateral do projeto, menu "Etapas da revisão", espaço reservado para o indicador de sincronização.
 - Configurações: chaves no cofre do SO, URL do Ollama, e-mail de contato. As Configurações são organizadas em seções para receber **Servidor web** na Fase 8; na v1 essa seção não aparece.
 - **Entrega:** app instala e abre nos dois sistemas, cria projeto vazio.
+- **Estado (2026-12-07):** implementada e verificada no Windows 11: criar, abrir e fechar projeto, informações gerais do projeto, recentes, configurações, chaves no Gerenciador de Credenciais, interface em pt-BR e inglês, instaladores NSIS e MSI gerados. Pendências: rodar o CI no GitHub e testar no Linux (compilação, cofre Secret Service, AppImage/deb/rpm); fallback de chaves em arquivo cifrado quando não há cofre no Linux; instalador MSI só em inglês.
 
 ### Fase 1 — Planejamento (2–3 semanas)
 - Protocolo, RQs, ICs, ECs, strings de busca (com base de API vinculada).

@@ -1,0 +1,118 @@
+//! AI LitReview Desktop: janela Tauri e comandos.
+
+mod commands;
+mod error;
+mod state;
+
+use alr_config::{ConfigStore, KeyringStore};
+use directories::ProjectDirs;
+use tauri::{Manager, RunEvent};
+use tracing_subscriber::{fmt, prelude::*, EnvFilter};
+
+use crate::state::{AppState, Paths};
+
+pub fn run() {
+    let paths = match app_paths() {
+        Some(p) => p,
+        None => {
+            eprintln!("não foi possível determinar a pasta de configuração do usuário");
+            std::process::exit(1);
+        }
+    };
+    // O guard mantém o log em arquivo gravando até o fim do processo.
+    let _log_guard = init_logging(&paths);
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        "AI LitReview iniciando"
+    );
+
+    let config = match ConfigStore::load(&paths.config_dir) {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!(error = %e, "não foi possível carregar as configurações");
+            eprintln!("não foi possível carregar as configurações: {e}");
+            std::process::exit(1);
+        }
+    };
+    let state = AppState::new(paths, config, Box::new(KeyringStore));
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::get_settings,
+            commands::save_settings,
+            commands::set_secret,
+            commands::delete_secret,
+            commands::list_recent,
+            commands::forget_recent,
+            commands::create_project,
+            commands::open_project,
+            commands::close_project,
+            commands::current_project,
+            commands::update_project_info,
+        ])
+        .build(tauri::generate_context!());
+
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            tracing::error!(error = %e, "falha ao iniciar a janela");
+            std::process::exit(1);
+        }
+    };
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            // Fecha o banco com checkpoint do WAL antes de sair.
+            let state = handle.state::<AppState>();
+            tauri::async_runtime::block_on(state.close_project());
+            tracing::info!("AI LitReview encerrado");
+        }
+    });
+}
+
+/// Windows: `%APPDATA%\AILitReview\config` e `%LOCALAPPDATA%\AILitReview\data\logs`.
+/// Linux: `~/.config/ailitreview` e `~/.local/share/ailitreview/logs`.
+fn app_paths() -> Option<Paths> {
+    let dirs = ProjectDirs::from("", "", "AILitReview")?;
+    Some(Paths {
+        config_dir: dirs.config_dir().to_path_buf(),
+        log_dir: dirs.data_local_dir().join("logs"),
+    })
+}
+
+fn init_logging(paths: &Paths) -> Option<tracing_appender::non_blocking::WorkerGuard> {
+    let filter = EnvFilter::try_from_env("ALR_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+
+    let file_layer = std::fs::create_dir_all(&paths.log_dir).ok().and_then(|()| {
+        tracing_appender::rolling::Builder::new()
+            .rotation(tracing_appender::rolling::Rotation::DAILY)
+            .filename_prefix("ailitreview")
+            .filename_suffix("log")
+            .max_log_files(14)
+            .build(&paths.log_dir)
+            .ok()
+    });
+
+    match file_layer {
+        Some(appender) => {
+            let (writer, guard) = tracing_appender::non_blocking(appender);
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt::layer().with_writer(std::io::stderr))
+                .with(fmt::layer().with_ansi(false).with_writer(writer))
+                .init();
+            Some(guard)
+        }
+        None => {
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt::layer().with_writer(std::io::stderr))
+                .init();
+            None
+        }
+    }
+}
