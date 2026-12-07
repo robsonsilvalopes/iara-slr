@@ -34,6 +34,9 @@ pub enum StoreError {
     #[error(transparent)]
     Exchange(#[from] alr_domain::exchange::ExchangeError),
 
+    #[error(transparent)]
+    Study(#[from] alr_domain::studies::StudyError),
+
     #[error("o item não existe ou foi apagado")]
     NotFound,
 

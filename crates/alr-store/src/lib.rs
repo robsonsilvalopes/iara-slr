@@ -18,6 +18,7 @@ mod folder;
 mod outbox;
 mod planning;
 mod store;
+mod studies;
 mod time;
 
 pub use error::StoreError;
@@ -26,3 +27,8 @@ pub use folder::{folder_name_for, is_project_folder, PROJECT_EXTENSION};
 pub use outbox::{OutboxEntry, OutboxOp};
 pub use planning::templates_of;
 pub use store::{Actor, ProjectStore, FORMAT};
+pub use studies::{
+    AssignedPdf, AutoDuplicatesResult, BulkPdfResult, CriteriaPhase, DuplicateMatch, IncludedStudy,
+    SortKey, StatusFilter, StudyCriteria, StudyImport, StudyPage, StudyQuery, UnassignedPdf,
+    DUPLICATE_CRITERION,
+};

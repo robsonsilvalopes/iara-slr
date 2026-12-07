@@ -5,16 +5,18 @@
   import type { MessageKey } from "../i18n/pt-BR";
   import type { NumberedKind, ProjectView, StepGroup, StepStatus } from "../lib/types";
   import ExchangeDialog from "../lib/ExchangeDialog.svelte";
+  import Duplicates from "./Duplicates.svelte";
   import NumberedList from "./NumberedList.svelte";
   import ProjectInfoForm from "./ProjectInfoForm.svelte";
   import PromptTemplates from "./PromptTemplates.svelte";
   import QuestionFramework from "./QuestionFramework.svelte";
   import SearchStrings from "./SearchStrings.svelte";
+  import Studies from "./Studies.svelte";
 
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 1;
+  const CURRENT_PHASE = 2;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
     researchQuestions: "researchQuestion",
@@ -54,6 +56,11 @@
         return d.counts
           .map(([type, n]) => `${t(`templateType.${type}` as MessageKey)}: ${n}`)
           .join(" · ");
+      case "duplicates":
+        if (d.total === 0) return t("status.noStudies");
+        return d.unclassified > 0
+          ? t("status.duplicatesPending", { count: d.unclassified })
+          : t("status.duplicatesDone", { count: d.removed });
       case "notYetAvailable":
         return t("project.phaseSoon", { phase: step.availableInPhase });
     }
@@ -118,6 +125,10 @@
         <NumberedList kind={numbered[app.step]!} />
       {:else if app.step === "promptTemplates"}
         <PromptTemplates {project} />
+      {:else if app.step === "studies"}
+        <Studies />
+      {:else if app.step === "duplicates"}
+        <Duplicates />
       {/if}
     {/key}
   </section>

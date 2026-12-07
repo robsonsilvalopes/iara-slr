@@ -18,7 +18,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 alr-config.workspace = true
 alr-domain.workspace = true
+alr-io.workspace = true
 alr-store.workspace = true
+chrono.workspace = true
 directories.workspace = true
 serde.workspace = true
 serde_json.workspace = true

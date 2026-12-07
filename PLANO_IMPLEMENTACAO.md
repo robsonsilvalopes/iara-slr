@@ -256,6 +256,15 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Remoção de duplicados.
 - Busca em IEEE, Scopus, OpenAlex, PubMed com "carregar mais / carregar tudo (até 2.000)" e "selecionar os que não estão no projeto".
 - **Entrega:** corpus completo montado no desktop.
+- **Estado (2026-12-07):** dividida em 2a (corpus, PDFs, duplicados), 2b (busca nas APIs) e 2c (PDF → Markdown).
+  - **2a implementada e verificada no Windows 11:**
+    - tabela virtual com busca, filtros e ordenação natural (3.003 estudos sem travar);
+    - importação de CSV/Excel, RIS e BibTeX com prévia, linhas ignoradas e acentos LaTeX;
+    - cadastro e edição manual;
+    - PDFs: anexar/substituir/remover, lote por nome (`S1.pdf`) e associação manual dos que não batem;
+    - tela de duplicados com painel lateral, critérios, "Salvar e próximo", remoção automática (cria o EC "Duplicate Study"), "Incluir os sem decisão" e planilha XLSX dos incluídos.
+  - Os campos do estudo foram renomeados para inglês; o mapa para a web está na migration `0003_studies.sql`.
+  - Pendentes: 2b e 2c.
 
 ### Fase 3 — Executor e clientes de IA (2 semanas)
 - `alr-jobs` (3.4) e `alr-llm`: OpenRouter (catálogo de modelos com cache de 6 h, `reasoning.supported_efforts`, tokens, tokens de raciocínio, custo em USD) e Ollama (`/api/chat`, listar modelos locais).

@@ -6,9 +6,11 @@
     onclose: () => void;
     children: Snippet;
     footer: Snippet;
+    /** Largura máxima em px (padrão 560). */
+    width?: number;
   }
 
-  let { title, onclose, children, footer }: Props = $props();
+  let { title, onclose, children, footer, width = 560 }: Props = $props();
   let dialog: HTMLDialogElement;
 
   $effect(() => {
@@ -19,6 +21,7 @@
 <dialog
   bind:this={dialog}
   aria-label={title}
+  style:--modal-width="{width}px"
   oncancel={(e) => {
     e.preventDefault();
     onclose();
@@ -31,13 +34,19 @@
 
 <style>
   dialog {
-    width: min(560px, calc(100vw - 2rem));
+    width: min(var(--modal-width), calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow);
+  }
+
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
   }
 
   dialog::backdrop {
@@ -55,6 +64,7 @@
   }
 
   .body {
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 1rem;

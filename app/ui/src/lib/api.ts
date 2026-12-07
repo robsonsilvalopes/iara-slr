@@ -1,6 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
+  AutoDuplicatesResult,
+  BulkPdfResult,
+  DuplicateMatch,
+  Study,
+  StudyDetail,
+  StudyFilePreview,
+  StudyImportResult,
+  StudyInput,
+  StudyPage,
+  StudyQuery,
   CommandError,
   CopyableTemplate,
   FrameworkDefinition,
@@ -79,6 +89,29 @@ export const api = {
     invoke<ImportResult>("import_planning", { path, sections }),
   createProjectFromExport: (parent: string, name: string, file: string) =>
     invoke<ImportResult>("create_project_from_export", { parent, name, file }),
+
+  studyPage: (query: StudyQuery) => invoke<StudyPage>("study_page", { query }),
+  studyUuids: (query: StudyQuery) => invoke<string[]>("study_uuids", { query }),
+  studyDatabases: () => invoke<string[]>("study_databases"),
+  getStudy: (uuid: string) => invoke<StudyDetail>("get_study", { uuid }),
+  saveStudy: (uuid: string | null, input: StudyInput) =>
+    invoke<Study>("save_study", { uuid, input }),
+  deleteStudy: (uuid: string) => invoke<void>("delete_study", { uuid }),
+  previewStudyFile: (path: string) => invoke<StudyFilePreview>("preview_study_file", { path }),
+  importStudyFile: (path: string, searchStringUuid: string) =>
+    invoke<StudyImportResult>("import_study_file", { path, searchStringUuid }),
+  attachStudyPdf: (uuid: string, path: string) =>
+    invoke<Study>("attach_study_pdf", { uuid, path }),
+  removeStudyPdf: (uuid: string) => invoke<Study>("remove_study_pdf", { uuid }),
+  openStudyPdf: (uuid: string) => invoke<void>("open_study_pdf", { uuid }),
+  attachPdfsByName: (paths: string[]) => invoke<BulkPdfResult>("attach_pdfs_by_name", { paths }),
+  setDuplicatesDecision: (uuid: string, status: boolean | null, criteria: string[]) =>
+    invoke<Study>("set_duplicates_decision", { uuid, status, criteria }),
+  autoRemoveDuplicates: () => invoke<AutoDuplicatesResult>("auto_remove_duplicates"),
+  includeUnclassified: () => invoke<number>("include_unclassified"),
+  duplicateMatches: (uuid: string) => invoke<DuplicateMatch[]>("duplicate_matches", { uuid }),
+  includedExportPath: () => invoke<string>("included_export_path"),
+  exportIncludedStudies: (path: string) => invoke<number>("export_included_studies", { path }),
 };
 
 export function isCommandError(value: unknown): value is CommandError {

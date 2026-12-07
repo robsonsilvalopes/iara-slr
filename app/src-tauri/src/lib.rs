@@ -4,6 +4,7 @@ mod commands;
 mod error;
 mod planning;
 mod state;
+mod studies;
 
 use alr_config::{ConfigStore, KeyringStore};
 use directories::ProjectDirs;
@@ -75,6 +76,24 @@ pub fn run() {
             planning::import_preview,
             planning::import_planning,
             planning::create_project_from_export,
+            studies::study_page,
+            studies::study_uuids,
+            studies::study_databases,
+            studies::get_study,
+            studies::save_study,
+            studies::delete_study,
+            studies::preview_study_file,
+            studies::import_study_file,
+            studies::attach_study_pdf,
+            studies::remove_study_pdf,
+            studies::open_study_pdf,
+            studies::attach_pdfs_by_name,
+            studies::set_duplicates_decision,
+            studies::auto_remove_duplicates,
+            studies::include_unclassified,
+            studies::duplicate_matches,
+            studies::included_export_path,
+            studies::export_included_studies,
         ])
         .build(tauri::generate_context!());
 

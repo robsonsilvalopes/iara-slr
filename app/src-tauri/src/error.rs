@@ -5,6 +5,7 @@ use alr_config::{ConfigError, SecretError};
 use alr_domain::exchange::ExchangeError;
 use alr_domain::framework::FrameworkError;
 use alr_domain::planning::PlanningError;
+use alr_domain::studies::StudyError;
 use alr_domain::templates::TemplateError;
 use alr_store::StoreError;
 use serde::Serialize;
@@ -66,6 +67,17 @@ impl From<StoreError> for CommandError {
             StoreError::Exchange(e) => match e {
                 ExchangeError::NotAnExport => "notAnExport",
                 ExchangeError::NothingToImport => "nothingToImport",
+            },
+            StoreError::Study(e) => match e {
+                StudyError::NameRequired => "studyNameRequired",
+                StudyError::NameTooLong => "studyNameTooLong",
+                StudyError::CustomIdTooLong => "customIdTooLong",
+                StudyError::InvalidYear => "invalidYear",
+                StudyError::DoiTooLong => "doiTooLong",
+                StudyError::DocumentTypeTooLong => "documentTypeTooLong",
+                StudyError::JournalTooLong => "journalTooLong",
+                StudyError::InvalidLink => "invalidLink",
+                StudyError::LinkTooLong => "linkTooLong",
             },
             StoreError::NotFound => "notFound",
             StoreError::Io(_) => "io",

@@ -79,6 +79,7 @@ export type StepDetail =
   | { kind: "framework"; name: string; pending: number }
   | { kind: "count"; count: number }
   | { kind: "templates"; counts: [TemplateType, number][] }
+  | { kind: "duplicates"; total: number; unclassified: number; removed: number }
   | { kind: "notYetAvailable" };
 
 export interface StepStatus extends ReviewStep {
@@ -245,4 +246,144 @@ export interface ImportResult {
 export interface CommandError {
   code: string;
   message: string;
+}
+
+// ---------------------------------------------------------------- estudos (Fase 2)
+
+export interface Study {
+  uuid: string;
+  customId: string;
+  name: string;
+  year: number | null;
+  authors: string | null;
+  documentType: string | null;
+  journalConference: string | null;
+  tags: string | null;
+  notes: string | null;
+  doi: string | null;
+  keywords: string | null;
+  source: string | null;
+  searchStringUuid: string | null;
+  database: string | null;
+  abstract: string | null;
+  link: string | null;
+  registrationMethod: string | null;
+  duplicatesStatus: boolean | null;
+  initialStatus: boolean | null;
+  finalStatus: boolean | null;
+  extractionStatus: boolean | null;
+  pdfPath: string | null;
+  mdPath: string | null;
+  createdAt: string;
+}
+
+export interface StudyRow {
+  uuid: string;
+  customId: string;
+  name: string;
+  year: number | null;
+  authors: string | null;
+  doi: string | null;
+  link: string | null;
+  database: string | null;
+  duplicatesStatus: boolean | null;
+  initialStatus: boolean | null;
+  finalStatus: boolean | null;
+  hasPdf: boolean;
+  duplicate: boolean;
+}
+
+export interface StudyInput {
+  customId: string | null;
+  name: string;
+  year: number | null;
+  authors: string | null;
+  documentType: string | null;
+  journalConference: string | null;
+  tags: string | null;
+  notes: string | null;
+  doi: string | null;
+  keywords: string | null;
+  source: string | null;
+  abstract: string | null;
+  link: string | null;
+  duplicatesStatus: boolean | null;
+  initialStatus: boolean | null;
+  finalStatus: boolean | null;
+  extractionStatus: boolean | null;
+}
+
+export type StatusFilter = "include" | "exclude" | "na";
+export type SortKey = "customId" | "name" | "year" | "doi" | "database" | "duplicatesStatus";
+
+export interface StudyQuery {
+  search: string;
+  database: string | null;
+  duplicates: StatusFilter | null;
+  hasPdf: boolean | null;
+  onlyFlagged: boolean;
+  sort: SortKey;
+  descending: boolean;
+  offset: number;
+  limit: number;
+}
+
+export interface StudyPage {
+  total: number;
+  filtered: number;
+  offset: number;
+  rows: StudyRow[];
+}
+
+export interface StudyCriteria {
+  inclusion: string[];
+  exclusion: string[];
+}
+
+export interface StudyDetail {
+  study: Study;
+  duplicatesCriteria: StudyCriteria;
+}
+
+export type StudyFileKind = "sheet" | "bibtex" | "ris";
+export type RowIssue = "nameRequired";
+
+export interface RowProblem {
+  row: number;
+  issue: RowIssue;
+}
+
+export interface StudyFilePreview {
+  kind: StudyFileKind;
+  count: number;
+  sample: StudyInput[];
+  problems: RowProblem[];
+  columns: string[];
+}
+
+export interface StudyImportResult {
+  imported: number;
+  skipped: number;
+  problems: RowProblem[];
+}
+
+export interface BulkPdfResult {
+  assigned: { file: string; uuid: string; customId: string; name: string }[];
+  unassigned: { file: string; path: string }[];
+}
+
+export type MatchField = "title" | "link" | "doi";
+
+export interface DuplicateMatch {
+  uuid: string;
+  customId: string;
+  name: string;
+  doi: string | null;
+  link: string | null;
+  fields: MatchField[];
+}
+
+export interface AutoDuplicatesResult {
+  excluded: number;
+  kept: number;
 }

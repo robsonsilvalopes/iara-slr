@@ -4,6 +4,7 @@ members = [
     "crates/alr-domain",
     "crates/alr-store",
     "crates/alr-config",
+    "crates/alr-io",
     "app/src-tauri",
 ]
 
@@ -18,9 +19,11 @@ repository = "https://github.com/robsonsilvalopes/AI_LitReview"
 alr-domain = { path = "crates/alr-domain" }
 alr-store = { path = "crates/alr-store" }
 alr-config = { path = "crates/alr-config" }
+alr-io = { path = "crates/alr-io" }
 
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 directories = "6"
+regex = "1"
 keyring = { version = "3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

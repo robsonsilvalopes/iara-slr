@@ -48,6 +48,11 @@ pub(crate) const TEMPLATES: Entity = Entity::new("templates", "template");
 pub(crate) const QUALITY_QUESTIONS: Entity = Entity::new("quality_questions", "quality_question");
 pub(crate) const QUALITY_OPTIONS: Entity =
     Entity::new("quality_question_options", "quality_question_option");
+pub(crate) const STUDIES: Entity = Entity::new("studies", "study");
+pub(crate) const STUDY_INCLUSION_CRITERIA: Entity =
+    Entity::new("study_inclusion_criteria", "study_inclusion_criterion");
+pub(crate) const STUDY_EXCLUSION_CRITERIA: Entity =
+    Entity::new("study_exclusion_criteria", "study_exclusion_criterion");
 
 /// Colunas e valores, na ordem em que vão para o banco e para a outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;

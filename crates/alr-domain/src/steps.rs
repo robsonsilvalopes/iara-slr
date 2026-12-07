@@ -91,6 +91,13 @@ pub enum StepDetail {
     Templates {
         counts: Vec<(TemplateType, usize)>,
     },
+    /// Classificação na remoção de duplicados.
+    #[serde(rename_all = "camelCase")]
+    Duplicates {
+        total: usize,
+        unclassified: usize,
+        removed: usize,
+    },
     /// A etapa ainda não tem tela nesta versão.
     NotYetAvailable,
 }
@@ -112,6 +119,11 @@ pub struct PlanningCounts {
     pub exclusion_criteria: usize,
     pub search_strings: usize,
     pub templates: HashMap<TemplateType, usize>,
+    pub studies: usize,
+    /// Estudos por `duplicates_status`: incluídos, excluídos e sem classificação.
+    pub duplicates_included: usize,
+    pub duplicates_excluded: usize,
+    pub duplicates_unclassified: usize,
 }
 
 /// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
@@ -153,6 +165,20 @@ pub fn statuses(
                     (
                         per.iter().all(|(_, n)| *n > 0),
                         StepDetail::Templates { counts: per },
+                    )
+                }
+                "studies" => count(counts.studies),
+                "duplicates" => {
+                    let total = counts.duplicates_included
+                        + counts.duplicates_excluded
+                        + counts.duplicates_unclassified;
+                    (
+                        total > 0 && counts.duplicates_unclassified == 0,
+                        StepDetail::Duplicates {
+                            total,
+                            unclassified: counts.duplicates_unclassified,
+                            removed: counts.duplicates_excluded,
+                        },
                     )
                 }
                 _ => (false, StepDetail::NotYetAvailable),

@@ -560,8 +560,13 @@ impl ProjectStore {
             inclusion_criteria: count(&mut conn, "inclusion_criteria").await?,
             exclusion_criteria: count(&mut conn, "exclusion_criteria").await?,
             search_strings: count(&mut conn, "search_strings").await?,
-            templates: HashMap::new(),
+            ..Default::default()
         };
+        let (studies, included, excluded, unclassified) = self.corpus_counts().await?;
+        counts.studies = studies;
+        counts.duplicates_included = included;
+        counts.duplicates_excluded = excluded;
+        counts.duplicates_unclassified = unclassified;
         let per_type: Vec<(String, i64)> = sqlx::query_as(
             "SELECT type, COUNT(*) FROM templates WHERE deleted_at IS NULL GROUP BY type",
         )
