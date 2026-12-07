@@ -2,6 +2,7 @@
 
 mod commands;
 mod error;
+mod planning;
 mod state;
 
 use alr_config::{ConfigStore, KeyringStore};
@@ -53,6 +54,27 @@ pub fn run() {
             commands::close_project,
             commands::current_project,
             commands::update_project_info,
+            planning::list_numbered,
+            planning::save_numbered,
+            planning::delete_numbered,
+            planning::list_search_strings,
+            planning::save_search_string,
+            planning::delete_search_string,
+            planning::template_types,
+            planning::list_templates,
+            planning::save_template,
+            planning::delete_template,
+            planning::copyable_templates,
+            planning::copy_template,
+            planning::framework_definitions,
+            planning::get_framework,
+            planning::save_framework,
+            planning::refresh_project,
+            planning::export_default_path,
+            planning::export_planning,
+            planning::import_preview,
+            planning::import_planning,
+            planning::create_project_from_export,
         ])
         .build(tauri::generate_context!());
 

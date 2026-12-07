@@ -2,6 +2,10 @@
 //! mensagem de detalhe para quando não houver tradução.
 
 use alr_config::{ConfigError, SecretError};
+use alr_domain::exchange::ExchangeError;
+use alr_domain::framework::FrameworkError;
+use alr_domain::planning::PlanningError;
+use alr_domain::templates::TemplateError;
 use alr_store::StoreError;
 use serde::Serialize;
 
@@ -37,6 +41,33 @@ impl From<StoreError> for CommandError {
             StoreError::InvalidFolderName => "invalidFolderName",
             StoreError::Validation(alr_domain::ValidationError::NameRequired) => "nameRequired",
             StoreError::Validation(alr_domain::ValidationError::NameTooLong) => "nameTooLong",
+            // Erros de regra de negócio: a mensagem do próprio erro já diz o que
+            // corrigir, e a UI mostra err.message quando o código não tem tradução.
+            StoreError::Planning(e) => match e {
+                PlanningError::TextRequired => "textRequired",
+                PlanningError::CustomIdTooLong => "customIdTooLong",
+                PlanningError::DatabaseRequired => "databaseRequired",
+                PlanningError::DatabaseTooLong => "databaseTooLong",
+                PlanningError::StringRequired => "searchStringRequired",
+            },
+            StoreError::Template(e) => match e {
+                TemplateError::NameRequired => "templateNameRequired",
+                TemplateError::NameTooLong => "templateNameTooLong",
+                TemplateError::TextRequired => "templateTextRequired",
+            },
+            StoreError::Framework(e) => match e {
+                FrameworkError::UnknownFramework => "unknownFramework",
+                FrameworkError::TooManyElements => "tooManyElements",
+                FrameworkError::InvalidDate => "invalidDate",
+                FrameworkError::DateFromRequired => "dateFromRequired",
+                FrameworkError::DateToRequired => "dateToRequired",
+                FrameworkError::DateOrder => "dateOrder",
+            },
+            StoreError::Exchange(e) => match e {
+                ExchangeError::NotAnExport => "notAnExport",
+                ExchangeError::NothingToImport => "nothingToImport",
+            },
+            StoreError::NotFound => "notFound",
             StoreError::Io(_) => "io",
             StoreError::Database(_) | StoreError::Migration(_) | StoreError::Corrupt(_) => {
                 tracing::error!(error = %err, "erro no banco do projeto");

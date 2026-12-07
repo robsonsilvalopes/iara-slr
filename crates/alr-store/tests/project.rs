@@ -139,7 +139,7 @@ async fn outbox_records_only_changed_fields() {
     let last = outbox.last().unwrap();
     let mut keys: Vec<_> = last.changed_fields.keys().cloned().collect();
     keys.sort();
-    assert_eq!(keys, vec!["area", "qualityAssessment"]);
+    assert_eq!(keys, vec!["area", "quality_assessment"]);
     assert_eq!(last.reviewer_uuid.as_deref(), Some(actor().uuid.as_str()));
     assert_eq!(last.base_rev, None);
 }

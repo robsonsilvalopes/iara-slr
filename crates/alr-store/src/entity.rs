@@ -1,0 +1,248 @@
+//! Inserir, alterar e apagar (com tombstone) linhas das tabelas de domínio, registrando
+//! cada mudança na `sync_outbox` com os nomes das colunas (snake_case) e os valores novos.
+
+use serde_json::{Map, Value};
+use sqlx::sqlite::SqliteArguments;
+use sqlx::{Sqlite, SqliteConnection};
+
+use crate::outbox::{self, OutboxOp};
+use crate::{time, StoreError};
+
+/// Uma tabela com `uuid`, colunas de sincronização e tombstone.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Entity {
+    pub table: &'static str,
+    /// Nome da entidade na `sync_outbox`.
+    pub name: &'static str,
+    /// Colunas TEXT que guardam JSON: o valor vai serializado e volta decodificado.
+    pub json_columns: &'static [&'static str],
+}
+
+impl Entity {
+    const fn new(table: &'static str, name: &'static str) -> Self {
+        Self {
+            table,
+            name,
+            json_columns: &[],
+        }
+    }
+
+    fn is_json(&self, column: &str) -> bool {
+        self.json_columns.contains(&column)
+    }
+}
+
+pub(crate) const PROJECT: Entity = Entity {
+    table: "project",
+    name: "project",
+    json_columns: &["calibration_settings", "question_framework_elements"],
+};
+pub(crate) const RESEARCH_QUESTIONS: Entity =
+    Entity::new("research_questions", "research_question");
+pub(crate) const INCLUSION_CRITERIA: Entity =
+    Entity::new("inclusion_criteria", "inclusion_criterion");
+pub(crate) const EXCLUSION_CRITERIA: Entity =
+    Entity::new("exclusion_criteria", "exclusion_criterion");
+pub(crate) const SEARCH_STRINGS: Entity = Entity::new("search_strings", "search_string");
+pub(crate) const TEMPLATES: Entity = Entity::new("templates", "template");
+pub(crate) const QUALITY_QUESTIONS: Entity = Entity::new("quality_questions", "quality_question");
+pub(crate) const QUALITY_OPTIONS: Entity =
+    Entity::new("quality_question_options", "quality_question_option");
+
+/// Colunas e valores, na ordem em que vão para o banco e para a outbox.
+pub(crate) type Fields = Vec<(&'static str, Value)>;
+
+type Query<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments<'q>>;
+
+fn bind<'q>(query: Query<'q>, entity: &Entity, column: &str, value: &Value) -> Query<'q> {
+    match value {
+        Value::Null => query.bind(None::<String>),
+        Value::Bool(b) => query.bind(*b),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => query.bind(i),
+            None => query.bind(n.as_f64().unwrap_or(0.0)),
+        },
+        Value::String(s) if !entity.is_json(column) => query.bind(s.clone()),
+        other => query.bind(other.to_string()),
+    }
+}
+
+fn as_map(fields: &[(&'static str, Value)]) -> Map<String, Value> {
+    fields
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), v.clone()))
+        .collect()
+}
+
+pub(crate) fn new_uuid() -> String {
+    uuid::Uuid::now_v7().to_string()
+}
+
+/// Insere uma linha nova e devolve o uuid.
+pub(crate) async fn insert(
+    conn: &mut SqliteConnection,
+    entity: Entity,
+    fields: &[(&'static str, Value)],
+    actor: &str,
+) -> Result<String, StoreError> {
+    let uuid = new_uuid();
+    let columns: Vec<&str> = fields.iter().map(|(c, _)| *c).collect();
+    let sql = format!(
+        "INSERT INTO {} (uuid, {}, created_at, updated_at, updated_by) VALUES (?, {}, ?, ?, ?)",
+        entity.table,
+        columns.join(", "),
+        vec!["?"; columns.len()].join(", "),
+    );
+    let now = time::now();
+    let mut query = sqlx::query(&sql).bind(&uuid);
+    for (column, value) in fields {
+        query = bind(query, &entity, column, value);
+    }
+    query
+        .bind(&now)
+        .bind(&now)
+        .bind(actor)
+        .execute(&mut *conn)
+        .await?;
+    outbox::record(
+        conn,
+        entity.name,
+        &uuid,
+        OutboxOp::Insert,
+        &as_map(fields),
+        None,
+        actor,
+    )
+    .await?;
+    Ok(uuid)
+}
+
+/// Iguais para o banco: o SQLite guarda booleanos como 0/1 e pode devolver 2.0 como 2.
+fn same(stored: &Value, new: &Value) -> bool {
+    match (stored, new) {
+        (Value::Number(n), Value::Bool(b)) => n.as_i64() == Some(i64::from(*b)),
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        (a, b) => a == b,
+    }
+}
+
+/// Altera só as colunas que mudaram. Devolve `false` se nada mudou.
+pub(crate) async fn update(
+    conn: &mut SqliteConnection,
+    entity: Entity,
+    uuid: &str,
+    fields: &[(&'static str, Value)],
+    actor: &str,
+) -> Result<bool, StoreError> {
+    let pairs: Vec<String> = fields
+        .iter()
+        .map(|(c, _)| {
+            if entity.is_json(c) {
+                format!("'{c}', json({c})")
+            } else {
+                format!("'{c}', {c}")
+            }
+        })
+        .collect();
+    let sql = format!(
+        "SELECT json_object({}), server_rev FROM {} WHERE uuid = ? AND deleted_at IS NULL",
+        pairs.join(", "),
+        entity.table
+    );
+    let (current, server_rev): (String, Option<i64>) = sqlx::query_as(&sql)
+        .bind(uuid)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(StoreError::NotFound)?;
+    let current: Map<String, Value> = serde_json::from_str(&current)?;
+
+    let changed: Vec<(&'static str, Value)> = fields
+        .iter()
+        .filter(|(c, v)| !same(current.get(*c).unwrap_or(&Value::Null), v))
+        .cloned()
+        .collect();
+    if changed.is_empty() {
+        return Ok(false);
+    }
+
+    let sets: Vec<String> = changed.iter().map(|(c, _)| format!("{c} = ?")).collect();
+    let sql = format!(
+        "UPDATE {} SET {}, updated_at = ?, updated_by = ? WHERE uuid = ?",
+        entity.table,
+        sets.join(", ")
+    );
+    let mut query = sqlx::query(&sql);
+    for (column, value) in &changed {
+        query = bind(query, &entity, column, value);
+    }
+    query
+        .bind(time::now())
+        .bind(actor)
+        .bind(uuid)
+        .execute(&mut *conn)
+        .await?;
+    outbox::record(
+        conn,
+        entity.name,
+        uuid,
+        OutboxOp::Update,
+        &as_map(&changed),
+        server_rev,
+        actor,
+    )
+    .await?;
+    Ok(true)
+}
+
+/// Marca a linha como apagada (o tombstone viaja na sincronização).
+pub(crate) async fn soft_delete(
+    conn: &mut SqliteConnection,
+    entity: Entity,
+    uuid: &str,
+    actor: &str,
+) -> Result<(), StoreError> {
+    let server_rev: Option<Option<i64>> = sqlx::query_scalar(&format!(
+        "SELECT server_rev FROM {} WHERE uuid = ? AND deleted_at IS NULL",
+        entity.table
+    ))
+    .bind(uuid)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let server_rev = server_rev.ok_or(StoreError::NotFound)?;
+    let now = time::now();
+    sqlx::query(&format!(
+        "UPDATE {} SET deleted_at = ?, updated_at = ?, updated_by = ? WHERE uuid = ?",
+        entity.table
+    ))
+    .bind(&now)
+    .bind(&now)
+    .bind(actor)
+    .bind(uuid)
+    .execute(&mut *conn)
+    .await?;
+    outbox::record(
+        conn,
+        entity.name,
+        uuid,
+        OutboxOp::Delete,
+        &Map::new(),
+        server_rev,
+        actor,
+    )
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn sqlite_values_compare_with_json() {
+        assert!(same(&json!(1), &json!(true)));
+        assert!(same(&json!(0), &json!(false)));
+        assert!(same(&json!(2), &json!(2.0)));
+        assert!(!same(&json!(null), &json!("")));
+        assert!(same(&json!([1, "a"]), &json!([1, "a"])));
+    }
+}

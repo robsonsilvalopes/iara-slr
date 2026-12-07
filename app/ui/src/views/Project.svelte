@@ -1,22 +1,63 @@
 <script lang="ts">
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { closeProject, showError } from "../lib/app.svelte";
+  import { app, closeProject, showError } from "../lib/app.svelte";
   import { t } from "../i18n/index.svelte";
   import type { MessageKey } from "../i18n/pt-BR";
-  import type { ProjectView, StepGroup } from "../lib/types";
+  import type { NumberedKind, ProjectView, StepGroup, StepStatus } from "../lib/types";
+  import ExchangeDialog from "../lib/ExchangeDialog.svelte";
+  import NumberedList from "./NumberedList.svelte";
   import ProjectInfoForm from "./ProjectInfoForm.svelte";
+  import PromptTemplates from "./PromptTemplates.svelte";
+  import QuestionFramework from "./QuestionFramework.svelte";
+  import SearchStrings from "./SearchStrings.svelte";
 
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 0;
+  const CURRENT_PHASE = 1;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
+  const numbered: Partial<Record<string, NumberedKind>> = {
+    researchQuestions: "researchQuestion",
+    inclusionCriteria: "inclusionCriterion",
+    exclusionCriteria: "exclusionCriterion",
+  };
 
-  let selected = $state("projectInfo");
+  let exchange = $state(false);
 
   const stepsByGroup = $derived(
     groups.map((group) => ({ group, steps: project.steps.filter((s) => s.group === group) })),
   );
+
+  // Se a etapa aberta sumiu (ex.: a avaliação de qualidade foi desligada), volta ao início.
+  $effect(() => {
+    if (!project.steps.some((s) => s.key === app.step)) app.step = "projectInfo";
+  });
+
+  function detailText(step: StepStatus): string {
+    const d = step.detail;
+    switch (d.kind) {
+      case "complete":
+        return t("status.complete");
+      case "missingInfo":
+        return t("status.missingInfo", {
+          fields: d.fields.map((f) => t(`info.${f}` as MessageKey)).join(", "),
+        });
+      case "noFramework":
+        return t("status.noFramework");
+      case "framework":
+        return d.pending > 0
+          ? t("status.frameworkPending", { name: d.name, count: d.pending })
+          : t("status.frameworkDone", { name: d.name });
+      case "count":
+        return t("status.count", { count: d.count });
+      case "templates":
+        return d.counts
+          .map(([type, n]) => `${t(`templateType.${type}` as MessageKey)}: ${n}`)
+          .join(" · ");
+      case "notYetAvailable":
+        return t("project.phaseSoon", { phase: step.availableInPhase });
+    }
+  }
 
   async function showFolder() {
     try {
@@ -37,12 +78,19 @@
             {@const available = step.availableInPhase <= CURRENT_PHASE}
             <li>
               <button
-                class:active={selected === step.key}
+                class:active={app.step === step.key}
                 disabled={!available}
-                title={available ? undefined : t("project.phaseSoon", { phase: step.availableInPhase })}
-                onclick={() => (selected = step.key)}
+                title={detailText(step)}
+                onclick={() => (app.step = step.key)}
               >
-                {t(`step.${step.key}` as MessageKey)}
+                {#if available}
+                  <span
+                    class="mark"
+                    class:done={step.done}
+                    aria-label={step.done ? t("status.done") : t("status.todo")}
+                  >{step.done ? "✓" : ""}</span>
+                {/if}
+                <span>{t(`step.${step.key}` as MessageKey)}</span>
               </button>
             </li>
           {/each}
@@ -52,24 +100,37 @@
 
     <div class="footer">
       <p class="hint">{t("project.pendingChanges", { count: project.pendingChanges })}</p>
+      <button class="btn link" onclick={() => (exchange = true)}>{t("exchange.open")}</button>
       <button class="btn link" onclick={showFolder}>{t("nav.showFolder")}</button>
       <button class="btn link" onclick={closeProject}>{t("nav.closeProject")}</button>
     </div>
   </nav>
 
   <section class="content">
-    {#if selected === "projectInfo"}
-      {#key project.info.uuid}
+    {#key `${project.info.uuid}:${app.step}`}
+      {#if app.step === "projectInfo"}
         <ProjectInfoForm {project} />
-      {/key}
-    {/if}
+      {:else if app.step === "questionFramework"}
+        <QuestionFramework />
+      {:else if app.step === "searchStrings"}
+        <SearchStrings />
+      {:else if numbered[app.step]}
+        <NumberedList kind={numbered[app.step]!} />
+      {:else if app.step === "promptTemplates"}
+        <PromptTemplates {project} />
+      {/if}
+    {/key}
   </section>
 </div>
+
+{#if exchange}
+  <ExchangeDialog {project} onclose={() => (exchange = false)} />
+{/if}
 
 <style>
   .layout {
     display: grid;
-    grid-template-columns: 250px 1fr;
+    grid-template-columns: 260px 1fr;
     height: 100%;
   }
 
@@ -81,6 +142,7 @@
     background: var(--surface);
     border-right: 1px solid var(--border);
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   h3 {
@@ -98,6 +160,9 @@
   }
 
   li button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     width: 100%;
     text-align: left;
     padding: 0.35rem 0.5rem;
@@ -123,6 +188,24 @@
     cursor: default;
   }
 
+  .mark {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid var(--border);
+    border-radius: 50%;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+
+  .mark.done {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: var(--surface);
+  }
+
   .footer {
     margin-top: auto;
     display: flex;
@@ -131,6 +214,11 @@
     gap: 0.25rem;
     padding: 0.5rem;
     border-top: 1px solid var(--border);
+  }
+
+  .footer .btn {
+    white-space: normal;
+    text-align: left;
   }
 
   .content {

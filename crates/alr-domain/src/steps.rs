@@ -1,8 +1,14 @@
-//! Etapas da revisão, na mesma ordem do menu "Review steps" da versão web
-//! (`app/Services/ProjectSteps.php`). A Fase 0 só usa a lista para montar a navegação;
-//! o cálculo de "feito / faltando" vem com as fases de cada etapa.
+//! Etapas da revisão, na ordem do menu "Review steps" da versão web
+//! (`app/Services/ProjectSteps.php`), com o estado de cada uma.
+
+use std::collections::HashMap;
 
 use serde::Serialize;
+
+use crate::framework::ProjectFramework;
+use crate::php;
+use crate::templates::TemplateType;
+use crate::ProjectInfo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,10 +42,10 @@ const fn step(key: &'static str, group: StepGroup, phase: u8) -> ReviewStep {
 pub const REVIEW_STEPS: &[ReviewStep] = &[
     step("projectInfo", StepGroup::Planning, 0),
     step("questionFramework", StepGroup::Planning, 1),
+    step("searchStrings", StepGroup::Planning, 1),
     step("researchQuestions", StepGroup::Planning, 1),
     step("inclusionCriteria", StepGroup::Planning, 1),
     step("exclusionCriteria", StepGroup::Planning, 1),
-    step("searchStrings", StepGroup::Planning, 1),
     step("promptTemplates", StepGroup::Planning, 1),
     step("studies", StepGroup::Conducting, 2),
     step("duplicates", StepGroup::Conducting, 2),
@@ -63,9 +69,156 @@ pub fn steps_for(quality_assessment: bool) -> Vec<ReviewStep> {
         .collect()
 }
 
+/// Detalhe do estado de uma etapa; a interface monta o texto traduzido.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StepDetail {
+    Complete,
+    /// Campos das informações do projeto que faltam.
+    MissingInfo {
+        fields: Vec<&'static str>,
+    },
+    NoFramework,
+    #[serde(rename_all = "camelCase")]
+    Framework {
+        name: &'static str,
+        pending: usize,
+    },
+    Count {
+        count: usize,
+    },
+    /// Templates por tipo; a qualidade só conta com a fase ligada.
+    Templates {
+        counts: Vec<(TemplateType, usize)>,
+    },
+    /// A etapa ainda não tem tela nesta versão.
+    NotYetAvailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StepStatus {
+    #[serde(flatten)]
+    pub step: ReviewStep,
+    pub done: bool,
+    pub detail: StepDetail,
+}
+
+/// Contagens do planejamento usadas pelas etapas.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlanningCounts {
+    pub research_questions: usize,
+    pub inclusion_criteria: usize,
+    pub exclusion_criteria: usize,
+    pub search_strings: usize,
+    pub templates: HashMap<TemplateType, usize>,
+}
+
+/// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
+/// `NotYetAvailable`.
+pub fn statuses(
+    info: &ProjectInfo,
+    framework: &ProjectFramework,
+    counts: &PlanningCounts,
+) -> Vec<StepStatus> {
+    steps_for(info.quality_assessment)
+        .into_iter()
+        .map(|step| {
+            let (done, detail) = match step.key {
+                "projectInfo" => info_status(info),
+                "questionFramework" => match framework.name() {
+                    None => (false, StepDetail::NoFramework),
+                    Some(name) => {
+                        let pending = framework.pending_elements();
+                        (
+                            !framework.elements.is_empty() && pending == 0,
+                            StepDetail::Framework { name, pending },
+                        )
+                    }
+                },
+                "searchStrings" => count(counts.search_strings),
+                "researchQuestions" => count(counts.research_questions),
+                "inclusionCriteria" => count(counts.inclusion_criteria),
+                "exclusionCriteria" => count(counts.exclusion_criteria),
+                "promptTemplates" => {
+                    let kinds: &[TemplateType] = if info.quality_assessment {
+                        &TemplateType::ALL
+                    } else {
+                        &TemplateType::ALL[..3]
+                    };
+                    let per: Vec<_> = kinds
+                        .iter()
+                        .map(|k| (*k, counts.templates.get(k).copied().unwrap_or(0)))
+                        .collect();
+                    (
+                        per.iter().all(|(_, n)| *n > 0),
+                        StepDetail::Templates { counts: per },
+                    )
+                }
+                _ => (false, StepDetail::NotYetAvailable),
+            };
+            StepStatus { step, done, detail }
+        })
+        .collect()
+}
+
+fn count(n: usize) -> (bool, StepDetail) {
+    (n > 0, StepDetail::Count { count: n })
+}
+
+/// Feita com descrição e objetivo; o detalhe lista todos os campos vazios
+/// (a web também trata o texto "Not provided" como vazio).
+fn info_status(info: &ProjectInfo) -> (bool, StepDetail) {
+    let empty = |v: &Option<String>| {
+        v.as_deref()
+            .map(|s| php::trim(s).is_empty() || s == "Not provided")
+            .unwrap_or(true)
+    };
+    let fields: Vec<&'static str> = [
+        ("description", &info.description),
+        ("objective", &info.objective),
+        ("researchTimeInterval", &info.research_time_interval),
+        ("area", &info.area),
+        ("typeOfPublication", &info.type_of_publication),
+    ]
+    .into_iter()
+    .filter(|(_, v)| empty(v))
+    .map(|(k, _)| k)
+    .collect();
+    let has = |v: &Option<String>| v.as_deref().is_some_and(|s| !php::trim(s).is_empty());
+    let done = has(&info.description) && has(&info.objective);
+    let detail = if fields.is_empty() {
+        StepDetail::Complete
+    } else {
+        StepDetail::MissingInfo { fields }
+    };
+    (done, detail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::framework::Element;
+
+    fn info() -> ProjectInfo {
+        ProjectInfo {
+            uuid: "u".into(),
+            name: "RSL".into(),
+            description: Some("d".into()),
+            objective: Some("o".into()),
+            research_time_interval: None,
+            area: Some("Not provided".into()),
+            type_of_publication: Some("Journals".into()),
+            quality_assessment: false,
+            sample_calibration: false,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn status<'a>(all: &'a [StepStatus], key: &str) -> &'a StepStatus {
+        all.iter().find(|s| s.step.key == key).expect("etapa")
+    }
 
     #[test]
     fn quality_step_only_when_enabled() {
@@ -81,5 +234,75 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), REVIEW_STEPS.len());
+    }
+
+    #[test]
+    fn project_info_done_with_description_and_objective() {
+        let all = statuses(
+            &info(),
+            &ProjectFramework::default(),
+            &PlanningCounts::default(),
+        );
+        let s = status(&all, "projectInfo");
+        assert!(s.done);
+        assert_eq!(
+            s.detail,
+            StepDetail::MissingInfo {
+                fields: vec!["researchTimeInterval", "area"]
+            }
+        );
+    }
+
+    #[test]
+    fn framework_done_when_every_element_is_described() {
+        let mut fw = ProjectFramework {
+            framework: Some("pcc".into()),
+            elements: vec![Element {
+                key: "P".into(),
+                label: "Population".into(),
+                description: String::new(),
+                keywords: vec![],
+                not_applicable: false,
+                search: true,
+            }],
+            ..Default::default()
+        };
+        let all = statuses(&info(), &fw, &PlanningCounts::default());
+        assert!(!status(&all, "questionFramework").done);
+        fw.elements[0].description = "Students".into();
+        let all = statuses(&info(), &fw, &PlanningCounts::default());
+        let s = status(&all, "questionFramework");
+        assert!(s.done);
+        assert_eq!(
+            s.detail,
+            StepDetail::Framework {
+                name: "PCC",
+                pending: 0
+            }
+        );
+    }
+
+    #[test]
+    fn templates_need_one_of_each_phase() {
+        let mut counts = PlanningCounts::default();
+        counts.templates.insert(TemplateType::Initial, 2);
+        counts.templates.insert(TemplateType::Final, 1);
+        let all = statuses(&info(), &ProjectFramework::default(), &counts);
+        assert!(!status(&all, "promptTemplates").done);
+        counts.templates.insert(TemplateType::Extraction, 1);
+        let all = statuses(&info(), &ProjectFramework::default(), &counts);
+        assert!(status(&all, "promptTemplates").done);
+
+        let mut with_quality = info();
+        with_quality.quality_assessment = true;
+        let all = statuses(&with_quality, &ProjectFramework::default(), &counts);
+        assert!(
+            !status(&all, "promptTemplates").done,
+            "falta o template de qualidade"
+        );
+        assert_eq!(
+            status(&all, "qualityAssessment").detail,
+            StepDetail::NotYetAvailable
+        );
     }
 }

@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, SqliteConnection, SqlitePool};
 
+use crate::entity::{self, Fields};
 use crate::folder::{self, FolderLock};
 use crate::outbox::{self, OutboxEntry, OutboxOp};
 use crate::{time, StoreError};
@@ -31,8 +32,8 @@ pub struct Actor {
 #[derive(Debug)]
 pub struct ProjectStore {
     root: PathBuf,
-    pool: SqlitePool,
-    actor: Actor,
+    pub(crate) pool: SqlitePool,
+    pub(crate) actor: Actor,
     _lock: FolderLock,
 }
 
@@ -79,7 +80,7 @@ impl ProjectStore {
         .await?;
         upsert_reviewer(&mut tx, &store.actor).await?;
 
-        let uuid = new_uuid();
+        let uuid = entity::new_uuid();
         sqlx::query(
             "INSERT INTO project (id, uuid, name, created_at, updated_at, updated_by) \
              VALUES (1, ?, ?, ?, ?, ?)",
@@ -94,8 +95,8 @@ impl ProjectStore {
 
         let fields = object(json!({
             "name": name,
-            "qualityAssessment": false,
-            "sampleCalibration": false,
+            "quality_assessment": false,
+            "sample_calibration": false,
         }));
         outbox::record(
             &mut tx,
@@ -168,45 +169,20 @@ impl ProjectStore {
 
     /// Altera as informações gerais. Só os campos que mudaram vão para a `sync_outbox`.
     pub async fn update_info(&self, update: ProjectInfoUpdate) -> Result<ProjectInfo, StoreError> {
-        let update = update.normalized()?;
+        let u = update.normalized()?;
         let mut tx = self.pool.begin().await?;
-        let current = read_info(&mut tx).await?;
-        let server_rev = read_server_rev(&mut tx).await?;
-
-        let changed = diff(&current, &update);
-        if changed.is_empty() {
-            return Ok(current);
-        }
-
-        sqlx::query(
-            "UPDATE project SET name = ?, description = ?, objective = ?, \
-             research_time_interval = ?, area = ?, type_of_publication = ?, \
-             quality_assessment = ?, sample_calibration = ?, updated_at = ?, updated_by = ? \
-             WHERE id = 1",
-        )
-        .bind(&update.name)
-        .bind(&update.description)
-        .bind(&update.objective)
-        .bind(&update.research_time_interval)
-        .bind(&update.area)
-        .bind(&update.type_of_publication)
-        .bind(update.quality_assessment)
-        .bind(update.sample_calibration)
-        .bind(time::now())
-        .bind(&self.actor.uuid)
-        .execute(&mut *tx)
-        .await?;
-
-        outbox::record(
-            &mut tx,
-            "project",
-            &current.uuid,
-            OutboxOp::Update,
-            &changed,
-            server_rev,
-            &self.actor.uuid,
-        )
-        .await?;
+        let uuid = read_info(&mut tx).await?.uuid;
+        let fields: Fields = vec![
+            ("name", json!(u.name)),
+            ("description", json!(u.description)),
+            ("objective", json!(u.objective)),
+            ("research_time_interval", json!(u.research_time_interval)),
+            ("area", json!(u.area)),
+            ("type_of_publication", json!(u.type_of_publication)),
+            ("quality_assessment", json!(u.quality_assessment)),
+            ("sample_calibration", json!(u.sample_calibration)),
+        ];
+        entity::update(&mut tx, entity::PROJECT, &uuid, &fields, &self.actor.uuid).await?;
         let info = read_info(&mut tx).await?;
         tx.commit().await?;
         Ok(info)
@@ -303,7 +279,7 @@ async fn upsert_reviewer(conn: &mut SqliteConnection, actor: &Actor) -> Result<(
     }
 }
 
-async fn read_info(conn: &mut SqliteConnection) -> Result<ProjectInfo, StoreError> {
+pub(crate) async fn read_info(conn: &mut SqliteConnection) -> Result<ProjectInfo, StoreError> {
     let row = sqlx::query(&format!(
         "SELECT {PROJECT_COLUMNS} FROM project WHERE id = 1 AND deleted_at IS NULL"
     ))
@@ -326,62 +302,7 @@ async fn read_info(conn: &mut SqliteConnection) -> Result<ProjectInfo, StoreErro
     })
 }
 
-async fn read_server_rev(conn: &mut SqliteConnection) -> Result<Option<i64>, StoreError> {
-    Ok(
-        sqlx::query_scalar("SELECT server_rev FROM project WHERE id = 1")
-            .fetch_one(conn)
-            .await?,
-    )
-}
-
-/// Campos alterados, com o nome usado pela API (camelCase) e o valor novo.
-fn diff(current: &ProjectInfo, update: &ProjectInfoUpdate) -> Map<String, Value> {
-    let mut changed = Map::new();
-    let mut put = |key: &str, old: Value, new: Value| {
-        if old != new {
-            changed.insert(key.to_string(), new);
-        }
-    };
-    put("name", json!(current.name), json!(update.name));
-    put(
-        "description",
-        json!(current.description),
-        json!(update.description),
-    );
-    put(
-        "objective",
-        json!(current.objective),
-        json!(update.objective),
-    );
-    put(
-        "researchTimeInterval",
-        json!(current.research_time_interval),
-        json!(update.research_time_interval),
-    );
-    put("area", json!(current.area), json!(update.area));
-    put(
-        "typeOfPublication",
-        json!(current.type_of_publication),
-        json!(update.type_of_publication),
-    );
-    put(
-        "qualityAssessment",
-        json!(current.quality_assessment),
-        json!(update.quality_assessment),
-    );
-    put(
-        "sampleCalibration",
-        json!(current.sample_calibration),
-        json!(update.sample_calibration),
-    );
-    changed
-}
-
-fn new_uuid() -> String {
-    uuid::Uuid::now_v7().to_string()
-}
-
-fn object(value: Value) -> Map<String, Value> {
+pub(crate) fn object(value: Value) -> Map<String, Value> {
     match value {
         Value::Object(map) => map,
         _ => Map::new(),

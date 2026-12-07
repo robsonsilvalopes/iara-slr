@@ -19,6 +19,8 @@
   let parent = $state(untrack(() => initialParent));
   let error = $state<string | null>(null);
   let busy = $state(false);
+  /** Arquivo de exportação (da web ou do desktop) para começar com o planejamento pronto. */
+  let file = $state<string | null>(null);
 
   // Prévia do nome da pasta; a regra que vale é a do backend (alr-store::folder_name_for).
   const folder = $derived(
@@ -41,13 +43,37 @@
     if (typeof picked === "string") parent = picked;
   }
 
+  async function chooseFile() {
+    const picked = await open({
+      title: t("newProject.fromFileTitle"),
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    });
+    if (typeof picked !== "string") return;
+    error = null;
+    try {
+      const preview = await api.importPreview(picked);
+      if (preview.sections.length === 0) {
+        error = t("error.nothingToImport");
+        return;
+      }
+      file = picked;
+      if (!name.trim() && preview.projectName) name = preview.projectName;
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
   async function create(event: SubmitEvent) {
     event.preventDefault();
     if (!canCreate) return;
     busy = true;
     error = null;
     try {
-      oncreated(await api.createProject(parent, name));
+      oncreated(
+        file
+          ? (await api.createProjectFromExport(parent, name, file)).project
+          : await api.createProject(parent, name),
+      );
     } catch (err) {
       error = errorText(err);
     } finally {
@@ -78,6 +104,17 @@
       {#if folder && parent}
         <small>{t("newProject.willCreate", { folder })}</small>
       {/if}
+    </div>
+    <div class="field">
+      <span>{t("newProject.fromFile")} <small>({t("common.optional")})</small></span>
+      <div class="row">
+        <input type="text" value={file ?? ""} readonly aria-label={t("newProject.fromFile")} />
+        {#if file}
+          <button type="button" class="btn" onclick={() => (file = null)}>{t("common.remove")}</button>
+        {/if}
+        <button type="button" class="btn" onclick={chooseFile}>{t("newProject.choose")}</button>
+      </div>
+      <small>{t("newProject.fromFileHint")}</small>
     </div>
     {#if error}
       <p class="error" role="alert">{error}</p>

@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { errorText, setLanguage } from "../i18n/index.svelte";
-import type { AppInfo, ProjectView, SettingsView } from "./types";
+import type { AppInfo, ProjectView, SearchStringInput, SettingsView } from "./types";
 
 export type View = "home" | "project" | "settings";
 
@@ -13,6 +13,10 @@ interface AppState {
   info: AppInfo | null;
   error: string | null;
   ready: boolean;
+  /** Etapa aberta no projeto. */
+  step: string;
+  /** String de busca vinda dos rascunhos do framework, para a tela de strings abrir preenchida. */
+  draftSearchString: SearchStringInput | null;
 }
 
 export const app = $state<AppState>({
@@ -23,6 +27,8 @@ export const app = $state<AppState>({
   info: null,
   error: null,
   ready: false,
+  step: "projectInfo",
+  draftSearchString: null,
 });
 
 export async function boot(): Promise<void> {
@@ -48,6 +54,7 @@ export function applySettings(settings: SettingsView): void {
 }
 
 export function showProject(project: ProjectView): void {
+  if (app.project?.info.uuid !== project.info.uuid) app.step = "projectInfo";
   app.project = project;
   app.view = "project";
   document.title = `${project.info.name} · AI LitReview`;
@@ -76,4 +83,13 @@ export function leaveSettings(): void {
 export function showError(err: unknown): void {
   console.error(err);
   app.error = errorText(err);
+}
+
+/** Atualiza o estado das etapas depois de uma alteração no planejamento. */
+export async function refreshProject(): Promise<void> {
+  try {
+    app.project = await api.refreshProject();
+  } catch (err) {
+    showError(err);
+  }
 }

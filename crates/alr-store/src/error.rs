@@ -22,6 +22,21 @@ pub enum StoreError {
     #[error(transparent)]
     Validation(#[from] alr_domain::ValidationError),
 
+    #[error(transparent)]
+    Planning(#[from] alr_domain::planning::PlanningError),
+
+    #[error(transparent)]
+    Template(#[from] alr_domain::templates::TemplateError),
+
+    #[error(transparent)]
+    Framework(#[from] alr_domain::framework::FrameworkError),
+
+    #[error(transparent)]
+    Exchange(#[from] alr_domain::exchange::ExchangeError),
+
+    #[error("o item não existe ou foi apagado")]
+    NotFound,
+
     #[error("erro de arquivo: {0}")]
     Io(#[from] std::io::Error),
 

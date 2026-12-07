@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use alr_config::{ReviewerProfile, SecretKey, SettingsUpdate};
-use alr_domain::{steps_for, ProjectInfo, ProjectInfoUpdate, ReviewStep};
+use alr_domain::{ProjectInfo, ProjectInfoUpdate, StepStatus};
 use alr_store::{ProjectStore, StoreError};
 use serde::Serialize;
 use tauri::State;
@@ -59,14 +59,15 @@ pub struct ProjectView {
     path: String,
     info: ProjectInfo,
     pending_changes: i64,
-    steps: Vec<ReviewStep>,
+    /// Etapas visíveis, com o estado de cada uma.
+    steps: Vec<StepStatus>,
 }
 
-async fn project_view(store: &ProjectStore) -> CommandResult<ProjectView> {
+pub(crate) async fn project_view(store: &ProjectStore) -> CommandResult<ProjectView> {
     let info = store.info().await?;
     Ok(ProjectView {
         path: store.root().display().to_string(),
-        steps: steps_for(info.quality_assessment),
+        steps: store.step_statuses().await?,
         pending_changes: store.pending_changes().await?,
         info,
     })
@@ -213,7 +214,10 @@ pub async fn open_project(state: State<'_, AppState>, path: String) -> CommandRe
 }
 
 /// Põe o projeto recém-aberto no lugar do atual (fechando-o) e o registra nos recentes.
-async fn replace_open_project(state: &AppState, store: ProjectStore) -> CommandResult<ProjectView> {
+pub(crate) async fn replace_open_project(
+    state: &AppState,
+    store: ProjectStore,
+) -> CommandResult<ProjectView> {
     let view = project_view(&store).await?;
     let previous = state.project.lock().await.replace(store);
     if let Some(previous) = previous {

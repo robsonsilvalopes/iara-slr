@@ -241,6 +241,13 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Exportar/importar o JSON de planejamento **no mesmo formato da versão web** (compatível nos dois sentidos).
 - Etapas da revisão e estatísticas.
 - **Entrega:** um projeto web pode ter seu planejamento importado no desktop.
+- **Estado (2026-12-07):** implementada e verificada no Windows 11:
+  - telas de framework (com rascunhos por base e "Usar como nova string de busca"), strings de busca, RQs, ICs, ECs e templates por tipo (variáveis clicáveis, "Inserir exemplo", aviso de variável obrigatória, cópia de outro projeto);
+  - exportar e importar o JSON da web, e criar um projeto novo a partir de um arquivo exportado;
+  - menu de etapas com o estado de cada uma.
+  - As questões de qualidade e os limites da calibração já são guardados e viajam no JSON; as telas deles ficam para as Fases 6 e 4.
+  - A ida e volta exportar → importar → exportar tem teste automatizado.
+  - Pendência: importar no desktop um arquivo exportado pela web real e exportar de volta para a web, para confirmar a compatibilidade com dados de produção.
 
 ### Fase 2 — Corpus de estudos (3–4 semanas)
 - Tabela de estudos com filtros (base, fase, calibração, extraído), paginação virtual para milhares de linhas.
