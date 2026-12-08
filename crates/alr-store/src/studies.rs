@@ -181,12 +181,13 @@ const STUDY_COLUMNS: &str = "s.uuid, s.custom_id, s.name, s.year, s.authors, s.d
      s.journal_conference, s.tags, s.notes, s.doi, s.keywords, s.source, \
      ss.uuid, COALESCE(ss.database, NULLIF(s.source, '')), s.abstract, s.link, \
      s.registration_method, s.duplicates_status, s.initial_status, s.final_status, \
-     s.extraction_status, s.pdf_path, s.md_path, s.created_at";
+     s.extraction_status, s.pdf_path, s.md_path, s.created_at, mf.reason";
 
 /// Junta a string de busca vinculada, se ela ainda existir (apagar a string desvincula o
-/// estudo, como o `nullOnDelete` da web).
+/// estudo, como o `nullOnDelete` da web), e a falha de conversão do PDF atual, se houver.
 const STUDY_FROM: &str = "studies s LEFT JOIN search_strings ss \
-     ON ss.uuid = s.search_string_uuid AND ss.deleted_at IS NULL";
+     ON ss.uuid = s.search_string_uuid AND ss.deleted_at IS NULL \
+     LEFT JOIN markdown_failures mf ON mf.study_uuid = s.uuid AND mf.pdf_path = s.pdf_path";
 
 fn read_study(row: &SqliteRow) -> Result<Study, sqlx::Error> {
     Ok(Study {
@@ -214,6 +215,7 @@ fn read_study(row: &SqliteRow) -> Result<Study, sqlx::Error> {
         pdf_path: row.try_get(21)?,
         md_path: row.try_get(22)?,
         created_at: row.try_get(23)?,
+        markdown_error: row.try_get(24)?,
     })
 }
 
@@ -424,7 +426,7 @@ async fn set_criteria(
     Ok(())
 }
 
-fn remove_file(root: &Path, relative: Option<&str>) {
+pub(crate) fn remove_file(root: &Path, relative: Option<&str>) {
     if let Some(rel) = relative {
         let path = root.join(rel);
         if let Err(e) = std::fs::remove_file(&path) {
@@ -749,6 +751,11 @@ impl ProjectStore {
             remove_file(root, new_rel.as_deref());
             return Err(e);
         }
+        // A falha de conversão era do PDF anterior.
+        sqlx::query("DELETE FROM markdown_failures WHERE study_uuid = ?")
+            .bind(uuid)
+            .execute(&mut *conn)
+            .await?;
         remove_file(root, current.pdf_path.as_deref());
         remove_file(root, current.md_path.as_deref());
         get_study(conn, uuid).await

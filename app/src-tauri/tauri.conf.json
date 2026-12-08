@@ -33,6 +33,7 @@
     "copyright": "Copyright (c) 2024-2026 Anderson Deizepe, Katia Romero Felizardo, Roberto Pereira e colaboradores do AI LitReview Desktop",
     "license": "MIT",
     "licenseFile": "../../LICENSE",
+    "resources": ["pdfium/**/*"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

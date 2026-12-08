@@ -274,7 +274,22 @@ export interface Study {
   extractionStatus: boolean | null;
   pdfPath: string | null;
   mdPath: string | null;
+  /** Por que o PDF não virou texto. */
+  markdownError: MarkdownError | null;
   createdAt: string;
+}
+
+export type MarkdownError = "noText" | "encrypted" | "unreadable" | "missing";
+
+/** Situação da extração do texto dos PDFs do projeto (evento `markdown-status`). */
+export interface MarkdownStatus {
+  pending: number;
+  done: number;
+  failed: number;
+  /** Código do estudo em conversão. */
+  current: string | null;
+  /** O conversor (PDFium) não está disponível. */
+  unavailable: boolean;
 }
 
 export interface StudyRow {

@@ -6,6 +6,7 @@ members = [
     "crates/alr-config",
     "crates/alr-io",
     "crates/alr-sources",
+    "crates/alr-pdf",
     "app/src-tauri",
 ]
 
@@ -22,6 +23,7 @@ alr-store = { path = "crates/alr-store" }
 alr-config = { path = "crates/alr-config" }
 alr-io = { path = "crates/alr-io" }
 alr-sources = { path = "crates/alr-sources" }
+alr-pdf = { path = "crates/alr-pdf" }
 
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 directories = "6"

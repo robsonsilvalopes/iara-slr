@@ -223,6 +223,8 @@ pub(crate) async fn replace_open_project(
     if let Some(previous) = previous {
         previous.close().await;
     }
+    // PDFs sem Markdown (de outra versão ou de uma conversão interrompida) entram na fila.
+    state.markdown.wake();
     if let Err(e) = state
         .config()
         .touch_recent(Path::new(&view.path), &view.info.name)

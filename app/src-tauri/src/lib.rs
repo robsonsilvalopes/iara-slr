@@ -2,6 +2,7 @@
 
 mod commands;
 mod error;
+mod markdown;
 mod planning;
 mod search;
 mod state;
@@ -43,6 +44,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(state)
+        .setup(|app| {
+            markdown::spawn(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::get_settings,
@@ -97,6 +102,10 @@ pub fn run() {
             studies::duplicate_matches,
             studies::included_export_path,
             studies::export_included_studies,
+            markdown::markdown_status,
+            markdown::study_markdown,
+            markdown::regenerate_markdown,
+            markdown::retry_markdown_failures,
         ])
         .build(tauri::generate_context!());
 

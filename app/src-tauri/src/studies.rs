@@ -308,8 +308,12 @@ pub async fn attach_study_pdf(
     path: PathBuf,
 ) -> CommandResult<Study> {
     check_pdf(&path)?;
-    let guard = state.project.lock().await;
-    Ok(store_of(&guard)?.attach_pdf(&uuid, &path).await?)
+    let study = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.attach_pdf(&uuid, &path).await?
+    };
+    state.markdown.wake();
+    Ok(study)
 }
 
 #[tauri::command]
@@ -342,8 +346,12 @@ pub async fn attach_pdfs_by_name(
         .into_iter()
         .filter(|p| extension(p) == "pdf")
         .collect();
-    let guard = state.project.lock().await;
-    Ok(store_of(&guard)?.attach_pdfs_by_name(&paths).await?)
+    let result = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.attach_pdfs_by_name(&paths).await?
+    };
+    state.markdown.wake();
+    Ok(result)
 }
 
 // ---------------------------------------------------------------- duplicados

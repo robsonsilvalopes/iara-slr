@@ -5,6 +5,8 @@ use alr_config::{ConfigStore, SecretStore};
 use alr_sources::{SearchClient, SearchError};
 use alr_store::{Actor, ProjectStore};
 
+use crate::markdown::MarkdownQueue;
+
 pub struct Paths {
     pub config_dir: PathBuf,
     pub log_dir: PathBuf,
@@ -18,6 +20,8 @@ pub struct AppState {
     pub project: tokio::sync::Mutex<Option<ProjectStore>>,
     /// Cliente HTTP da busca nas bases, criado no primeiro uso.
     search: OnceLock<SearchClient>,
+    /// Conversão dos PDFs em Markdown, em segundo plano.
+    pub markdown: MarkdownQueue,
 }
 
 impl AppState {
@@ -28,6 +32,7 @@ impl AppState {
             secrets,
             project: tokio::sync::Mutex::new(None),
             search: OnceLock::new(),
+            markdown: MarkdownQueue::default(),
         }
     }
 

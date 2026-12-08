@@ -268,7 +268,12 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
     - crate `alr-sources` (reqwest + rustls/ring, sem OpenSSL nem aws-lc) com IEEE, Scopus (COMPLETE com volta para STANDARD), OpenAlex e PubMed (esearch + efetch), mesmos tamanhos de página, limites e normalização da web;
     - tela "Buscar nas bases": string editável, chaves no cofre do sistema, carregar mais / carregar tudo (até 2.000, com parar), "Já no projeto" por DOI ou título, ocultar existentes, selecionar os novos e adicionar como estudos ("OpenAlex API" etc., ligados à string);
     - testado com OpenAlex na interface (900 estudos adicionados em 3,8 s) e erro HTTP 403 de chave IEEE falsa; PubMed só pelo exemplo `cargo run -p alr-sources --example live`; Scopus e IEEE ainda sem teste com chaves reais.
-  - Pendente: 2c.
+  - **2c implementada e verificada no Windows 11 (2026-12-08):**
+    - crate `alr-pdf`: PDFium (chromium/8179, BSD/Apache) via `pdfium-render`, carregado em tempo de execução; layout em Rust puro (colunas e barras laterais, cabeçalhos/rodapés e números de página e de linha removidos, títulos por tamanho/negrito/numeração, negrito/itálico/sobrescrito, hifenização, tabelas simples, parágrafos que continuam entre colunas e páginas);
+    - `scripts/fetch-pdfium.sh` baixa a biblioteca com SHA-256 fixo para `app/src-tauri/pdfium/` (fora do git), que entra no instalador como recurso;
+    - fila em segundo plano: grava `markdown/<pdf>.md` e `studies.md_path`; falhas (sem texto, protegido por senha, ilegível, arquivo sumido) ficam em `markdown_failures`, só local; status na tela de estudos, "Ver texto", "Extrair de novo" e "Tentar de novo";
+    - comparado com pymupdf4llm 1.28.2 (o da web) em 13 PDFs variados: 516 de 520 frases da referência encontradas no nosso texto; 0,05–0,5 s por PDF contra 3–28 s.
+  - Limitações: tabelas mais simples que as do pymupdf; PDF escaneado fica sem texto (OCR fora da v1); Linux ainda sem teste.
 
 ### Fase 3 — Executor e clientes de IA (2 semanas)
 - `alr-jobs` (3.4) e `alr-llm`: OpenRouter (catálogo de modelos com cache de 6 h, `reasoning.supported_efforts`, tokens, tokens de raciocínio, custo em USD) e Ollama (`/api/chat`, listar modelos locais).

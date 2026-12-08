@@ -5,6 +5,8 @@
   import { errorText, t } from "../i18n/index.svelte";
   import type { MessageKey } from "../i18n/pt-BR";
   import type { DuplicateMatch, Study, StudyInput } from "./types";
+  import { onMarkdownStatus } from "./markdown";
+  import MarkdownViewer from "./MarkdownViewer.svelte";
   import Modal from "./Modal.svelte";
 
   interface Props {
@@ -47,6 +49,7 @@
   let pendingPdf = $state<string | null>(null);
   let busy = $state(false);
   let error = $state<string | null>(null);
+  let viewingText = $state(false);
 
   const toStatus = (v: boolean | null): Status => (v === null ? "" : v ? "1" : "0");
   const fromStatus = (v: Status): boolean | null => (v === "" ? null : v === "1");
@@ -70,6 +73,35 @@
       abstract: s.abstract ?? "",
     };
     for (const f of STATUS_FIELDS) statuses[f] = toStatus(s[f]);
+  }
+
+  /** Só a parte do PDF: o resto do formulário pode estar sendo editado. */
+  async function refreshPdf() {
+    if (!uuid || !study) return;
+    try {
+      const fresh = (await api.getStudy(uuid)).study;
+      study = { ...study, pdfPath: fresh.pdfPath, mdPath: fresh.mdPath, markdownError: fresh.markdownError };
+    } catch {
+      // O estudo pode ter sido apagado; o formulário mostra o erro ao salvar.
+    }
+  }
+
+  /** O texto do PDF é extraído em segundo plano: atualiza quando a fila andar. */
+  const converting = $derived(!!study?.pdfPath && !study.mdPath && !study.markdownError);
+  $effect(() => {
+    if (!converting) return;
+    const unlisten = onMarkdownStatus(() => void refreshPdf());
+    return () => void unlisten.then((stop) => stop());
+  });
+
+  async function regenerateText() {
+    if (!uuid) return;
+    try {
+      const fresh = await api.regenerateMarkdown(uuid);
+      if (study) study = { ...study, mdPath: fresh.mdPath, markdownError: fresh.markdownError };
+    } catch (err) {
+      error = errorText(err);
+    }
   }
 
   $effect(() => {
@@ -276,6 +308,21 @@
           <button type="button" class="btn" onclick={attach}>{t("studies.attachPdf")}</button>
         {/if}
       </div>
+      {#if study?.pdfPath}
+        <div class="actions text-row">
+          <span class="label">{t("markdown.label")}:</span>
+          {#if study.mdPath}
+            <span class="ok">{t("markdown.ready")}</span>
+            <button type="button" class="btn" onclick={() => (viewingText = true)}>{t("markdown.view")}</button>
+            <button type="button" class="btn link" onclick={regenerateText}>{t("markdown.regenerate")}</button>
+          {:else if study.markdownError}
+            <span class="warning">{t(`markdown.error.${study.markdownError}` as MessageKey)}</span>
+            <button type="button" class="btn link" onclick={regenerateText}>{t("markdown.retry")}</button>
+          {:else}
+            <span class="muted">{t("markdown.converting")}</span>
+          {/if}
+        </div>
+      {/if}
     </fieldset>
 
     {#if matches.length > 0}
@@ -310,6 +357,10 @@
     </button>
   {/snippet}
 </Modal>
+
+{#if viewingText && uuid && study}
+  <MarkdownViewer {uuid} code={study.customId} onclose={() => (viewingText = false)} />
+{/if}
 
 <style>
   .grid {
@@ -352,5 +403,14 @@
 
   .left {
     margin-right: auto;
+  }
+
+  .text-row {
+    margin-top: 0.5rem;
+  }
+
+  .text-row .label {
+    font-size: 0.9rem;
+    font-weight: 600;
   }
 </style>

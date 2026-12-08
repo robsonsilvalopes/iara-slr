@@ -57,6 +57,8 @@ pub struct Study {
     pub extraction_status: Option<bool>,
     pub pdf_path: Option<String>,
     pub md_path: Option<String>,
+    /// Por que o PDF atual não virou Markdown (`noText`, `encrypted`, `unreadable`, `missing`).
+    pub markdown_error: Option<String>,
     pub created_at: String,
 }
 

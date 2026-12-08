@@ -2,7 +2,7 @@
 
 Versão desktop (Windows e Linux) do [AI LitReview](https://github.com/robsonsilvalopes/AI_LitReview), em Rust com Tauri 2 e Svelte 5. O plano completo está em [PLANO_IMPLEMENTACAO.md](PLANO_IMPLEMENTACAO.md).
 
-**Estado:** Fase 0 (fundação). Cria, abre e fecha projetos, edita as informações gerais do projeto e guarda as configurações e as chaves de API. As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
+**Estado:** Fases 0 a 2 prontas (projetos, configurações, corpus de estudos, busca nas bases e PDF → Markdown). As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
 
 ## Estrutura
 
@@ -11,6 +11,8 @@ crates/
   alr-domain/   tipos e regras, sem IO
   alr-store/    pasta .alrproj e banco SQLite (migrations em crates/alr-store/migrations)
   alr-config/   settings.json e chaves no cofre do sistema
+  alr-sources/  busca em IEEE, Scopus, OpenAlex e PubMed
+  alr-pdf/      PDF → Markdown com o PDFium
 app/
   src-tauri/    comandos Tauri (camada fina sobre os crates)
   ui/           interface Svelte 5 + TypeScript
@@ -32,6 +34,12 @@ Configurações ficam em `%APPDATA%\AILitReview\config` (Windows) ou `~/.config/
   e um cofre de senhas (GNOME Keyring ou KWallet) para salvar chaves de API.
 
 ## Comandos
+
+A conversão de PDF usa a biblioteca do PDFium, baixada uma vez (com SHA-256 conferido) para `app/src-tauri/pdfium/`:
+
+```sh
+scripts/fetch-pdfium.sh   # no Windows, pelo Git Bash
+```
 
 ```sh
 cd app

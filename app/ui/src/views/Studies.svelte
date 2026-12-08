@@ -2,7 +2,8 @@
   import { api } from "../lib/api";
   import { refreshProject, showError } from "../lib/app.svelte";
   import { t } from "../i18n/index.svelte";
-  import type { SortKey, StudyQuery } from "../lib/types";
+  import type { MarkdownStatus, SortKey, StudyQuery } from "../lib/types";
+  import { onMarkdownStatus } from "../lib/markdown";
   import BulkPdfDialog from "../lib/BulkPdfDialog.svelte";
   import DatabaseSearchDialog from "../lib/DatabaseSearchDialog.svelte";
   import ImportStudiesDialog from "../lib/ImportStudiesDialog.svelte";
@@ -29,6 +30,27 @@
   let importing = $state(false);
   let bulk = $state(false);
   let searching = $state(false);
+  let textStatus = $state<MarkdownStatus | null>(null);
+
+  // Extração do texto dos PDFs, em segundo plano.
+  $effect(() => {
+    api
+      .markdownStatus()
+      .then((s) => (textStatus = s))
+      .catch(showError);
+    const unlisten = onMarkdownStatus((s) => (textStatus = s));
+    return () => void unlisten.then((stop) => stop());
+  });
+
+  const pdfTotal = $derived(textStatus ? textStatus.pending + textStatus.done + textStatus.failed : 0);
+
+  async function retryText() {
+    try {
+      textStatus = await api.retryMarkdownFailures();
+    } catch (err) {
+      showError(err);
+    }
+  }
 
   function loadDatabases() {
     api
@@ -97,6 +119,24 @@
     </span>
   </div>
 
+  {#if textStatus?.unavailable && pdfTotal > 0}
+    <p class="text-status warning" role="status">{t("markdown.unavailable")}</p>
+  {:else if textStatus && (textStatus.pending > 0 || textStatus.failed > 0)}
+    <p class="text-status" role="status">
+      {#if textStatus.pending > 0}
+        <span class="muted">
+          {textStatus.current
+            ? t("markdown.progressCurrent", { done: textStatus.done, total: pdfTotal, code: textStatus.current })
+            : t("markdown.progress", { done: textStatus.done, total: pdfTotal })}
+        </span>
+      {/if}
+      {#if textStatus.failed > 0}
+        <span class="warning">{t("markdown.failedCount", { count: textStatus.failed })}</span>
+        <button type="button" class="btn link" onclick={retryText}>{t("markdown.retry")}</button>
+      {/if}
+    </p>
+  {/if}
+
   <StudyTable
     {query}
     {version}
@@ -156,6 +196,14 @@
 
   .count {
     margin-left: auto;
+    font-size: 0.9rem;
+  }
+
+  .text-status {
+    margin: 0;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
     font-size: 0.9rem;
   }
 </style>
