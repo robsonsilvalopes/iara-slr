@@ -264,7 +264,11 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
     - PDFs: anexar/substituir/remover, lote por nome (`S1.pdf`) e associação manual dos que não batem;
     - tela de duplicados com painel lateral, critérios, "Salvar e próximo", remoção automática (cria o EC "Duplicate Study"), "Incluir os sem decisão" e planilha XLSX dos incluídos.
   - Os campos do estudo foram renomeados para inglês; o mapa para a web está na migration `0003_studies.sql`.
-  - Pendentes: 2b e 2c.
+  - **2b implementada e verificada no Windows 11:**
+    - crate `alr-sources` (reqwest + rustls/ring, sem OpenSSL nem aws-lc) com IEEE, Scopus (COMPLETE com volta para STANDARD), OpenAlex e PubMed (esearch + efetch), mesmos tamanhos de página, limites e normalização da web;
+    - tela "Buscar nas bases": string editável, chaves no cofre do sistema, carregar mais / carregar tudo (até 2.000, com parar), "Já no projeto" por DOI ou título, ocultar existentes, selecionar os novos e adicionar como estudos ("OpenAlex API" etc., ligados à string);
+    - testado com OpenAlex na interface (900 estudos adicionados em 3,8 s) e erro HTTP 403 de chave IEEE falsa; PubMed só pelo exemplo `cargo run -p alr-sources --example live`; Scopus e IEEE ainda sem teste com chaves reais.
+  - Pendente: 2c.
 
 ### Fase 3 — Executor e clientes de IA (2 semanas)
 - `alr-jobs` (3.4) e `alr-llm`: OpenRouter (catálogo de modelos com cache de 6 h, `reasoning.supported_efforts`, tokens, tokens de raciocínio, custo em USD) e Ollama (`/api/chat`, listar modelos locais).

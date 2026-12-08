@@ -4,9 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use alr_domain::bibliography::{self, BibFormat, BibRecord};
-use alr_domain::studies::{
-    map_columns, method, sheet_row, Column, RowIssue, Study, StudyInput,
-};
+use alr_domain::studies::{map_columns, method, sheet_row, Column, RowIssue, Study, StudyInput};
 use alr_io::{read_sheet, read_text, write_xlsx, IoError, Table, SHEET_EXTENSIONS};
 use alr_store::{
     AutoDuplicatesResult, BulkPdfResult, CriteriaPhase, DuplicateMatch, ProjectStore,
@@ -77,7 +75,9 @@ pub async fn get_study(state: State<'_, AppState>, uuid: String) -> CommandResul
     let store = store_of(&guard)?;
     Ok(StudyDetail {
         study: store.study(&uuid).await?,
-        duplicates_criteria: store.study_criteria(&uuid, CriteriaPhase::Duplicates).await?,
+        duplicates_criteria: store
+            .study_criteria(&uuid, CriteriaPhase::Duplicates)
+            .await?,
     })
 }
 
@@ -180,7 +180,10 @@ fn extension(path: &Path) -> String {
 /// Lê um arquivo de estudos: planilha (Excel, ODS, CSV) ou exportação BibTeX/RIS.
 fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
     if std::fs::metadata(path).map_err(IoError::from)?.len() > MAX_STUDY_FILE_BYTES {
-        return Err(CommandError::new("studyFileTooLarge", "arquivo maior que 50 MiB"));
+        return Err(CommandError::new(
+            "studyFileTooLarge",
+            "arquivo maior que 50 MiB",
+        ));
     }
     let ext = extension(path);
     if SHEET_EXTENSIONS.contains(&ext.as_str()) {
@@ -224,7 +227,10 @@ fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
     }
     let content = read_text(path)?;
     let format = bibliography::detect_format(&content, &ext).ok_or_else(|| {
-        CommandError::new("notBibliography", "o arquivo não é uma exportação BibTeX ou RIS")
+        CommandError::new(
+            "notBibliography",
+            "o arquivo não é uma exportação BibTeX ou RIS",
+        )
     })?;
     let records = bibliography::parse(&content, format);
     if records.is_empty() {

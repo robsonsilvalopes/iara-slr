@@ -4,6 +4,7 @@
   import { t } from "../i18n/index.svelte";
   import type { SortKey, StudyQuery } from "../lib/types";
   import BulkPdfDialog from "../lib/BulkPdfDialog.svelte";
+  import DatabaseSearchDialog from "../lib/DatabaseSearchDialog.svelte";
   import ImportStudiesDialog from "../lib/ImportStudiesDialog.svelte";
   import StudyForm from "../lib/StudyForm.svelte";
   import StudyTable from "../lib/StudyTable.svelte";
@@ -27,6 +28,7 @@
   let editing = $state<string | null | undefined>(undefined);
   let importing = $state(false);
   let bulk = $state(false);
+  let searching = $state(false);
 
   function loadDatabases() {
     api
@@ -69,6 +71,7 @@
       <p class="lead">{t("studies.lead")}</p>
     </div>
     <div class="actions wrap">
+      <button class="btn" onclick={() => (searching = true)}>{t("search.open")}</button>
       <button class="btn" onclick={() => (bulk = true)}>{t("bulk.open")}</button>
       <button class="btn" onclick={() => (importing = true)}>{t("import.open")}</button>
       <button class="btn primary" onclick={() => (editing = null)}>{t("studies.add")}</button>
@@ -114,6 +117,9 @@
 {/if}
 {#if bulk}
   <BulkPdfDialog onclose={() => (bulk = false)} onchange={changed} />
+{/if}
+{#if searching}
+  <DatabaseSearchDialog onclose={() => (searching = false)} onimported={changed} />
 {/if}
 
 <style>

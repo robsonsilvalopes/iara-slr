@@ -1,7 +1,8 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use alr_config::{ConfigStore, SecretStore};
+use alr_sources::{SearchClient, SearchError};
 use alr_store::{Actor, ProjectStore};
 
 pub struct Paths {
@@ -15,6 +16,8 @@ pub struct AppState {
     pub secrets: Box<dyn SecretStore>,
     /// Projeto aberto nesta janela. O `tokio::Mutex` serializa abrir, fechar e alterar.
     pub project: tokio::sync::Mutex<Option<ProjectStore>>,
+    /// Cliente HTTP da busca nas bases, criado no primeiro uso.
+    search: OnceLock<SearchClient>,
 }
 
 impl AppState {
@@ -24,7 +27,16 @@ impl AppState {
             config: Mutex::new(config),
             secrets,
             project: tokio::sync::Mutex::new(None),
+            search: OnceLock::new(),
         }
+    }
+
+    pub fn search_client(&self) -> Result<&SearchClient, SearchError> {
+        if let Some(client) = self.search.get() {
+            return Ok(client);
+        }
+        let client = SearchClient::new()?;
+        Ok(self.search.get_or_init(|| client))
     }
 
     pub fn config(&self) -> MutexGuard<'_, ConfigStore> {

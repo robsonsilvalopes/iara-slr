@@ -31,7 +31,7 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
 export function errorText(err: unknown): string {
   if (isCommandError(err)) {
     const key = `error.${err.code}` as MessageKey;
-    return key in ptBR ? t(key) : err.message;
+    return key in ptBR ? t(key, { detail: err.message }) : err.message;
   }
   return err instanceof Error ? err.message : String(err ?? t("error.unknown"));
 }

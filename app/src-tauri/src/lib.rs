@@ -3,6 +3,7 @@
 mod commands;
 mod error;
 mod planning;
+mod search;
 mod state;
 mod studies;
 
@@ -55,6 +56,8 @@ pub fn run() {
             commands::close_project,
             commands::current_project,
             commands::update_project_info,
+            search::search_database,
+            search::import_search_results,
             planning::list_numbered,
             planning::save_numbered,
             planning::delete_numbered,

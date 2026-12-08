@@ -34,6 +34,9 @@ import type {
   SecretKey,
   SettingsUpdate,
   SettingsView,
+  SearchItem,
+  SearchResultPage,
+  SearchImportResult,
 } from "./types";
 
 export const api = {
@@ -105,6 +108,10 @@ export const api = {
   removeStudyPdf: (uuid: string) => invoke<Study>("remove_study_pdf", { uuid }),
   openStudyPdf: (uuid: string) => invoke<void>("open_study_pdf", { uuid }),
   attachPdfsByName: (paths: string[]) => invoke<BulkPdfResult>("attach_pdfs_by_name", { paths }),
+  searchDatabase: (searchStringUuid: string, query: string, page: number) =>
+    invoke<SearchResultPage>("search_database", { searchStringUuid, query, page }),
+  importSearchResults: (searchStringUuid: string, items: SearchItem[]) =>
+    invoke<SearchImportResult>("import_search_results", { searchStringUuid, items }),
   setDuplicatesDecision: (uuid: string, status: boolean | null, criteria: string[]) =>
     invoke<Study>("set_duplicates_decision", { uuid, status, criteria }),
   autoRemoveDuplicates: () => invoke<AutoDuplicatesResult>("auto_remove_duplicates"),

@@ -387,3 +387,35 @@ export interface AutoDuplicatesResult {
   excluded: number;
   kept: number;
 }
+
+// ---------------------------------------------------------------- busca nas bases (Fase 2b)
+
+export interface SearchItem {
+  name: string | null;
+  authors: string | null;
+  year: number | null;
+  doi: string | null;
+  keywords: string | null;
+  abstract: string | null;
+  link: string | null;
+  journalConference: string | null;
+  documentType: string | null;
+}
+
+export interface FoundStudy extends SearchItem {
+  inProject: boolean;
+}
+
+export interface SearchResultPage {
+  total: number;
+  page: number;
+  perPage: number;
+  maxResults: number;
+  hasMore: boolean;
+  items: FoundStudy[];
+}
+
+export interface SearchImportResult {
+  imported: number;
+  skipped: number;
+}

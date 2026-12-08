@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use alr_domain::studies::{
     self, flag_duplicates, kept_duplicate_doi, matching_fields, method, next_study_id,
-    study_databases, DupFields, MatchField, Study, StudyInput, StudyRow,
+    study_databases, DupFields, MatchField, ProjectKeys, Study, StudyInput, StudyRow,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -708,6 +708,15 @@ impl ProjectStore {
         }
         tx.commit().await?;
         Ok(imported)
+    }
+
+    /// DOIs e títulos dos estudos, para a busca nas bases marcar o que o projeto já tem.
+    pub async fn project_keys(&self) -> Result<ProjectKeys, StoreError> {
+        let rows: Vec<(Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT doi, name FROM studies WHERE deleted_at IS NULL")
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(ProjectKeys::new(rows))
     }
 
     // ------------------------------------------------------------ PDFs

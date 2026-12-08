@@ -1,0 +1,40 @@
+<?xml version="1.0" ?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2024//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_240101.dtd">
+<PubmedArticleSet>
+<PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM">
+    <PMID Version="1">38000001</PMID>
+    <Article PubModel="Print">
+      <Journal>
+        <JournalIssue CitedMedium="Internet"><PubDate><Year>2024</Year><Month>Jan</Month></PubDate></JournalIssue>
+        <Title>Journal of Medical Internet Research</Title>
+      </Journal>
+      <ArticleTitle>Large language models for <i>title and abstract</i>
+        screening.</ArticleTitle>
+      <Abstract>
+        <AbstractText Label="BACKGROUND">Systematic reviews   are slow.</AbstractText>
+        <AbstractText Label="RESULTS">GPT-4 reached high recall.</AbstractText>
+      </Abstract>
+      <AuthorList CompleteYN="Y">
+        <Author ValidYN="Y"><LastName>Oliveira</LastName><ForeName>Maria</ForeName><Initials>M</Initials></Author>
+        <Author ValidYN="Y"><LastName>Santos</LastName><Initials>J</Initials></Author>
+        <Author ValidYN="Y"><CollectiveName>LLM Review Group</CollectiveName></Author>
+      </AuthorList>
+      <PublicationTypeList><PublicationType UI="D016428">Journal Article</PublicationType><PublicationType UI="D000078182">Systematic Review</PublicationType></PublicationTypeList>
+    </Article>
+    <KeywordList Owner="NOTNLM"><Keyword MajorTopicYN="N">LLM</Keyword><Keyword MajorTopicYN="N"> screening </Keyword></KeywordList>
+  </MedlineCitation>
+  <PubmedData>
+    <ArticleIdList><ArticleId IdType="pubmed">38000001</ArticleId><ArticleId IdType="doi">10.2196/12345</ArticleId></ArticleIdList>
+  </PubmedData>
+</PubmedArticle>
+<PubmedArticle>
+  <MedlineCitation>
+    <PMID>38000002</PMID>
+    <Article>
+      <Journal><JournalIssue><PubDate><MedlineDate>2019 Nov-Dec</MedlineDate></PubDate></JournalIssue><Title>Other Journal</Title></Journal>
+      <ArticleTitle>No abstract here &amp; there</ArticleTitle>
+    </Article>
+  </MedlineCitation>
+</PubmedArticle>
+</PubmedArticleSet>

@@ -21,6 +21,11 @@ pub mod method {
     pub const MANUAL: &str = "Manual";
     pub const SPREADSHEET: &str = "XLS/CSV";
     pub const API: &str = "API";
+
+    /// Estudos vindos da busca numa base, como a web grava: "IEEE Xplore API".
+    pub fn api(label: &str) -> String {
+        format!("{label} API")
+    }
 }
 
 /// Um estudo completo, para o formulário e o painel de detalhes.
@@ -482,9 +487,71 @@ pub fn study_databases(
     names
 }
 
+/// Chave de título da busca nas bases (o `titleKey` da web): ASCII, minúsculas, só letras
+/// e números.
+pub fn title_key(title: &str) -> String {
+    deunicode::deunicode(title)
+        .to_ascii_lowercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect()
+}
+
+/// DOIs e títulos do projeto, para marcar os resultados de uma busca que já estão nele.
+#[derive(Debug, Default)]
+pub struct ProjectKeys {
+    dois: HashSet<String>,
+    titles: HashSet<String>,
+}
+
+impl ProjectKeys {
+    /// `studies` traz (DOI, título) de cada estudo do projeto.
+    pub fn new(studies: impl IntoIterator<Item = (Option<String>, Option<String>)>) -> Self {
+        let mut keys = Self::default();
+        for (doi, name) in studies {
+            if let Some(doi) = doi.map(|d| php::trim(&d).to_ascii_lowercase()) {
+                if !doi.is_empty() {
+                    keys.dois.insert(doi);
+                }
+            }
+            if let Some(key) = name.map(|n| title_key(&n)) {
+                // Um título sem letras nem números não identifica nada.
+                if !key.is_empty() {
+                    keys.titles.insert(key);
+                }
+            }
+        }
+        keys
+    }
+
+    pub fn contains(&self, doi: Option<&str>, name: Option<&str>) -> bool {
+        doi.is_some_and(|d| self.dois.contains(&d.to_ascii_lowercase()))
+            || name.is_some_and(|n| self.titles.contains(&title_key(n)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_keys_match_doi_or_title() {
+        let keys = ProjectKeys::new([
+            (
+                Some(" 10.1/ABC ".into()),
+                Some("Avaliação de Código: um estudo".into()),
+            ),
+            (None, Some("???".into())),
+        ]);
+        assert!(keys.contains(Some("10.1/abc"), None));
+        assert!(keys.contains(None, Some("avaliacao de codigo - um ESTUDO")));
+        assert!(!keys.contains(Some("10.1/abd"), Some("Outro")));
+        assert!(!keys.contains(None, Some("!!!")));
+        assert_eq!(
+            title_key("Über-Große Modelle (LLMs)"),
+            "ubergrossemodellellms"
+        );
+    }
 
     fn dup(name: &str, doi: &str, link: &str) -> DupFields {
         let o = |s: &str| (!s.is_empty()).then(|| s.to_string());

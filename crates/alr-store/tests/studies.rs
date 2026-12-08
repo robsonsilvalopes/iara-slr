@@ -291,3 +291,22 @@ async fn duplicates_are_marked_with_the_duplicate_criterion() {
         .unwrap();
     assert!(criteria.exclusion.is_empty());
 }
+
+#[tokio::test]
+async fn project_keys_ignore_deleted_studies() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = project(dir.path()).await;
+    store
+        .add_study(study("Avaliação automática", Some("10.1/KEEP")))
+        .await
+        .unwrap();
+    let gone = store
+        .add_study(study("Removed study", Some("10.1/gone")))
+        .await
+        .unwrap();
+    store.delete_study(&gone.uuid).await.unwrap();
+    let keys = store.project_keys().await.unwrap();
+    assert!(keys.contains(Some("10.1/keep"), None));
+    assert!(keys.contains(None, Some("AVALIACAO automatica")));
+    assert!(!keys.contains(Some("10.1/gone"), Some("Removed study")));
+}

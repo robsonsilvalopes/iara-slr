@@ -1,0 +1,10 @@
+{"total_records": 1234, "total_searched": 5000, "articles": [
+ {"doi": "10.1109/EDUCON.2024.1", "title": "LLM-based <i>screening</i> of studies", "publisher": "IEEE",
+  "article_number": "10578901", "publication_year": "2024", "content_type": "Conferences",
+  "publication_title": "2024 IEEE Global Engineering Education Conference (EDUCON)",
+  "abstract": "We evaluate large language models &amp; humans.",
+  "html_url": "https://ieeexplore.ieee.org/document/10578901/",
+  "authors": {"authors": [{"full_name": "Ana Silva", "author_order": 1}, {"full_name": "Bruno Lima", "author_order": 2}]},
+  "index_terms": {"ieee_terms": {"terms": ["Education", "Large language models"]}, "author_terms": {"terms": ["LLM", "Education"]}}},
+ {"title": "No URL article", "article_number": 999, "publication_year": 2023}
+]}
