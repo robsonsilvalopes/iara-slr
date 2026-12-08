@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { app, boot, openSettings } from "./lib/app.svelte";
+  import { app, boot, openModels, openSettings } from "./lib/app.svelte";
   import { t } from "./i18n/index.svelte";
   import Home from "./views/Home.svelte";
+  import Models from "./views/Models.svelte";
   import Project from "./views/Project.svelte";
   import Settings from "./views/Settings.svelte";
 
@@ -23,9 +24,14 @@
         <span class="project-name">{app.project.info.name}</span>
       {/if}
     </div>
-    {#if app.view !== "settings"}
-      <button class="btn link" onclick={openSettings}>{t("nav.settings")}</button>
-    {/if}
+    <div class="top-actions">
+      {#if app.view !== "models"}
+        <button class="btn link" onclick={openModels}>{t("nav.models")}</button>
+      {/if}
+      {#if app.view !== "settings"}
+        <button class="btn link" onclick={openSettings}>{t("nav.settings")}</button>
+      {/if}
+    </div>
   </header>
 
   {#if app.error}
@@ -41,6 +47,8 @@
       <!-- carregando -->
     {:else if app.view === "settings"}
       <Settings />
+    {:else if app.view === "models"}
+      <Models />
     {:else if app.view === "project" && app.project}
       <Project project={app.project} />
     {:else}
@@ -77,6 +85,11 @@
     width: 22px;
     height: 22px;
     flex: none;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 0.25rem;
   }
 
   .sep {

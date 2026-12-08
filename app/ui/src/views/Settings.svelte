@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from "../lib/api";
-  import { app, applySettings, leaveSettings } from "../lib/app.svelte";
+  import { app, applySettings, goBack } from "../lib/app.svelte";
   import { errorText, t } from "../i18n/index.svelte";
   import type { MessageKey } from "../i18n/pt-BR";
   import type { SecretKey, SettingsView } from "../lib/types";
@@ -69,7 +69,7 @@
 <div class="settings">
   <div class="head">
     <h1>{t("settings.title")}</h1>
-    <button class="btn" onclick={leaveSettings}>{t("common.back")}</button>
+    <button class="btn" onclick={goBack}>{t("common.back")}</button>
   </div>
 
   {#if form && app.settings}

@@ -279,6 +279,25 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - `alr-jobs` (3.4) e `alr-llm`: OpenRouter (catálogo de modelos com cache de 6 h, `reasoning.supported_efforts`, tokens, tokens de raciocínio, custo em USD) e Ollama (`/api/chat`, listar modelos locais).
 - Tela de modelos disponíveis.
 - **Entrega:** chamadas de teste e fila funcionando, com cancelamento e retomada.
+- **Status:** implementada e verificada no Windows 11 (2026-12-08).
+  - `alr-llm` (reqwest + rustls/ring):
+    - OpenRouter com o mesmo corpo do job da web (temperatura padrão 0,7, `reasoning.effort`), tokens, tokens de raciocínio, custo e erro dentro de resposta 200;
+    - Ollama com `/api/chat` sem streaming e `/api/tags`;
+    - os níveis de esforço foram portados do `ReasoningEffort.php`, com os mesmos casos de teste, para `alr-domain::llm`.
+  - `alr-jobs`:
+    - fila na tabela `tasks` do projeto (só local, migration `0005`);
+    - limite por provedor (OpenRouter 4, Ollama 1);
+    - nova tentativa em 429/5xx/rede com `Retry-After` (até 300 s) ou espera crescente (2 s a 60 s), até 5 tentativas;
+    - cancelar grupo (inclusive as que estão rodando), reprocessar falhas;
+    - ao fechar o projeto, as tarefas em andamento voltam para a fila e são retomadas ao abrir;
+    - progresso pelo evento `tasks-changed`.
+  - Tela "Modelos de IA":
+    - "Meus modelos" fica no nível do app (`models.json` na pasta de configuração), não do projeto; na web é por usuário (`available_models`);
+    - Ollama: modelos instalados, com aviso quando ele não responde;
+    - OpenRouter: catálogo com cache de 6 h em memória e em disco, busca, ordenação e filtros;
+    - testar modelo com resposta, tokens, custo, tempo e JSON bruto.
+  - A fila foi verificada só por testes (servidor simulado com 429 e `Retry-After`, cancelamento, desligar e retomar). Nada na interface põe tarefas nela ainda: a primeira tela que vai usá-la é a triagem por IA, na Fase 4.
+  - Sem teste ainda: chamada real ao OpenRouter com chave e Ollama rodando.
 
 ### Fase 4 — Seleção inicial e calibração (3–4 semanas)
 - Triagens Humana, OpenRouter e Ollama; escopo `all`/`sample`/`rest`; temperatura e esforço de raciocínio fixos após a criação.

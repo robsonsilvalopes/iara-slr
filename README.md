@@ -13,6 +13,8 @@ crates/
   alr-config/   settings.json e chaves no cofre do sistema
   alr-sources/  busca em IEEE, Scopus, OpenAlex e PubMed
   alr-pdf/      PDF → Markdown com o PDFium
+  alr-llm/      clientes do OpenRouter e do Ollama
+  alr-jobs/     fila de tarefas em segundo plano (limites, novas tentativas, cancelar, retomar)
 app/
   src-tauri/    comandos Tauri (camada fina sobre os crates)
   ui/           interface Svelte 5 + TypeScript

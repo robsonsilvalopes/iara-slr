@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
+  AvailableModel,
   AutoDuplicatesResult,
   BulkPdfResult,
+  CatalogView,
   CommandError,
   CopyableTemplate,
   DuplicateMatch,
@@ -12,11 +14,15 @@ import type {
   ImportPreview,
   ImportResult,
   MarkdownStatus,
+  ModelTest,
+  ModelTestResult,
   NumberedInput,
   NumberedItem,
   NumberedKind,
+  OllamaView,
   ProjectInfoUpdate,
   ProjectView,
+  Provider,
   RecentView,
   SearchImportResult,
   SearchItem,
@@ -34,6 +40,7 @@ import type {
   StudyInput,
   StudyPage,
   StudyQuery,
+  TaskGroup,
   Template,
   TemplateInput,
   TemplateType,
@@ -113,6 +120,19 @@ export const api = {
   studyMarkdown: (uuid: string) => invoke<string>("study_markdown", { uuid }),
   regenerateMarkdown: (uuid: string) => invoke<Study>("regenerate_markdown", { uuid }),
   retryMarkdownFailures: () => invoke<MarkdownStatus>("retry_markdown_failures"),
+
+  openRouterCatalog: (refresh: boolean) => invoke<CatalogView>("openrouter_catalog", { refresh }),
+  ollamaModels: () => invoke<OllamaView>("ollama_models"),
+  availableModels: () => invoke<AvailableModel[]>("available_models"),
+  addAvailableModel: (provider: Provider, modelId: string) =>
+    invoke<AvailableModel[]>("add_available_model", { provider, modelId }),
+  removeAvailableModel: (provider: Provider, modelId: string) =>
+    invoke<AvailableModel[]>("remove_available_model", { provider, modelId }),
+  testModel: (test: ModelTest) => invoke<ModelTestResult>("test_model", { test }),
+
+  taskGroups: () => invoke<TaskGroup[]>("task_groups"),
+  cancelTaskGroup: (groupUuid: string) => invoke<number>("cancel_task_group", { groupUuid }),
+  retryTaskGroup: (groupUuid: string) => invoke<number>("retry_task_group", { groupUuid }),
   searchDatabase: (searchStringUuid: string, query: string, page: number) =>
     invoke<SearchResultPage>("search_database", { searchStringUuid, query, page }),
   importSearchResults: (searchStringUuid: string, items: SearchItem[]) =>

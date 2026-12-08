@@ -19,6 +19,8 @@ tauri-build = { version = "2", features = [] }
 alr-config.workspace = true
 alr-domain.workspace = true
 alr-io.workspace = true
+alr-jobs.workspace = true
+alr-llm.workspace = true
 alr-pdf.workspace = true
 alr-sources.workspace = true
 alr-store.workspace = true

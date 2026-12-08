@@ -2,12 +2,12 @@ import { api } from "./api";
 import { errorText, setLanguage } from "../i18n/index.svelte";
 import type { AppInfo, ProjectView, SearchStringInput, SettingsView } from "./types";
 
-export type View = "home" | "project" | "settings";
+export type View = "home" | "project" | "settings" | "models";
 
 interface AppState {
   view: View;
-  /** Para onde "Voltar" leva a partir das Configurações. */
-  returnTo: Exclude<View, "settings">;
+  /** Para onde "Voltar" leva a partir das Configurações e dos Modelos de IA. */
+  returnTo: "home" | "project";
   project: ProjectView | null;
   settings: SettingsView | null;
   info: AppInfo | null;
@@ -71,12 +71,21 @@ export async function closeProject(): Promise<void> {
   document.title = "AI LitReview";
 }
 
-export function openSettings(): void {
-  if (app.view !== "settings") app.returnTo = app.view;
-  app.view = "settings";
+/** Abre uma tela do app (fora do projeto); "Voltar" leva de volta à tela de antes. */
+function openAside(view: "settings" | "models"): void {
+  if (app.view === "home" || app.view === "project") app.returnTo = app.view;
+  app.view = view;
 }
 
-export function leaveSettings(): void {
+export function openSettings(): void {
+  openAside("settings");
+}
+
+export function openModels(): void {
+  openAside("models");
+}
+
+export function goBack(): void {
   app.view = app.returnTo === "project" && app.project ? "project" : "home";
 }
 

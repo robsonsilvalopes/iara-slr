@@ -3,12 +3,14 @@
 mod commands;
 mod error;
 mod markdown;
+mod models;
 mod planning;
 mod search;
 mod state;
 mod studies;
+mod tasks;
 
-use alr_config::{ConfigStore, KeyringStore};
+use alr_config::{ConfigStore, KeyringStore, ModelsStore};
 use directories::ProjectDirs;
 use tauri::{Manager, RunEvent};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
@@ -38,13 +40,22 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    let state = AppState::new(paths, config, Box::new(KeyringStore));
+    let models = match ModelsStore::load(&paths.config_dir) {
+        Ok(m) => m,
+        Err(e) => {
+            tracing::error!(error = %e, "não foi possível carregar os modelos de IA");
+            eprintln!("não foi possível carregar os modelos de IA: {e}");
+            std::process::exit(1);
+        }
+    };
+    let state = AppState::new(paths, config, models, Box::new(KeyringStore));
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(state)
         .setup(|app| {
+            let _ = app.state::<AppState>().handle.set(app.handle().clone());
             markdown::spawn(app.handle().clone());
             Ok(())
         })
@@ -106,6 +117,15 @@ pub fn run() {
             markdown::study_markdown,
             markdown::regenerate_markdown,
             markdown::retry_markdown_failures,
+            models::openrouter_catalog,
+            models::ollama_models,
+            models::available_models,
+            models::add_available_model,
+            models::remove_available_model,
+            models::test_model,
+            tasks::task_groups,
+            tasks::cancel_task_group,
+            tasks::retry_task_group,
         ])
         .build(tauri::generate_context!());
 
@@ -127,13 +147,15 @@ pub fn run() {
     });
 }
 
-/// Windows: `%APPDATA%\AILitReview\config` e `%LOCALAPPDATA%\AILitReview\data\logs`.
-/// Linux: `~/.config/ailitreview` e `~/.local/share/ailitreview/logs`.
+/// Windows: `%APPDATA%\AILitReview\config`, `%LOCALAPPDATA%\AILitReview\data\logs` e
+/// `%LOCALAPPDATA%\AILitReview\cache`.
+/// Linux: `~/.config/ailitreview`, `~/.local/share/ailitreview/logs` e `~/.cache/ailitreview`.
 fn app_paths() -> Option<Paths> {
     let dirs = ProjectDirs::from("", "", "AILitReview")?;
     Some(Paths {
         config_dir: dirs.config_dir().to_path_buf(),
         log_dir: dirs.data_local_dir().join("logs"),
+        cache_dir: dirs.cache_dir().to_path_buf(),
     })
 }
 

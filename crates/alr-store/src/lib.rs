@@ -20,6 +20,7 @@ mod outbox;
 mod planning;
 mod store;
 mod studies;
+mod tasks;
 mod time;
 
 pub use error::StoreError;
@@ -34,3 +35,4 @@ pub use studies::{
     SortKey, StatusFilter, StudyCriteria, StudyImport, StudyPage, StudyQuery, UnassignedPdf,
     DUPLICATE_CRITERION,
 };
+pub use tasks::{now_ms, NewTask, Task, TaskCounts, TaskGroup, TaskState, TaskStore};

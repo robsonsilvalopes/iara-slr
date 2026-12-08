@@ -434,3 +434,95 @@ export interface SearchImportResult {
   imported: number;
   skipped: number;
 }
+
+// ---------------------------------------------------------------- modelos de IA (Fase 3)
+
+export type Provider = "openRouter" | "ollama";
+export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
+
+export interface EffortLevels {
+  levels: ReasoningEffort[];
+  default: ReasoningEffort | null;
+}
+
+/** Um modelo de "Meus modelos". Preços em dólares por milhão de tokens. */
+export interface AvailableModel {
+  provider: Provider;
+  modelId: string;
+  name: string;
+  priceInput: number | null;
+  priceOutput: number | null;
+  contextLength: number | null;
+  effort: EffortLevels;
+  addedAt: string;
+}
+
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  description: string;
+  contextLength: number | null;
+  priceInput: number | null;
+  priceOutput: number | null;
+  effort: EffortLevels;
+  created: number | null;
+}
+
+export interface CatalogView {
+  fetchedAt: string;
+  models: CatalogEntry[];
+  /** A atualização falhou; o catálogo é o guardado. */
+  refreshError: CommandError | null;
+}
+
+export interface LocalModelEntry {
+  name: string;
+  size: number | null;
+  modifiedAt: string | null;
+  parameterSize: string | null;
+  quantization: string | null;
+}
+
+export interface OllamaView {
+  url: string;
+  models: LocalModelEntry[];
+}
+
+export interface ModelTest {
+  provider: Provider;
+  modelId: string;
+  prompt: string;
+  temperature: number | null;
+  effort: ReasoningEffort | null;
+}
+
+export interface ModelTestResult {
+  content: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  totalTokens: number | null;
+  cost: number | null;
+  durationMs: number;
+  model: string | null;
+  raw: string;
+  pretty: string;
+}
+
+// ---------------------------------------------------------------- fila de tarefas
+
+export interface TaskCounts {
+  pending: number;
+  running: number;
+  done: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface TaskGroup {
+  groupUuid: string;
+  kind: string;
+  provider: string;
+  counts: TaskCounts;
+  lastError: string | null;
+}

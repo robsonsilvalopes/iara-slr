@@ -1,7 +1,6 @@
 //! `settings.json` no diretório de configuração do usuário.
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -215,17 +214,8 @@ impl ConfigStore {
         Ok(&self.settings)
     }
 
-    /// Grava num arquivo temporário e renomeia, para nunca deixar um arquivo pela metade.
     fn save(&self) -> Result<(), ConfigError> {
-        let tmp = self.dir.join(format!("{FILE}.tmp"));
-        {
-            let mut file = fs::File::create(&tmp)?;
-            let text = serde_json::to_string_pretty(&self.settings)
-                .map_err(|e| std::io::Error::other(e.to_string()))?;
-            file.write_all(text.as_bytes())?;
-            file.sync_all()?;
-        }
-        fs::rename(&tmp, self.dir.join(FILE))?;
+        crate::files::write_json_atomic(&self.dir.join(FILE), &self.settings)?;
         Ok(())
     }
 }
