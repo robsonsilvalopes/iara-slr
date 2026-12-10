@@ -650,6 +650,19 @@ export interface StudyScreening {
   cost: number | null;
 }
 
+/** Um estudo na tela de uma triagem, com a decisão e os critérios dela. */
+export interface ScreenedStudy {
+  uuid: string;
+  customId: string;
+  name: string;
+  year: number | null;
+  hasPdf: boolean;
+  answered: boolean;
+  status: boolean | null;
+  unparsed: boolean;
+  criteria: StudyCriteria;
+}
+
 export interface InitialDetail {
   study: Study;
   criteria: StudyCriteria;

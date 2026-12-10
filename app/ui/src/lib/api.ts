@@ -23,6 +23,7 @@ import type {
   ScreeningImportResult,
   ScreeningInput,
   ScreeningSummary,
+  ScreenedStudy,
   StudyScreening,
   AppInfo,
   AvailableModel,
@@ -179,6 +180,7 @@ export const api = {
     invoke<number>("process_screening", { uuid, onlyPending }),
   setScreeningDecision: (screening: string, study: string, status: boolean | null, criteria: string[]) =>
     invoke<void>("set_screening_decision", { screening, study, status, criteria }),
+  screeningStudies: (uuid: string) => invoke<ScreenedStudy[]>("screening_studies", { uuid }),
   studyScreenings: (phase: ScreeningPhase, study: string) =>
     invoke<StudyScreening[]>("study_screenings", { phase, study }),
   compareScreenings: (first: string, second: string) =>

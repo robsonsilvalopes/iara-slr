@@ -136,6 +136,7 @@ pub fn run() {
             screening::process_screening,
             screening::set_screening_decision,
             screening::study_screenings,
+            screening::screening_studies,
             screening::compare_screenings,
             screening::get_initial_study,
             screening::set_initial_decision,

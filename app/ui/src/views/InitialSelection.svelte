@@ -98,7 +98,7 @@
   {#if tab === "studies"}
     <InitialStudies {inclusion} {exclusion} {screenings} {calibrationEnabled} {version} onchanged={changed} />
   {:else if tab === "screenings"}
-    <InitialScreenings {screenings} {groups} {calibrationEnabled} onchanged={changed} />
+    <InitialScreenings {screenings} {groups} {calibrationEnabled} {inclusion} {exclusion} {version} onchanged={changed} />
   {:else}
     <InitialCalibration {screenings} {groups} {version} onchanged={changed} />
   {/if}

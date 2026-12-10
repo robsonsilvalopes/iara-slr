@@ -495,3 +495,58 @@ async fn final_screenings_travel_between_reviewers() {
     assert_eq!(finals.len(), 1);
     assert_eq!(finals[0].progress.excluded, 1);
 }
+
+#[tokio::test]
+async fn screening_studies_list_the_screening_decisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = setup(dir.path()).await;
+    let store = &s.store;
+
+    let human = store
+        .add_screening(
+            ScreeningPhase::Final,
+            screening("Revisora", ScreeningKind::Human, None),
+        )
+        .await
+        .unwrap();
+    store
+        .set_screening_decision(
+            &human.uuid,
+            &s.studies[0],
+            Some(true),
+            std::slice::from_ref(&s.ic),
+        )
+        .await
+        .unwrap();
+    store
+        .set_screening_decision(
+            &human.uuid,
+            &s.studies[1],
+            Some(false),
+            std::slice::from_ref(&s.ec),
+        )
+        .await
+        .unwrap();
+
+    // Só os incluídos na seleção inicial (S1 a S3), em ordem do código.
+    let list = store.screening_studies(&human.uuid).await.unwrap();
+    assert_eq!(
+        list.iter().map(|x| x.uuid.clone()).collect::<Vec<_>>(),
+        s.studies[..3].to_vec()
+    );
+    assert!(list[0].answered && list[0].status == Some(true));
+    assert_eq!(list[0].criteria.inclusion, vec![s.ic.clone()]);
+    assert!(list[0].criteria.exclusion.is_empty());
+    assert_eq!(list[1].status, Some(false));
+    assert_eq!(list[1].criteria.exclusion, vec![s.ec.clone()]);
+    assert!(!list[2].answered && !list[2].unparsed && !list[2].has_pdf);
+
+    // Voltar a N/A deixa o estudo pendente e sem critérios.
+    store
+        .set_screening_decision(&human.uuid, &s.studies[0], None, &[])
+        .await
+        .unwrap();
+    let list = store.screening_studies(&human.uuid).await.unwrap();
+    assert!(!list[0].answered);
+    assert!(list[0].criteria.inclusion.is_empty());
+}

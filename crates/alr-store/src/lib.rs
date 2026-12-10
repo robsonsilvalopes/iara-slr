@@ -47,8 +47,8 @@ pub use runs::{
 };
 pub use screening::{
     FinalIncluded, IncludeNaOutcome, InitialIncluded, NewScreening, Prepared, ScreenedRow,
-    Screening, ScreeningJobs, ScreeningOutcome, ScreeningProgress, ScreeningSummary, ScreeningWork,
-    StudyScreening,
+    ScreenedStudy, Screening, ScreeningJobs, ScreeningOutcome, ScreeningProgress, ScreeningSummary,
+    ScreeningWork, StudyScreening,
 };
 pub use screening_exchange::{
     parse_screening_file, screening_file_name, FileStudy, ScreeningFile, ScreeningImportResult,

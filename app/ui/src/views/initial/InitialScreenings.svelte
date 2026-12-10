@@ -6,8 +6,9 @@
   import { errorText, t } from "../../i18n/index.svelte";
   import type { MessageKey } from "../../i18n/pt-BR";
   import { formatCost, formatNumber } from "../../lib/models";
-  import type { Agreement, ScreeningPhase, ScreeningSummary, TaskGroup } from "../../lib/types";
+  import type { Agreement, NumberedItem, ScreeningPhase, ScreeningSummary, TaskGroup } from "../../lib/types";
   import ScreeningDialog from "../../lib/ScreeningDialog.svelte";
+  import ScreeningView from "./ScreeningView.svelte";
 
   interface Props {
     /** Seleção inicial ou final (a final não tem amostra). */
@@ -15,10 +16,19 @@
     screenings: ScreeningSummary[];
     groups: TaskGroup[];
     calibrationEnabled: boolean;
+    inclusion: NumberedItem[];
+    exclusion: NumberedItem[];
+    /** Sobe quando a fila grava respostas: a triagem aberta recarrega. */
+    version: number;
     onchanged: () => void;
   }
 
-  let { phase = "initial", screenings, groups, calibrationEnabled, onchanged }: Props = $props();
+  let { phase = "initial", screenings, groups, calibrationEnabled, inclusion, exclusion, version, onchanged }: Props =
+    $props();
+
+  /** Triagem aberta na tela dela, ou null (a lista). */
+  let opened = $state<string | null>(null);
+  const openScreening = $derived(screenings.find((s) => s.uuid === opened) ?? null);
 
   let creating = $state(false);
   let sampleDrawn = $state(false);
@@ -174,6 +184,16 @@
   }
 </script>
 
+{#if openScreening}
+  <ScreeningView
+    screening={openScreening}
+    {inclusion}
+    {exclusion}
+    {version}
+    onback={() => (opened = null)}
+    {onchanged}
+  />
+{:else}
 <div class="wrap">
   <div class="actions">
     <button class="btn primary" onclick={() => (creating = true)}>{t("screening.new")}</button>
@@ -199,7 +219,7 @@
         <li class="item">
           <div class="body">
             <div class="head">
-              <strong>#{s.number} {s.name}</strong>
+              <button class="btn link name" onclick={() => (opened = s.uuid)}>#{s.number} {s.name}</button>
               <span class="tag">{t(`screening.kind.${s.kind}` as MessageKey)}</span>
               {#if s.scope !== "all"}<span class="tag">{t(`screening.scope.${s.scope}` as MessageKey)}</span>{/if}
             </div>
@@ -237,6 +257,7 @@
             {/if}
           </div>
           <div class="tools">
+            <button class="btn link" onclick={() => (opened = s.uuid)}>{t("screening.open")}</button>
             {#if s.kind !== "human"}
               {#if busy}
                 <button class="btn link" onclick={() => cancel(s)}>{t("screening.cancel")}</button>
@@ -289,6 +310,8 @@
     {/if}
   {/if}
 </div>
+
+{/if}
 
 {#if creating}
   <ScreeningDialog
@@ -346,6 +369,14 @@
     gap: 0.5rem;
     align-items: center;
     flex-wrap: wrap;
+  }
+
+  .name {
+    font-weight: 700;
+    padding: 0;
+    color: inherit;
+    text-align: left;
+    white-space: normal;
   }
 
   .tools {

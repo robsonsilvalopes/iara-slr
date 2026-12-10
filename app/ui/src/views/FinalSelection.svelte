@@ -89,7 +89,7 @@
   {#if tab === "studies"}
     <InitialStudies phase="final" {inclusion} {exclusion} {screenings} calibrationEnabled={false} {version} onchanged={changed} />
   {:else}
-    <InitialScreenings phase="final" {screenings} {groups} calibrationEnabled={false} onchanged={changed} />
+    <InitialScreenings phase="final" {screenings} {groups} calibrationEnabled={false} {inclusion} {exclusion} {version} onchanged={changed} />
   {/if}
 </div>
 

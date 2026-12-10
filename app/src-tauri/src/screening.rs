@@ -10,8 +10,8 @@ use alr_io::{write_xlsx, write_xlsx_sheets, Table};
 use alr_jobs::screening_task;
 use alr_store::{
     parse_screening_file, screening_file_name, CalibrationState, CriteriaPhase, IncludeNaOutcome,
-    NewScreening, ProjectStore, Screening, ScreeningImportResult, ScreeningSummary, StudyCriteria,
-    StudyScreening,
+    NewScreening, ProjectStore, ScreenedStudy, Screening, ScreeningImportResult, ScreeningSummary,
+    StudyCriteria, StudyScreening,
 };
 use serde::Serialize;
 use tauri::State;
@@ -155,6 +155,16 @@ pub async fn study_screenings(
 ) -> CommandResult<Vec<StudyScreening>> {
     let guard = state.project.lock().await;
     Ok(store_of(&guard)?.study_screenings(phase, &study).await?)
+}
+
+/// Os estudos de uma triagem com a decisão e os critérios dela (a tela da triagem).
+#[tauri::command]
+pub async fn screening_studies(
+    state: State<'_, AppState>,
+    uuid: String,
+) -> CommandResult<Vec<ScreenedStudy>> {
+    let guard = state.project.lock().await;
+    Ok(store_of(&guard)?.screening_studies(&uuid).await?)
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@
 //! inicial) e o texto do estudo no prompt (resumo ou o Markdown do PDF).
 
 use alr_domain::llm::ReasoningEffort;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use alr_domain::screening::{
@@ -107,6 +108,23 @@ pub struct StudyScreening {
     pub reasoning_tokens: Option<i64>,
     pub total_tokens: Option<i64>,
     pub cost: Option<f64>,
+}
+
+/// Um estudo na tela de uma triagem: a decisão e os critérios dela para o estudo.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenedStudy {
+    pub uuid: String,
+    pub custom_id: String,
+    pub name: String,
+    pub year: Option<i64>,
+    pub has_pdf: bool,
+    /// Há decisão ou resposta da IA (mesma regra do progresso).
+    pub answered: bool,
+    pub status: Option<bool>,
+    /// A IA respondeu, mas a decisão não pôde ser lida, ou a chamada falhou.
+    pub unparsed: bool,
+    pub criteria: StudyCriteria,
 }
 
 /// Resultado de "incluir todos os N/A".
@@ -1142,6 +1160,75 @@ impl ProjectStore {
             });
         }
         Ok(out)
+    }
+
+    /// Os estudos que a triagem cobre, em ordem natural do código, com a decisão e os
+    /// critérios dela (a tela da triagem, `initial_screening` / `final_screening` na web).
+    pub async fn screening_studies(&self, uuid: &str) -> Result<Vec<ScreenedStudy>, StoreError> {
+        type Row = (
+            String,
+            String,
+            String,
+            Option<i64>,
+            bool,
+            bool,
+            Option<bool>,
+            bool,
+        );
+        let mut conn = self.pool.acquire().await?;
+        let screening = get_screening(&mut conn, uuid).await?;
+        let sql = format!(
+            "SELECT s.uuid, s.custom_id, s.name, s.year, s.pdf_path IS NOT NULL,              r.uuid IS NOT NULL AND (r.status IS NOT NULL OR r.output_ai IS NOT NULL),              r.status, r.uuid IS NOT NULL AND r.status IS NULL AND r.output_ai IS NOT NULL              FROM studies s LEFT JOIN {} r              ON r.study_uuid = s.uuid AND r.screening_uuid = ? AND r.deleted_at IS NULL              WHERE {} ORDER BY {}",
+            rows_table(screening.phase),
+            scope_clause(screening.phase, screening.scope),
+            crate::studies::order_by(crate::SortKey::CustomId, false)
+        );
+        let rows: Vec<Row> = sqlx::query_as(&sql)
+            .bind(uuid)
+            .bind(scope_bind(&screening))
+            .fetch_all(&mut *conn)
+            .await?;
+        // Os critérios da triagem de uma vez, por estudo.
+        let mut criteria: HashMap<String, StudyCriteria> = HashMap::new();
+        for inclusion in [true, false] {
+            let (table, list) = if inclusion {
+                ("screening_inclusion_criteria", "inclusion_criteria")
+            } else {
+                ("screening_exclusion_criteria", "exclusion_criteria")
+            };
+            let pairs: Vec<(String, String)> = sqlx::query_as(&format!(
+                "SELECT p.study_uuid, p.criterion_uuid FROM {table} p                  JOIN {list} c ON c.uuid = p.criterion_uuid AND c.deleted_at IS NULL                  WHERE p.screening_uuid = ? AND p.deleted_at IS NULL ORDER BY c.rowid"
+            ))
+            .bind(uuid)
+            .fetch_all(&mut *conn)
+            .await?;
+            for (study, criterion) in pairs {
+                let entry = criteria.entry(study).or_default();
+                if inclusion {
+                    entry.inclusion.push(criterion);
+                } else {
+                    entry.exclusion.push(criterion);
+                }
+            }
+        }
+        Ok(rows
+            .into_iter()
+            .map(
+                |(uuid, custom_id, name, year, has_pdf, answered, status, unparsed)| {
+                    ScreenedStudy {
+                        criteria: criteria.remove(&uuid).unwrap_or_default(),
+                        uuid,
+                        custom_id,
+                        name,
+                        year,
+                        has_pdf,
+                        answered,
+                        status,
+                        unparsed,
+                    }
+                },
+            )
+            .collect())
     }
 
     /// Decisão da seleção inicial do estudo (`updateInitialStatus`): status, critérios do tipo

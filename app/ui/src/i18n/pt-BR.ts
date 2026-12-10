@@ -927,6 +927,23 @@ export const ptBR = {
   "error.invalidScore": "A nota não é uma das opções da questão.",
   "error.justificationTooLong": "A justificativa está longa demais.",
   "error.qualityDisabled": "A avaliação de qualidade está desligada nas informações do projeto.",
+  "screening.open": "Abrir triagem",
+  "screening.backToList": "Triagens",
+  "screening.filter.all": "Todos",
+  "screening.filter.pending": "Pendentes",
+  "screening.filter.include": "Incluídos",
+  "screening.filter.exclude": "Excluídos",
+  "screening.filter.unparsed": "Sem decisão lida",
+  "screening.noStudies": "Nenhum estudo nesta triagem.",
+  "screening.openStudy": "Abrir para ler e decidir",
+  "screening.readHint": "Clique num estudo para abrir a leitura em tela cheia. Lá: Alt+← / Alt+→ (ou j / k) trocam de estudo, Ctrl+Enter salva e vai ao próximo, Esc volta.",
+  "reader.back": "Voltar à triagem",
+  "reader.text": "Texto do estudo",
+  "reader.abstract": "Resumo",
+  "reader.decision": "Decisão da triagem",
+  "reader.status": "Decisão nesta triagem",
+  "reader.criteria": "Critérios",
+  "reader.aiPending": "A IA ainda não respondeu para este estudo.",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
