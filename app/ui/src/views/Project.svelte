@@ -5,6 +5,7 @@
   import type { MessageKey } from "../i18n/pt-BR";
   import type { NumberedKind, ProjectView, StepGroup, StepStatus } from "../lib/types";
   import ExchangeDialog from "../lib/ExchangeDialog.svelte";
+  import Appraisal from "./Appraisal.svelte";
   import Duplicates from "./Duplicates.svelte";
   import FinalSelection from "./FinalSelection.svelte";
   import InitialSelection from "./InitialSelection.svelte";
@@ -18,7 +19,7 @@
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 5;
+  const CURRENT_PHASE = 6;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
     researchQuestions: "researchQuestion",
@@ -73,6 +74,12 @@
         return d.unclassified > 0
           ? t("status.initialPending", { count: d.unclassified })
           : t("status.initialDone", { included: d.included, excluded: d.excluded });
+      case "extraction":
+        if (d.total === 0) return t("status.noAppraisalStudies");
+        return t("status.runs", { count: d.runs });
+      case "quality":
+        if (d.total === 0) return t("status.noAppraisalStudies");
+        return t("status.qualityAssessed", { count: d.runs, assessed: d.assessed, total: d.total });
       case "notYetAvailable":
         return t("project.phaseSoon", { phase: step.availableInPhase });
     }
@@ -145,6 +152,10 @@
         <InitialSelection />
       {:else if app.step === "finalSelection"}
         <FinalSelection />
+      {:else if app.step === "extraction"}
+        <Appraisal phase="extraction" />
+      {:else if app.step === "qualityAssessment"}
+        <Appraisal phase="quality" />
       {/if}
     {/key}
   </section>

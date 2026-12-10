@@ -576,6 +576,11 @@ impl ProjectStore {
         counts.final_included = included;
         counts.final_excluded = excluded;
         counts.final_unclassified = unclassified;
+        let (total, extractions, quality, assessed) = self.appraisal_counts().await?;
+        counts.appraisal_total = total;
+        counts.extraction_runs = extractions;
+        counts.quality_runs = quality;
+        counts.quality_assessed = assessed;
         let per_type: Vec<(String, i64)> = sqlx::query_as(
             "SELECT type, COUNT(*) FROM templates WHERE deleted_at IS NULL GROUP BY type",
         )

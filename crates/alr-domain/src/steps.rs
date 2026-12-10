@@ -116,6 +116,20 @@ pub enum StepDetail {
         excluded: usize,
         unclassified: usize,
     },
+    /// Extrações criadas (a web dá a etapa por feita com uma).
+    #[serde(rename_all = "camelCase")]
+    Extraction {
+        runs: usize,
+        /// Estudos incluídos na seleção final.
+        total: usize,
+    },
+    /// Estudos da seleção final com alguma nota, em qualquer avaliação.
+    #[serde(rename_all = "camelCase")]
+    Quality {
+        runs: usize,
+        assessed: usize,
+        total: usize,
+    },
     /// A etapa ainda não tem tela nesta versão.
     NotYetAvailable,
 }
@@ -169,6 +183,12 @@ pub struct PlanningCounts {
     pub final_included: usize,
     pub final_excluded: usize,
     pub final_unclassified: usize,
+    /// Estudos com `final_status = 1`: os que a extração e a qualidade cobrem.
+    pub appraisal_total: usize,
+    pub extraction_runs: usize,
+    pub quality_runs: usize,
+    /// Estudos incluídos na seleção final com alguma nota de qualidade.
+    pub quality_assessed: usize,
 }
 
 /// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
@@ -258,6 +278,21 @@ pub fn statuses(
                         },
                     )
                 }
+                "extraction" => (
+                    counts.extraction_runs > 0,
+                    StepDetail::Extraction {
+                        runs: counts.extraction_runs,
+                        total: counts.appraisal_total,
+                    },
+                ),
+                "qualityAssessment" => (
+                    counts.appraisal_total > 0 && counts.quality_assessed >= counts.appraisal_total,
+                    StepDetail::Quality {
+                        runs: counts.quality_runs,
+                        assessed: counts.quality_assessed,
+                        total: counts.appraisal_total,
+                    },
+                ),
                 _ => (false, StepDetail::NotYetAvailable),
             };
             StepStatus { step, done, detail }
@@ -405,7 +440,40 @@ mod tests {
         );
         assert_eq!(
             status(&all, "qualityAssessment").detail,
-            StepDetail::NotYetAvailable
+            StepDetail::Quality {
+                runs: 0,
+                assessed: 0,
+                total: 0
+            }
+        );
+    }
+
+    #[test]
+    fn extraction_and_quality_steps() {
+        let mut quality_on = info();
+        quality_on.quality_assessment = true;
+        let mut counts = PlanningCounts {
+            appraisal_total: 2,
+            quality_runs: 1,
+            quality_assessed: 1,
+            ..Default::default()
+        };
+        let all = statuses(&quality_on, &ProjectFramework::default(), &counts);
+        assert!(!status(&all, "extraction").done);
+        assert!(!status(&all, "qualityAssessment").done);
+        counts.extraction_runs = 1;
+        counts.quality_assessed = 2;
+        let all = statuses(&quality_on, &ProjectFramework::default(), &counts);
+        assert!(status(&all, "extraction").done);
+        let q = status(&all, "qualityAssessment");
+        assert!(q.done);
+        assert_eq!(
+            q.detail,
+            StepDetail::Quality {
+                runs: 1,
+                assessed: 2,
+                total: 2
+            }
         );
     }
 

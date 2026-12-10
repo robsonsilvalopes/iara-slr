@@ -7,6 +7,8 @@
   import type {
     AvailableModel,
     ReasoningEffort,
+    Run,
+    RunPhase,
     Scope,
     Screening,
     ScreeningKind,
@@ -15,17 +17,20 @@
   } from "./types";
 
   interface Props {
-    /** Seleção inicial ou final: define os templates e se há escopo. */
-    phase?: ScreeningPhase;
+    /** Seleção inicial ou final, extração ou qualidade: define os templates e se há escopo. */
+    phase?: ScreeningPhase | RunPhase;
     /** A amostra já foi sorteada: a triagem pode ser só da amostra. */
     sampleDrawn: boolean;
     /** Escopo inicial (o cartão da calibração abre já na amostra). */
     initialScope?: Scope;
     onclose: () => void;
-    oncreated: (screening: Screening) => void;
+    oncreated: (created: Screening | Run) => void;
   }
 
   let { phase = "initial", sampleDrawn, initialScope = "all", onclose, oncreated }: Props = $props();
+
+  /** Extração e qualidade: sem escopo nem esforço de raciocínio, como na web. */
+  const isRun = $derived(phase === "extraction" || phase === "quality");
 
   function today(): string {
     const d = new Date();
@@ -66,9 +71,9 @@
     if (!options.some((m) => m.modelId === modelId)) modelId = options[0]?.modelId ?? "";
   });
   $effect(() => {
-    const levels = kind === "openRouter" ? (model?.effort.levels ?? []) : [];
+    const levels = kind === "openRouter" && !isRun ? (model?.effort.levels ?? []) : [];
     if (effort !== "" && !levels.includes(effort)) effort = "";
-    if (effort === "" && kind === "openRouter" && model?.effort.default) effort = model.effort.default;
+    if (effort === "" && kind === "openRouter" && !isRun && model?.effort.default) effort = model.effort.default;
   });
 
   // Nome sugerido para uma triagem por IA: o modelo e a temperatura.
@@ -85,16 +90,20 @@
     error = null;
     try {
       const temp = temperature.trim().replace(",", ".");
-      const created = await api.addScreening(phase, {
+      const input = {
         name,
         kind,
-        scope: phase === "final" ? "all" : scope,
+        scope: phase === "initial" ? scope : ("all" as Scope),
         modelId: kind === "human" ? null : modelId || null,
         templateUuid: kind === "human" ? null : templateUuid || null,
         temperature: kind === "human" || temp === "" ? null : Number(temp),
-        reasoningEffort: kind === "openRouter" && effort !== "" ? effort : null,
+        reasoningEffort: kind === "openRouter" && !isRun && effort !== "" ? effort : null,
         date,
-      });
+      };
+      const created =
+        phase === "extraction" || phase === "quality"
+          ? await api.addRun(phase, input)
+          : await api.addScreening(phase, input);
       oncreated(created);
     } catch (err) {
       error = errorText(err);
@@ -104,7 +113,7 @@
   }
 </script>
 
-<Modal title={t("screening.new")} {onclose} width={620}>
+<Modal title={phase === "extraction" ? t("run.newExtraction") : phase === "quality" ? t("run.newQuality") : t("screening.new")} {onclose} width={620}>
   <form id="screening-form" onsubmit={submit}>
     <div class="kinds" role="radiogroup" aria-label={t("screening.kind")}>
       {#each ["human", "openRouter", "ollama"] as const as k (k)}
@@ -144,7 +153,15 @@
         </label>
       {/if}
       {#if templates.length === 0}
-        <p class="warning">{phase === "final" ? t("screening.noFinalTemplates") : t("screening.noTemplates")}</p>
+        <p class="warning">
+          {phase === "final"
+            ? t("screening.noFinalTemplates")
+            : phase === "extraction"
+              ? t("run.noExtractionTemplates")
+              : phase === "quality"
+                ? t("run.noQualityTemplates")
+                : t("screening.noTemplates")}
+        </p>
       {:else}
         <label class="field">
           <span>{t("screening.template")}</span>
@@ -160,7 +177,7 @@
           <span>{t("screening.temperature")}</span>
           <input bind:value={temperature} inputmode="decimal" />
         </label>
-        {#if kind === "openRouter" && (model?.effort.levels.length ?? 0) > 0}
+        {#if kind === "openRouter" && !isRun && (model?.effort.levels.length ?? 0) > 0}
           <label class="field">
             <span>{t("screening.effort")}</span>
             <select bind:value={effort}>
@@ -173,7 +190,7 @@
         {/if}
       </div>
       <p class="hint">{t("screening.fixedHint")}</p>
-      {#if phase === "final"}
+      {#if phase !== "initial"}
         <p class="hint">{t("screening.fullTextHint")}</p>
       {/if}
       {#if kind === "openRouter"}

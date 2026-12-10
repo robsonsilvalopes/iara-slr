@@ -73,6 +73,15 @@ pub(crate) const INITIAL_CALIBRATIONS: Entity = Entity {
 pub(crate) const INITIAL_CALIBRATION_STUDIES: Entity =
     Entity::new("initial_calibration_studies", "initial_calibration_study");
 pub(crate) const FINAL_SCREENINGS: Entity = Entity::new("final_screenings", "final_screening");
+pub(crate) const EXTRACTION_FIELDS: Entity = Entity::new("extraction_fields", "extraction_field");
+pub(crate) const EXTRACTIONS: Entity = Entity::new("extractions", "extraction");
+pub(crate) const EXTRACTION_STUDIES: Entity = Entity::new("extraction_studies", "extraction_study");
+pub(crate) const EXTRACTION_VALUES: Entity = Entity::new("extraction_values", "extraction_value");
+pub(crate) const QUALITY_ASSESSMENTS: Entity =
+    Entity::new("quality_assessments", "quality_assessment");
+pub(crate) const QUALITY_ASSESSMENT_STUDIES: Entity =
+    Entity::new("quality_assessment_studies", "quality_assessment_study");
+pub(crate) const QUALITY_SCORES: Entity = Entity::new("quality_scores", "quality_score");
 pub(crate) const FINAL_SCREENING_STUDIES: Entity =
     Entity::new("final_screening_studies", "final_screening_study");
 

@@ -43,6 +43,12 @@ pub enum StoreError {
     #[error(transparent)]
     Calibration(#[from] alr_domain::calibration::CalibrationError),
 
+    #[error(transparent)]
+    Extraction(#[from] alr_domain::extraction::ExtractionError),
+
+    #[error(transparent)]
+    Quality(#[from] alr_domain::quality::QualityError),
+
     #[error("o item não existe ou foi apagado")]
     NotFound,
 

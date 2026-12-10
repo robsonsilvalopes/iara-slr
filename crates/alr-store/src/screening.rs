@@ -575,7 +575,7 @@ fn output_error(output: Option<&str>) -> Option<String> {
     }
 }
 
-fn valid_date(date: &str) -> Result<String, ScreeningError> {
+pub(crate) fn valid_date(date: &str) -> Result<String, ScreeningError> {
     let date = date.trim();
     chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
         .map(|d| d.format("%Y-%m-%d").to_string())
@@ -679,7 +679,7 @@ impl ScreeningOutcome {
 
 /// O texto completo de um estudo para o prompt (`StudyMarkdown::fullTextFor`): o Markdown gerado
 /// do PDF. `Err` diz por que não há texto; `Ok(None)`, que a conversão ainda não rodou.
-async fn full_text(
+pub(crate) async fn full_text(
     conn: &mut SqliteConnection,
     root: &std::path::Path,
     study: &alr_domain::studies::Study,

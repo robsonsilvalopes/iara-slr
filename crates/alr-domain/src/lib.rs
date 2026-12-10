@@ -6,6 +6,7 @@
 pub mod bibliography;
 pub mod calibration;
 pub mod exchange;
+pub mod extraction;
 pub mod framework;
 pub mod llm;
 pub mod php;

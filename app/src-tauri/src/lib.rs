@@ -1,5 +1,6 @@
 //! AI LitReview Desktop: janela Tauri e comandos.
 
+mod appraisal;
 mod commands;
 mod error;
 mod markdown;
@@ -158,6 +159,26 @@ pub fn run() {
             open_access::start_open_access_search,
             open_access::cancel_open_access_search,
             open_access::study_pdf_bytes,
+            appraisal::list_extraction_fields,
+            appraisal::add_extraction_field,
+            appraisal::update_extraction_field,
+            appraisal::delete_extraction_field,
+            appraisal::list_quality_questions,
+            appraisal::add_quality_question,
+            appraisal::update_quality_question,
+            appraisal::delete_quality_question,
+            appraisal::list_runs,
+            appraisal::get_run,
+            appraisal::add_run,
+            appraisal::delete_run,
+            appraisal::process_run,
+            appraisal::run_studies,
+            appraisal::get_extraction_study,
+            appraisal::save_extraction_values,
+            appraisal::get_quality_study,
+            appraisal::save_quality_scores,
+            appraisal::run_export_path,
+            appraisal::export_run,
         ])
         .build(tauri::generate_context!());
 

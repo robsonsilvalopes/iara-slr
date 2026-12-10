@@ -332,6 +332,13 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Campos de extração, extrações humana e por IA com `_evidence`, destaque por cor no artigo, legenda e "mostrar no artigo".
 - Avaliação de qualidade (fase opcional): questões com dimensão e notas, avaliações humana e IA, total por estudo, Excel.
 - **Entrega:** extração e qualidade com as mesmas saídas da web.
+- **Status:** implementada; backend coberto por testes (`crates/alr-store/tests/appraisal.rs`) (2026-12-10). Falta verificar a interface no Windows 11 com o projeto de teste e a chamada real a um modelo.
+  - Banco (migration `0008`): `extraction_fields`, `extractions`, `extraction_studies`, `extraction_values`, `quality_assessments`, `quality_assessment_studies` e `quality_scores`. Extração e qualidade compartilham o código de execução (`RunPhase`), a fila (tipos `extraction` e `qualityAssessment`, grupo = execução) e a criação (o mesmo diálogo das triagens, sem escopo nem esforço de raciocínio).
+  - Só os incluídos na seleção final. Prompts com as substituições da web (`[[jsondata]]`, `[[qualityquestions]]`, `[[fullstudy]]`); no Ollama, `num_ctx` 20000. Sem texto completo: linha vazia (custo 0) e o estudo fica pendente.
+  - Respostas: campos pelo código (`ED<n>`) ou pelo nome, valores convertidos como no PHP; notas que não são opção viram nulas com o aviso "Score given by the AI is not one of the options" na justificativa; `_evidence` com até 5 trechos de 600 caracteres por campo ou questão.
+  - Diferenças deliberadas: códigos de campo únicos; código vazio na edição gera o próximo; campos em ordem natural.
+  - Tela: abas de campos/questões (com editor de opções) e de execuções (progresso, processar pendentes/todos, cancelar, XLSX, excluir). A tela da execução tem a lista de estudos, o formulário (Sim/Não/N/A, número ou texto; opções de nota, justificativa e total) e o leitor com abas Artigo e PDF. No Artigo, o Markdown é montado sem `innerHTML` e os trechos da IA são destacados por cor, com legenda (achados/total), liga/desliga e "mostrar no artigo" (porta do `extraction-evidence` da web).
+  - Planilhas: "Extraction Data" (`Study ID`, `Study Name`, `nome (código)`) e "Quality assessment" (notas, Total, Maximum, justificativas) mais a aba "Questions".
 
 ### Fase 7 — Relatório e PRISMA (2–3 semanas)
 - Relatório na tela e para impressão (gerar PDF pela impressão do WebView ou HTML → PDF), seções de calibração e qualidade.

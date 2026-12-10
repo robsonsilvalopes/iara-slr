@@ -95,6 +95,8 @@ export type StepDetail =
       excluded: number;
       unclassified: number;
     }
+  | { kind: "extraction"; runs: number; total: number }
+  | { kind: "quality"; runs: number; assessed: number; total: number }
   | { kind: "notYetAvailable" };
 
 export type CalibrationStage =
@@ -827,4 +829,120 @@ export interface ScreeningImportResult {
   matched: number;
   unmatched: string[];
   missingCriteria: string[];
+}
+
+// ---------------------------------------------------------------- extração e qualidade (Fase 6)
+
+export type RunPhase = "extraction" | "quality";
+
+export interface RunProgress {
+  total: number;
+  done: number;
+  cost: number;
+  tokens: number;
+}
+
+export interface Run {
+  uuid: string;
+  phase: RunPhase;
+  number: number;
+  name: string;
+  kind: ScreeningKind;
+  modelId: string | null;
+  modelName: string | null;
+  templateUuid: string | null;
+  templateName: string | null;
+  temperature: number | null;
+  reviewerUuid: string;
+  reviewerName: string | null;
+  date: string;
+  createdAt: string;
+}
+
+export interface RunSummary extends Run {
+  progress: RunProgress;
+}
+
+export interface RunStudy {
+  uuid: string;
+  customId: string;
+  name: string;
+  year: number | null;
+  hasPdf: boolean;
+  done: boolean;
+  total: number | null;
+}
+
+export interface RunReply {
+  answered: boolean;
+  error: string | null;
+  inputAi: string | null;
+  outputAi: string | null;
+  /** Trechos por uuid do campo ou da questão. */
+  evidence: Record<string, string[]>;
+  durationMs: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  cost: number | null;
+}
+
+export type FieldInputKind = "yesNo" | "number" | "text";
+
+export interface ExtractionField {
+  uuid: string;
+  customId: string;
+  name: string;
+  value: string | null;
+  note: string | null;
+}
+
+export interface FieldView extends ExtractionField {
+  input: FieldInputKind;
+}
+
+export interface FieldInput {
+  customId: string | null;
+  name: string;
+  value: string | null;
+  note: string | null;
+}
+
+export interface ExtractionDetail {
+  study: Study;
+  values: Record<string, string | null>;
+  reply: RunReply;
+}
+
+export interface QualityOption {
+  score: number;
+  description: string | null;
+}
+
+export interface QuestionView {
+  uuid: string;
+  customId: string;
+  dimension: string | null;
+  question: string;
+  options: QualityOption[];
+  maxScore: number;
+  labels: string[];
+}
+
+export interface QuestionInput {
+  customId: string | null;
+  dimension: string | null;
+  question: string;
+  options: QualityOption[];
+}
+
+export interface ScoreAnswer {
+  score: number | null;
+  justification: string | null;
+}
+
+export interface QualityDetail {
+  study: Study;
+  scores: Record<string, ScoreAnswer>;
+  reply: RunReply;
 }

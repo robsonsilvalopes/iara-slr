@@ -483,12 +483,14 @@ pub async fn export_screening_xlsx(
                     ],
                     rows: studies,
                     wrapped: &[(9, 40.0), (10, 40.0)],
+                    numeric: &[],
                 },
                 Table {
                     sheet: "Screening",
                     headers: &[],
                     rows: config,
                     wrapped: &[],
+                    numeric: &[],
                 },
             ],
         )
@@ -531,6 +533,7 @@ pub async fn export_initial_included(
                 headers: &["ID", "Title", "DOI", "Abstract", "Link", "Decision source"],
                 rows,
                 wrapped: &[(3, 60.0)],
+                numeric: &[],
             },
         )
     })
@@ -571,6 +574,7 @@ pub async fn export_final_included(
                 headers: &["ID", "Title", "DOI", "Abstract", "Link"],
                 rows,
                 wrapped: &[(3, 60.0)],
+                numeric: &[],
             },
         )
     })

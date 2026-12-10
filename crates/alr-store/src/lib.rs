@@ -15,10 +15,13 @@ mod calibration;
 mod entity;
 mod error;
 mod exchange;
+mod extraction;
 mod folder;
 mod markdown;
 mod outbox;
 mod planning;
+mod quality;
+mod runs;
 mod screening;
 mod screening_exchange;
 mod store;
@@ -32,10 +35,16 @@ pub use calibration::{
 };
 pub use error::StoreError;
 pub use exchange::{export_file_name, to_pretty_json, ImportedSection};
+pub use extraction::{ExtractionDetail, ExtractionSheet, FieldView, ValueInput};
 pub use folder::{folder_name_for, is_project_folder, PROJECT_EXTENSION};
 pub use markdown::{MarkdownCounts, MarkdownFailure, MarkdownJob};
 pub use outbox::{OutboxEntry, OutboxOp};
 pub use planning::templates_of;
+pub use quality::{QualityDetail, QualitySheet, QuestionView, ScoreInput};
+pub use runs::{
+    run_export_name, NewRun, Run, RunJobs, RunOutcome, RunPhase, RunPrepared, RunProgress,
+    RunReply, RunStudy, RunSummary, RunWork,
+};
 pub use screening::{
     FinalIncluded, IncludeNaOutcome, InitialIncluded, NewScreening, Prepared, ScreenedRow,
     Screening, ScreeningJobs, ScreeningOutcome, ScreeningProgress, ScreeningSummary, ScreeningWork,

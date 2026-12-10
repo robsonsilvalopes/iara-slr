@@ -4,8 +4,10 @@
 use alr_config::{ConfigError, SecretError};
 use alr_domain::calibration::CalibrationError;
 use alr_domain::exchange::ExchangeError;
+use alr_domain::extraction::ExtractionError;
 use alr_domain::framework::FrameworkError;
 use alr_domain::planning::PlanningError;
+use alr_domain::quality::QualityError;
 use alr_domain::screening::ScreeningError;
 use alr_domain::studies::StudyError;
 use alr_domain::templates::TemplateError;
@@ -105,6 +107,27 @@ impl From<StoreError> for CommandError {
                 CalibrationError::NotApproved { .. } => "configNotApproved",
                 CalibrationError::RepeatsNeedTemperature => "repeatsNeedTemperature",
                 CalibrationError::NothingToConsolidate => "nothingToConsolidate",
+            },
+            StoreError::Extraction(e) => match e {
+                ExtractionError::FieldNameRequired => "fieldNameRequired",
+                ExtractionError::FieldNameTooLong => "fieldNameTooLong",
+                ExtractionError::FieldIdTooLong => "fieldIdTooLong",
+                ExtractionError::FieldIdTaken { .. } => "fieldIdTaken",
+                ExtractionError::NoFields => "noExtractionFields",
+            },
+            StoreError::Quality(e) => match e {
+                QualityError::QuestionRequired => "questionRequired",
+                QualityError::QuestionIdTooLong => "questionIdTooLong",
+                QualityError::DimensionTooLong => "dimensionTooLong",
+                QualityError::QuestionIdTaken { .. } => "questionIdTaken",
+                QualityError::OptionsCount => "optionsCount",
+                QualityError::ScoreOutOfRange => "scoreOutOfRange",
+                QualityError::DescriptionTooLong => "descriptionTooLong",
+                QualityError::DuplicateScores => "duplicateScores",
+                QualityError::NoQuestions => "noQualityQuestions",
+                QualityError::InvalidScore { .. } => "invalidScore",
+                QualityError::JustificationTooLong => "justificationTooLong",
+                QualityError::Disabled => "qualityDisabled",
             },
             StoreError::NotFound => "notFound",
             StoreError::Io(_) => "io",

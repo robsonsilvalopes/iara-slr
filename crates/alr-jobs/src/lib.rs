@@ -10,6 +10,7 @@
 
 mod chat;
 mod open_access;
+mod runs;
 mod screening;
 
 use std::collections::HashMap;
@@ -30,6 +31,7 @@ pub use open_access::{
     open_access_task, CredentialsResolver, OpenAccessRunner, PdfAdded, PdfSearchResult,
     OPEN_ACCESS_KIND, OPEN_ACCESS_PROVIDER,
 };
+pub use runs::{run_task, RunPayload, RunRunner, EXTRACTION_KIND, QUALITY_KIND};
 pub use screening::{
     screening_task, ScreeningPayload, ScreeningRunner, FINAL_OLLAMA_CONTEXT, FINAL_SCREENING_KIND,
     SCREENING_KIND,

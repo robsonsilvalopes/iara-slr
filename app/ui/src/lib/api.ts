@@ -1,5 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ExtractionDetail,
+  ExtractionField,
+  FieldInput,
+  FieldView,
+  QualityDetail,
+  QuestionInput,
+  QuestionView,
+  Run,
+  RunPhase,
+  RunStudy,
+  RunSummary,
   Agreement,
   CalibrationSettings,
   CalibrationState,
@@ -204,6 +215,34 @@ export const api = {
   startOpenAccessSearch: () => invoke<number>("start_open_access_search"),
   cancelOpenAccessSearch: () => invoke<number>("cancel_open_access_search"),
   studyPdfBytes: (uuid: string) => invoke<ArrayBuffer>("study_pdf_bytes", { uuid }),
+  listExtractionFields: () => invoke<FieldView[]>("list_extraction_fields"),
+  addExtractionField: (input: FieldInput) => invoke<ExtractionField>("add_extraction_field", { input }),
+  updateExtractionField: (uuid: string, input: FieldInput) =>
+    invoke<ExtractionField>("update_extraction_field", { uuid, input }),
+  deleteExtractionField: (uuid: string) => invoke<void>("delete_extraction_field", { uuid }),
+  listQualityQuestions: () => invoke<QuestionView[]>("list_quality_questions"),
+  addQualityQuestion: (input: QuestionInput) => invoke<string>("add_quality_question", { input }),
+  updateQualityQuestion: (uuid: string, input: QuestionInput) =>
+    invoke<void>("update_quality_question", { uuid, input }),
+  deleteQualityQuestion: (uuid: string) => invoke<void>("delete_quality_question", { uuid }),
+  listRuns: (phase: RunPhase) => invoke<RunSummary[]>("list_runs", { phase }),
+  getRun: (uuid: string) => invoke<RunSummary>("get_run", { uuid }),
+  addRun: (phase: RunPhase, input: ScreeningInput) => invoke<Run>("add_run", { phase, input }),
+  deleteRun: (uuid: string) => invoke<void>("delete_run", { uuid }),
+  processRun: (uuid: string, onlyPending: boolean) => invoke<number>("process_run", { uuid, onlyPending }),
+  runStudies: (uuid: string) => invoke<RunStudy[]>("run_studies", { uuid }),
+  getExtractionStudy: (run: string, study: string) =>
+    invoke<ExtractionDetail>("get_extraction_study", { run, study }),
+  saveExtractionValues: (run: string, study: string, values: { field: string; value: string | null }[]) =>
+    invoke<void>("save_extraction_values", { run, study, values }),
+  getQualityStudy: (run: string, study: string) => invoke<QualityDetail>("get_quality_study", { run, study }),
+  saveQualityScores: (
+    run: string,
+    study: string,
+    scores: { question: string; score: number | null; justification: string | null }[],
+  ) => invoke<number>("save_quality_scores", { run, study, scores }),
+  runExportPath: (uuid: string) => invoke<string>("run_export_path", { uuid }),
+  exportRun: (uuid: string, path: string) => invoke<number>("export_run", { uuid, path }),
   exportScreeningFile: (uuid: string, path: string) =>
     invoke<number>("export_screening_file", { uuid, path }),
   importScreeningFile: (path: string) =>

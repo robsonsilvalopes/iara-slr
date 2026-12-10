@@ -118,6 +118,8 @@ pub struct Table<'a> {
     pub rows: Vec<Vec<String>>,
     /// (coluna, largura) das colunas de texto longo.
     pub wrapped: &'a [(u16, f64)],
+    /// Colunas de números: um valor que se lê como número vira célula numérica.
+    pub numeric: &'a [u16],
 }
 
 pub fn write_xlsx(path: &Path, table: &Table) -> Result<(), IoError> {
@@ -156,6 +158,13 @@ pub fn write_xlsx_sheets(path: &Path, tables: &[Table]) -> Result<(), IoError> {
                     sheet
                         .write_string_with_format(r, c, value, &wrap)
                         .map_err(err)?;
+                } else if let Some(n) = table
+                    .numeric
+                    .contains(&c)
+                    .then(|| value.parse::<f64>().ok())
+                    .flatten()
+                {
+                    sheet.write_number(r, c, n).map_err(err)?;
                 } else if table.headers.is_empty() && c == 0 {
                     sheet
                         .write_string_with_format(r, c, value, &bold)
@@ -208,6 +217,7 @@ mod tests {
                 headers: &["ID", "Title", "Year"],
                 rows: vec![vec!["S1".into(), "Título".into(), "2020".into()]],
                 wrapped: &[(1, 60.0)],
+                numeric: &[],
             },
         )
         .expect("grava");
@@ -228,12 +238,14 @@ mod tests {
                     headers: &["Custom ID"],
                     rows: vec![vec!["S1".into()]],
                     wrapped: &[],
+                    numeric: &[],
                 },
                 Table {
                     sheet: "Screening",
                     headers: &[],
                     rows: vec![vec!["Name".into(), "Ana".into()]],
                     wrapped: &[],
+                    numeric: &[],
                 },
             ],
         )

@@ -435,6 +435,7 @@ pub async fn export_included_studies(
                 headers: &["ID", "Title", "DOI", "Abstract", "Link"],
                 rows,
                 wrapped: &[(3, 60.0)],
+                numeric: &[],
             },
         )
     })

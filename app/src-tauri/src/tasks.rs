@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use alr_config::SecretKey;
 use alr_jobs::{
-    ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, OpenAccessRunner, Runner,
-    ScreeningRunner, CHAT_KIND, FINAL_SCREENING_KIND, OPEN_ACCESS_KIND, SCREENING_KIND,
+    ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, OpenAccessRunner, RunRunner, Runner,
+    ScreeningRunner, CHAT_KIND, EXTRACTION_KIND, FINAL_SCREENING_KIND, OPEN_ACCESS_KIND,
+    QUALITY_KIND, SCREENING_KIND,
 };
 use alr_sources::{OaCredentials, OpenAccessClient};
-use alr_store::{PdfJobs, ScreeningJobs, TaskGroup, TaskStore};
+use alr_store::{PdfJobs, RunJobs, ScreeningJobs, TaskGroup, TaskStore};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -49,6 +50,7 @@ fn runner(
     state: &AppState,
     jobs: ScreeningJobs,
     pdf_jobs: PdfJobs,
+    run_jobs: RunJobs,
 ) -> CommandResult<Arc<dyn Runner>> {
     let client = state.llm_client()?.clone();
     let handle = app.clone();
@@ -56,7 +58,12 @@ fn runner(
         endpoint_for(&handle.state::<AppState>(), provider).map_err(Failure::from)
     });
     let chat = ChatRunner::new(client.clone(), Arc::clone(&endpoints));
-    let screening: Arc<dyn Runner> = Arc::new(ScreeningRunner::new(client, endpoints, jobs));
+    let screening: Arc<dyn Runner> = Arc::new(ScreeningRunner::new(
+        client.clone(),
+        Arc::clone(&endpoints),
+        jobs,
+    ));
+    let runs: Arc<dyn Runner> = Arc::new(RunRunner::new(client, endpoints, run_jobs));
     let oa_client = OpenAccessClient::new().map_err(|e| CommandError::new("io", e.to_string()))?;
     let handle = app.clone();
     let credentials: alr_jobs::CredentialsResolver =
@@ -70,6 +77,8 @@ fn runner(
             .with(CHAT_KIND, Arc::new(chat))
             .with(SCREENING_KIND, Arc::clone(&screening))
             .with(FINAL_SCREENING_KIND, screening)
+            .with(EXTRACTION_KIND, Arc::clone(&runs))
+            .with(QUALITY_KIND, runs)
             .with(OPEN_ACCESS_KIND, Arc::new(open_access)),
     ))
 }
@@ -80,12 +89,13 @@ pub async fn start_executor(
     tasks: TaskStore,
     jobs: ScreeningJobs,
     pdf_jobs: PdfJobs,
+    run_jobs: RunJobs,
 ) {
     let Some(app) = state.handle.get().cloned() else {
         tracing::error!("executor de tarefas sem acesso à janela");
         return;
     };
-    let runner = match runner(&app, state, jobs, pdf_jobs) {
+    let runner = match runner(&app, state, jobs, pdf_jobs, run_jobs) {
         Ok(r) => r,
         Err(e) => {
             tracing::error!(error = %e.message, "executor de tarefas não iniciado");
