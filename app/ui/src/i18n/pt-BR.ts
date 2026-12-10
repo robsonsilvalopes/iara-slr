@@ -944,6 +944,7 @@ export const ptBR = {
   "reader.status": "Decisão nesta triagem",
   "reader.criteria": "Critérios",
   "reader.aiPending": "A IA ainda não respondeu para este estudo.",
+  "screening.search": "Procurar por código ou título",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;

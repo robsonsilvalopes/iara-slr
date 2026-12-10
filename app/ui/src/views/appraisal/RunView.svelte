@@ -17,6 +17,7 @@
     Study,
   } from "../../lib/types";
   import ArticleView from "../../lib/ArticleView.svelte";
+  import { articleMissing } from "../../lib/articleState";
   import PdfViewer from "../../lib/PdfViewer.svelte";
 
   interface Props {
@@ -51,10 +52,22 @@
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
   let reader = $state<Reader>("article");
+  /** O PDF abriu sozinho por falta de texto, não por escolha. */
+  let autoPdf = false;
   let results = $state<Record<string, EvidenceResult>>({});
   let showRaw = $state(false);
   let showPrompt = $state(false);
   let articleView = $state<ArticleView | null>(null);
+  let dialog: HTMLDialogElement;
+
+  $effect(() => {
+    dialog.showModal();
+  });
+
+  async function close() {
+    if (dirty && !(await ask(t("run.discard"), { title: t("run.unsaved"), kind: "warning" }))) return;
+    onback();
+  }
 
   $effect(() => {
     void version;
@@ -80,6 +93,16 @@
   const doneCount = $derived(studies.filter((s) => s.done).length);
 
   function fill(detail: ExtractionDetail | QualityDetail) {
+    // Sem texto extraído, o artigo não tem o que mostrar: abre no PDF, e volta ao artigo no próximo que tiver.
+    if (study?.uuid !== detail.study.uuid) {
+      if (!detail.study.mdPath && reader === "article") {
+        reader = "pdf";
+        autoPdf = true;
+      } else if (detail.study.mdPath && autoPdf) {
+        reader = "article";
+        autoPdf = false;
+      }
+    }
     study = detail.study;
     reply = detail.reply;
     if ("values" in detail) {
@@ -210,6 +233,7 @@
 
   function showInArticle(uuid: string, quote?: number) {
     reader = "article";
+    autoPdf = false;
     // A aba pode ter acabado de abrir: espera o artigo montar.
     setTimeout(() => articleView?.jump(uuid, quote), 50);
   }
@@ -232,21 +256,28 @@
   function keydown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
     if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-    if (event.altKey && event.key === "ArrowDown") {
+    if (event.altKey && (event.key === "ArrowDown" || event.key === "ArrowRight")) {
       event.preventDefault();
       move(1);
-    } else if (event.altKey && event.key === "ArrowUp") {
+    } else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowLeft")) {
       event.preventDefault();
       move(-1);
     }
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
-<div class="run">
+<dialog
+  bind:this={dialog}
+  class="run"
+  aria-label={`#${run.number} ${run.name}`}
+  oncancel={(e) => {
+    e.preventDefault();
+    void close();
+  }}
+  onkeydown={keydown}
+>
   <div class="head">
-    <button class="btn" onclick={onback}>← {t("run.back")}</button>
+    <button class="btn" onclick={close}>← {t("run.back")}</button>
     <div class="title">
       <strong>#{run.number} {run.name}</strong>
       <span class="tag">{t(`screening.kind.${run.kind}` as MessageKey)}</span>
@@ -257,7 +288,7 @@
   <div class="split">
     <aside class="list" aria-label={t("run.studies")}>
       <div class="filters">
-        <input type="search" placeholder={t("studies.search")} bind:value={search} aria-label={t("studies.search")} />
+        <input type="search" placeholder={t("screening.search")} bind:value={search} aria-label={t("screening.search")} />
         <select bind:value={filter} aria-label={t("run.filter")}>
           <option value="">{t("run.filter.all")}</option>
           <option value="pending">{t("run.filter.pending")}</option>
@@ -417,8 +448,8 @@
     <section class="reader" aria-label={t("final.tab.article")}>
       {#if study}
         <div class="reader-tabs" role="tablist">
-          <button role="tab" aria-selected={reader === "article"} class:active={reader === "article"} onclick={() => (reader = "article")}>{t("final.tab.article")}</button>
-          <button role="tab" aria-selected={reader === "pdf"} class:active={reader === "pdf"} onclick={() => (reader = "pdf")} disabled={!study.pdfPath} title={study.pdfPath ? "" : t("final.noPdf")}>PDF</button>
+          <button role="tab" aria-selected={reader === "article"} class:active={reader === "article"} onclick={() => ((reader = "article"), (autoPdf = false))}>{t("final.tab.article")}</button>
+          <button role="tab" aria-selected={reader === "pdf"} class:active={reader === "pdf"} onclick={() => ((reader = "pdf"), (autoPdf = false))} disabled={!study.pdfPath} title={study.pdfPath ? "" : t("final.noPdf")}>PDF</button>
         </div>
         {#if !study.pdfPath}
           <p class="empty">{t("final.noPdf")}</p>
@@ -428,13 +459,19 @@
           {/key}
         {:else}
           {#key study.uuid}
-            <ArticleView bind:this={articleView} study={study.uuid} fields={evidenceFields} onresults={(r) => (results = r)} />
+            <ArticleView
+              bind:this={articleView}
+              study={study.uuid}
+              fields={evidenceFields}
+              missing={articleMissing(study)}
+              onresults={(r) => (results = r)}
+            />
           {/key}
         {/if}
       {/if}
     </section>
   </div>
-</div>
+</dialog>
 
 {#snippet passages(uuid: string, quotes: string[], r: EvidenceResult | undefined)}
   {#if quotes.length > 0}
@@ -455,18 +492,34 @@
 {/snippet}
 
 <style>
-  .run {
-    flex: 1;
-    min-height: 0;
+  /* Tela cheia, por cima do app: as colunas rolam por dentro, a página não. */
+  dialog.run {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  dialog.run[open] {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
   }
 
   .head {
+    flex: none;
     display: flex;
     gap: 0.8rem;
     align-items: center;
+    padding: 0.45rem 0.8rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
   }
 
   .title {
@@ -480,8 +533,9 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 240px minmax(320px, 1fr) minmax(320px, 1.15fr);
-    gap: 0.8rem;
+    grid-template-columns: clamp(200px, 17vw, 260px) minmax(320px, 1fr) minmax(360px, 1.3fr);
+    gap: 0.6rem;
+    padding: 0.6rem;
   }
 
   .list,

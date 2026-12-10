@@ -8,6 +8,7 @@
   import type { NumberedItem, Screening, Study, StudyScreening } from "../../lib/types";
   import AiOutput from "../../lib/AiOutput.svelte";
   import ArticleView from "../../lib/ArticleView.svelte";
+  import { articleMissing } from "../../lib/articleState";
   import PdfViewer from "../../lib/PdfViewer.svelte";
 
   interface Props {
@@ -58,7 +59,7 @@
       if (changed) {
         // Na seleção final lê-se o artigo; na inicial, o resumo.
         if (!detail.study.pdfPath) reader = "abstract";
-        else if (isFinal && reader === "abstract") reader = "article";
+        else if (isFinal && reader === "abstract") reader = detail.study.mdPath ? "article" : "pdf";
       }
       const status = result?.status ?? null;
       decision = status === true ? "include" : status === false ? "exclude" : "na";
@@ -191,7 +192,7 @@
             {/key}
           {:else if reader === "article" && study.pdfPath}
             {#key study.uuid}
-              <ArticleView study={study.uuid} fields={[]} />
+              <ArticleView study={study.uuid} fields={[]} missing={articleMissing(study)} />
             {/key}
           {:else}
             <div class="abstract-pane">

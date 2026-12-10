@@ -946,4 +946,5 @@ export const en: Record<MessageKey, string> = {
   "reader.status": "Decision in this screening",
   "reader.criteria": "Criteria",
   "reader.aiPending": "The AI has not answered for this study yet.",
+  "screening.search": "Search by code or title",
 };

@@ -24,7 +24,7 @@ function cells(line: string): string[] {
 
 /** Ênfase e código em linha: **negrito**, *itálico* / _itálico_ e `código`. */
 function appendInline(parent: Node, text: string) {
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*\*|<br\s*\/?>)/gi;
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*\*|<br\s*\/?>|<su[pb]>[^<]{1,40}<\/su[pb]>)/gi;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     const at = match.index ?? 0;
@@ -33,6 +33,10 @@ function appendInline(parent: Node, text: string) {
     let el: HTMLElement;
     if (/^<br/i.test(token)) {
       el = document.createElement("br");
+    } else if (/^<su[pb]>/i.test(token)) {
+      // Notas e índices do PDF: só o texto, num elemento criado aqui.
+      el = document.createElement(token.slice(1, 4).toLowerCase());
+      el.textContent = token.slice(5, -6);
     } else if (token.startsWith("**") || token.startsWith("__")) {
       el = document.createElement("strong");
       el.textContent = token.slice(2, -2);

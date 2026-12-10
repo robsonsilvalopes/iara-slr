@@ -120,7 +120,7 @@
   </p>
 
   <div class="filters">
-    <input type="search" class="search" placeholder={t("studies.search")} bind:value={search} aria-label={t("studies.search")} />
+    <input type="search" class="search" placeholder={t("screening.search")} bind:value={search} aria-label={t("screening.search")} />
     <div class="chips" role="radiogroup" aria-label={t("run.filter")}>
       {#each [["", studies.length], ["pending", counts.pending], ["include", counts.include], ["exclude", counts.exclude], ["unparsed", counts.unparsed]] as const as [f, n] (f)}
         {#if f !== "unparsed" || n > 0}

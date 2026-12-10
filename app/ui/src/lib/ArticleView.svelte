@@ -11,9 +11,11 @@
     fields: EvidenceField[];
     /** Quantos trechos de cada campo foram achados no texto. */
     onresults?: (results: Record<string, EvidenceResult>) => void;
+    /** O texto não existe (ainda em extração ou falhou): a mensagem a mostrar no lugar. */
+    missing?: string | null;
   }
 
-  let { study, fields, onresults }: Props = $props();
+  let { study, fields, onresults, missing = null }: Props = $props();
 
   let text = $state<string | null>(null);
   let error = $state<string | null>(null);
@@ -27,6 +29,7 @@
     let cancelled = false;
     text = null;
     error = null;
+    if (missing) return;
     api
       .studyMarkdown(uuid)
       .then((md) => {
@@ -89,7 +92,9 @@
   {/if}
 
   <div class="body">
-    {#if error}
+    {#if missing}
+      <p class="muted">{missing}</p>
+    {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if text === null}
       <p class="muted">{t("common.loading")}</p>
