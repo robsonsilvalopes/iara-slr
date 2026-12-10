@@ -9,6 +9,7 @@ members = [
     "crates/alr-pdf",
     "crates/alr-llm",
     "crates/alr-jobs",
+    "crates/alr-sync",
     "app/src-tauri",
 ]
 

@@ -187,6 +187,19 @@ async fn extraction_fields_runs_and_sheet() {
         detail.reply.evidence[&aim.uuid],
         vec!["The aim was to reduce errors.".to_string()]
     );
+    // Na outbox, os trechos vão como objeto JSON (contrato sync-api), não como texto.
+    let sent = store
+        .outbox()
+        .await
+        .unwrap()
+        .into_iter()
+        .rev()
+        .find(|e| e.entity == "extraction_study" && e.changed_fields.contains_key("evidence"))
+        .unwrap();
+    assert_eq!(
+        sent.changed_fields["evidence"][aim.uuid.as_str()][0],
+        "The aim was to reduce errors."
+    );
 
     // A pessoa corrige a resposta da IA; o vazio vira nulo.
     store

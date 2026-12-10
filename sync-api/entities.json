@@ -1,0 +1,257 @@
+{
+  "$comment": "Entidades sincronizadas, na ordem de dependência (pais antes dos filhos). Ver README.md.",
+  "schemaVersion": 1,
+  "entities": [
+    {
+      "name": "reviewer",
+      "order": 1,
+      "desktopTable": "reviewers",
+      "webTable": "users (revisor ligado a uma conta)",
+      "writer": "self",
+      "schema": "schemas/entities/reviewer.json",
+      "desktopColumns": {
+        "user_uuid": "remote_user_id"
+      }
+    },
+    {
+      "name": "project",
+      "order": 2,
+      "desktopTable": "project",
+      "webTable": "projects",
+      "writer": "owner",
+      "schema": "schemas/entities/project.json"
+    },
+    {
+      "name": "research_question",
+      "order": 3,
+      "desktopTable": "research_questions",
+      "webTable": "research_questions",
+      "writer": "owner",
+      "schema": "schemas/entities/research_question.json"
+    },
+    {
+      "name": "inclusion_criterion",
+      "order": 4,
+      "desktopTable": "inclusion_criteria",
+      "webTable": "inclusion_criterias",
+      "writer": "owner",
+      "schema": "schemas/entities/inclusion_criterion.json"
+    },
+    {
+      "name": "exclusion_criterion",
+      "order": 5,
+      "desktopTable": "exclusion_criteria",
+      "webTable": "exclusion_criterias",
+      "writer": "owner",
+      "schema": "schemas/entities/exclusion_criterion.json"
+    },
+    {
+      "name": "search_string",
+      "order": 6,
+      "desktopTable": "search_strings",
+      "webTable": "search_strings",
+      "writer": "owner",
+      "schema": "schemas/entities/search_string.json"
+    },
+    {
+      "name": "template",
+      "order": 7,
+      "desktopTable": "templates",
+      "webTable": "templates (com project_id)",
+      "writer": "owner",
+      "schema": "schemas/entities/template.json"
+    },
+    {
+      "name": "quality_question",
+      "order": 8,
+      "desktopTable": "quality_questions",
+      "webTable": "quality_questions",
+      "writer": "owner",
+      "schema": "schemas/entities/quality_question.json"
+    },
+    {
+      "name": "quality_question_option",
+      "order": 9,
+      "desktopTable": "quality_question_options",
+      "webTable": "quality_question_options",
+      "writer": "owner",
+      "schema": "schemas/entities/quality_question_option.json"
+    },
+    {
+      "name": "extraction_field",
+      "order": 10,
+      "desktopTable": "extraction_fields",
+      "webTable": "extraction_data",
+      "writer": "owner",
+      "schema": "schemas/entities/extraction_field.json"
+    },
+    {
+      "name": "study",
+      "order": 11,
+      "desktopTable": "studies",
+      "webTable": "studies",
+      "writer": "owner",
+      "schema": "schemas/entities/study.json",
+      "localOnly": [
+        "pdf_path",
+        "md_path"
+      ],
+      "notYetInDesktop": [
+        "pdf_sha256",
+        "pdf_size"
+      ]
+    },
+    {
+      "name": "study_inclusion_criterion",
+      "order": 12,
+      "desktopTable": "study_inclusion_criteria",
+      "webTable": "study_inclusion_criteria",
+      "writer": "owner",
+      "schema": "schemas/entities/study_inclusion_criterion.json"
+    },
+    {
+      "name": "study_exclusion_criterion",
+      "order": 13,
+      "desktopTable": "study_exclusion_criteria",
+      "webTable": "study_exclusion_criteria",
+      "writer": "owner",
+      "schema": "schemas/entities/study_exclusion_criterion.json"
+    },
+    {
+      "name": "initial_calibration",
+      "order": 14,
+      "desktopTable": "initial_calibrations",
+      "webTable": "initial_calibrations",
+      "writer": "owner",
+      "schema": "schemas/entities/initial_calibration.json"
+    },
+    {
+      "name": "initial_calibration_study",
+      "order": 15,
+      "desktopTable": "initial_calibration_studies",
+      "webTable": "initial_calibration_study",
+      "writer": "owner",
+      "schema": "schemas/entities/initial_calibration_study.json"
+    },
+    {
+      "name": "initial_screening",
+      "order": 16,
+      "desktopTable": "initial_screenings",
+      "webTable": "initial_screenings",
+      "writer": "owner",
+      "schema": "schemas/entities/initial_screening.json",
+      "localOnly": [
+        "number"
+      ],
+      "notYetInDesktop": [
+        "executor"
+      ]
+    },
+    {
+      "name": "initial_screening_study",
+      "order": 17,
+      "desktopTable": "initial_screening_studies",
+      "webTable": "initial_screening_study",
+      "writer": "run",
+      "schema": "schemas/entities/initial_screening_study.json"
+    },
+    {
+      "name": "screening_inclusion_criterion",
+      "order": 18,
+      "desktopTable": "screening_inclusion_criteria",
+      "webTable": "study_inclusion_criteria_screening",
+      "writer": "run",
+      "schema": "schemas/entities/screening_inclusion_criterion.json"
+    },
+    {
+      "name": "screening_exclusion_criterion",
+      "order": 19,
+      "desktopTable": "screening_exclusion_criteria",
+      "webTable": "study_exclusion_criteria_screening",
+      "writer": "run",
+      "schema": "schemas/entities/screening_exclusion_criterion.json"
+    },
+    {
+      "name": "final_screening",
+      "order": 20,
+      "desktopTable": "final_screenings",
+      "webTable": "final_screenings",
+      "writer": "owner",
+      "schema": "schemas/entities/final_screening.json",
+      "localOnly": [
+        "number"
+      ],
+      "notYetInDesktop": [
+        "executor"
+      ]
+    },
+    {
+      "name": "final_screening_study",
+      "order": 21,
+      "desktopTable": "final_screening_studies",
+      "webTable": "final_screening_study",
+      "writer": "run",
+      "schema": "schemas/entities/final_screening_study.json"
+    },
+    {
+      "name": "extraction",
+      "order": 22,
+      "desktopTable": "extractions",
+      "webTable": "extractions",
+      "writer": "owner",
+      "schema": "schemas/entities/extraction.json",
+      "localOnly": [
+        "number"
+      ],
+      "notYetInDesktop": [
+        "executor"
+      ]
+    },
+    {
+      "name": "extraction_study",
+      "order": 23,
+      "desktopTable": "extraction_studies",
+      "webTable": "extraction_study",
+      "writer": "run",
+      "schema": "schemas/entities/extraction_study.json"
+    },
+    {
+      "name": "extraction_value",
+      "order": 24,
+      "desktopTable": "extraction_values",
+      "webTable": "study_extraction_data",
+      "writer": "run",
+      "schema": "schemas/entities/extraction_value.json"
+    },
+    {
+      "name": "quality_assessment",
+      "order": 25,
+      "desktopTable": "quality_assessments",
+      "webTable": "quality_assessments",
+      "writer": "owner",
+      "schema": "schemas/entities/quality_assessment.json",
+      "localOnly": [
+        "number"
+      ],
+      "notYetInDesktop": [
+        "executor"
+      ]
+    },
+    {
+      "name": "quality_assessment_study",
+      "order": 26,
+      "desktopTable": "quality_assessment_studies",
+      "webTable": "quality_assessment_study",
+      "writer": "run",
+      "schema": "schemas/entities/quality_assessment_study.json"
+    },
+    {
+      "name": "quality_score",
+      "order": 27,
+      "desktopTable": "quality_scores",
+      "webTable": "study_quality_scores",
+      "writer": "run",
+      "schema": "schemas/entities/quality_score.json"
+    }
+  ]
+}

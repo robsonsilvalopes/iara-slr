@@ -27,6 +27,8 @@ mod screening;
 mod screening_exchange;
 mod store;
 mod studies;
+#[cfg(test)]
+mod sync_contract;
 mod tasks;
 mod time;
 

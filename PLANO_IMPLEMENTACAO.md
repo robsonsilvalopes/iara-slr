@@ -360,6 +360,7 @@ Depende da API da web (3.7.6). O contrato `sync-api/` é escrito antes, logo ap�
 - Executor das execuções de IA respeitado nos dois lados.
 - Troca de triagens por arquivo (seção 2) continua disponível para quem não usa servidor.
 - **Entrega:** dupla avaliação entre web e desktop sobre os dados do servidor. "Baixar projeto do servidor" também resolve a migração de quem já usa a web, então o importador direto do MySQL deixa de ser necessário.
+- **Status:** contrato escrito em `sync-api/` (2026-12-10): OpenAPI 3.1, JSON Schemas das 27 entidades e das mensagens, exemplos válidos e inválidos e as regras de fusão, permissões, compactação da outbox, arquivos e versões (`sync-api/README.md`). O crate `alr-sync` existe só com os testes do contrato (`cargo test -p alr-sync`); `alr-store` confere as colunas das tabelas contra o contrato (`sync_contract`). Ajuste feito no desktop: colunas JSON (`evidence`, `prisma_flow`, `prisma_checklist`) vão para a outbox como valor JSON. Falta: migration `0009` (`pdf_sha256`/`pdf_size`, `executor`, `sync_outbox.base_fields`), o cliente e as telas; na web, a API (seção 10 do README do contrato). Decidido com o usuário: só o dono cria execuções; cada pessoa usa a própria chave de API (a execução por IA roda com a chave do responsável, nunca a de outra conta); templates globais da web não sincronizam.
 
 ### Fase 9b — Extras (opcional, depois da v1)
 - RAG de verdade para responder RQs: dividir o Markdown dos estudos incluídos em trechos, embeddings via Ollama (`/api/embed`) ou OpenRouter, busca vetorial local (`sqlite-vec`), resposta com citações dos estudos.
@@ -416,4 +417,4 @@ Depende da API da web (3.7.6). O contrato `sync-api/` é escrito antes, logo ap�
 3. Gerar as fixtures de paridade a partir da versão PHP (prompts, parsing, métricas, sorteio, PRISMA).
 4. Prova de conceito de 1 semana do `alr-pdf` com 10 PDFs reais, comparando com pymupdf4llm. É o maior risco técnico e decide se o plano segue sem Python.
 5. Iniciar a Fase 0 já com os campos de sincronização no esquema.
-6. Escrever o contrato `sync-api/` (OpenAPI) junto com o planejamento da mudança na web, para os dois lados seguirem em paralelo.
+6. ~~Escrever o contrato `sync-api/` (OpenAPI) junto com o planejamento da mudança na web, para os dois lados seguirem em paralelo.~~ **Feito (2026-12-10):** ver `sync-api/README.md`.

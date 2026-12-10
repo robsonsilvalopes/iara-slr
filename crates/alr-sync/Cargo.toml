@@ -1,0 +1,16 @@
+[package]
+name = "alr-sync"
+description = "Sincronização com a versão web do AI LitReview (contrato em sync-api/)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+jsonschema = { version = "0.65", default-features = false }
+serde_json.workspace = true
+
+[lints]
+workspace = true

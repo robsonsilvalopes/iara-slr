@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, HashMap};
 use alr_domain::calibration::{fmt3, CalibrationSettings, REFERENCE};
 use alr_domain::planning::{NumberedItem, NumberedKind, SearchString};
 use alr_domain::prisma::{
-    self, Answer, ChecklistContext, ChecklistRow, FinalExclusion, Flow, FlowAdjustments,
-    FlowStudy, QualityReport, QualityReportQuestion, QualityReportRun, QualityReportStudy,
-    RunLine, SourceLine,
+    self, Answer, ChecklistContext, ChecklistRow, FinalExclusion, Flow, FlowAdjustments, FlowStudy,
+    QualityReport, QualityReportQuestion, QualityReportRun, QualityReportStudy, RunLine,
+    SourceLine,
 };
 use alr_domain::quality::{format_score, natural_cmp};
 use alr_domain::screening::ScreeningPhase;
@@ -221,12 +221,14 @@ impl ProjectStore {
             studies,
             exclusions
                 .into_iter()
-                .map(|(study_uuid, criterion_uuid, custom_id, text)| FinalExclusion {
-                    study_uuid,
-                    criterion_uuid,
-                    custom_id,
-                    text,
-                })
+                .map(
+                    |(study_uuid, criterion_uuid, custom_id, text)| FinalExclusion {
+                        study_uuid,
+                        criterion_uuid,
+                        custom_id,
+                        text,
+                    },
+                )
                 .collect(),
         ))
     }
@@ -307,7 +309,11 @@ impl ProjectStore {
         Ok(prisma::answered(&clean.into_iter().collect()))
     }
 
-    async fn update_project_json(&self, column: &'static str, value: Value) -> Result<(), StoreError> {
+    async fn update_project_json(
+        &self,
+        column: &'static str,
+        value: Value,
+    ) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
         let project: String = sqlx::query_scalar("SELECT uuid FROM project WHERE id = 1")
             .fetch_one(&mut *tx)
@@ -385,7 +391,12 @@ impl ProjectStore {
         }
         let questions = self.quality_question_views().await?;
         let mut runs = self.runs(RunPhase::Quality).await?;
-        runs.sort_by(|a, b| a.run.date.cmp(&b.run.date).then(a.run.number.cmp(&b.run.number)));
+        runs.sort_by(|a, b| {
+            a.run
+                .date
+                .cmp(&b.run.date)
+                .then(a.run.number.cmp(&b.run.number))
+        });
         let mut conn = self.pool.acquire().await?;
         let mut studies: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT uuid, custom_id, name FROM studies WHERE deleted_at IS NULL AND final_status = 1",
@@ -483,9 +494,7 @@ impl ProjectStore {
         extractions.sort_by_key(|r| r.run.number);
         Ok(ChecklistContext {
             objective: info.objective.clone(),
-            research_questions: pairs(
-                self.numbered_items(NumberedKind::ResearchQuestion).await?,
-            ),
+            research_questions: pairs(self.numbered_items(NumberedKind::ResearchQuestion).await?),
             framework_text: framework.text(),
             framework_elements: framework
                 .filled_elements()
@@ -516,8 +525,14 @@ impl ProjectStore {
                     string: s.string,
                 })
                 .collect(),
-            initial_screenings: initial.iter().map(|s| screening_line(&s.screening)).collect(),
-            final_screenings: final_.iter().map(|s| screening_line(&s.screening)).collect(),
+            initial_screenings: initial
+                .iter()
+                .map(|s| screening_line(&s.screening))
+                .collect(),
+            final_screenings: final_
+                .iter()
+                .map(|s| screening_line(&s.screening))
+                .collect(),
             calibration: match self.calibration_report().await? {
                 Some(r) => calibration_lines(&r),
                 None => Vec::new(),
@@ -579,17 +594,19 @@ impl ProjectStore {
 
         let mut studies: Vec<ReportStudy> = rows
             .into_iter()
-            .map(|(uuid, custom_id, name, doi, abs, dup, ini, fin)| ReportStudy {
-                criteria: criteria.remove(&uuid).unwrap_or_default(),
-                uuid,
-                custom_id,
-                name,
-                doi,
-                abstract_text: abs,
-                duplicates: status(dup),
-                initial: status(ini),
-                final_status: status(fin),
-            })
+            .map(
+                |(uuid, custom_id, name, doi, abs, dup, ini, fin)| ReportStudy {
+                    criteria: criteria.remove(&uuid).unwrap_or_default(),
+                    uuid,
+                    custom_id,
+                    name,
+                    doi,
+                    abstract_text: abs,
+                    duplicates: status(dup),
+                    initial: status(ini),
+                    final_status: status(fin),
+                },
+            )
             .collect();
         studies.sort_by(|a, b| natural_cmp(&a.custom_id, &b.custom_id));
 
@@ -636,8 +653,12 @@ impl ProjectStore {
         Ok(ProjectReport {
             framework_text: framework.text(),
             search_strings: self.search_strings().await?,
-            inclusion: self.numbered_items(NumberedKind::InclusionCriterion).await?,
-            exclusion: self.numbered_items(NumberedKind::ExclusionCriterion).await?,
+            inclusion: self
+                .numbered_items(NumberedKind::InclusionCriterion)
+                .await?,
+            exclusion: self
+                .numbered_items(NumberedKind::ExclusionCriterion)
+                .await?,
             research_questions: self.numbered_items(NumberedKind::ResearchQuestion).await?,
             reviewers,
             studies,
@@ -741,7 +762,10 @@ fn calibration_lines(r: &CalibrationReport) -> Vec<String> {
             continue;
         };
         let ci = |metric: &str, bound: &str| {
-            num(cfg.get("ci").and_then(|c| c.get(metric)).and_then(|c| c.get(bound)))
+            num(cfg
+                .get("ci")
+                .and_then(|c| c.get(metric))
+                .and_then(|c| c.get(bound)))
         };
         let text = |key: &str| cfg.get(key).and_then(Value::as_str).unwrap_or_default();
         let unparsed = cfg.get("unparsed").and_then(Value::as_i64).unwrap_or(0);

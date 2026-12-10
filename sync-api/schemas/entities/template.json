@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/template.json",
+  "title": "template",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "final",
+        "extraction",
+        "quality"
+      ]
+    },
+    "template": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "name",
+        "type",
+        "template"
+      ]
+    }
+  },
+  "description": "Template de prompt do projeto. Templates sem projeto na web não sincronizam."
+}

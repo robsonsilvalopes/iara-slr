@@ -564,7 +564,7 @@ impl RunJobs {
                 if evidence.is_empty() {
                     Value::Null
                 } else {
-                    json!(serde_json::to_string(&evidence)?)
+                    json!(evidence)
                 },
             ),
             ("duration_ms", json!(outcome.duration_ms)),

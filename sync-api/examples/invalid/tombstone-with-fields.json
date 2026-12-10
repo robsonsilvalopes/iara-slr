@@ -1,0 +1,11 @@
+{
+  "entity": "research_question",
+  "uuid": "0193a0d1-0001-7000-8000-000000000001",
+  "rev": 18460,
+  "createdAt": "2026-12-10T15:00:00Z",
+  "updatedAt": "2026-12-10T16:00:00Z",
+  "updatedBy": "0190f0c2-0000-7000-8000-000000000001",
+  "deleted": true,
+  "deletedAt": "2026-12-10T16:00:00Z",
+  "fields": { "custom_id": "RQ3" }
+}

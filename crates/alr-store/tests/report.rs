@@ -67,15 +67,30 @@ async fn prisma_flow_checklist_and_report() {
     let s = store.study_uuids(&StudyQuery::default()).await.unwrap();
     // S1 duplicado; S2 excluído na inicial; S3, S4 e S5 incluídos; S3 incluído na final,
     // S4 excluído com EC1; S5 sem PDF nem decisão final (não recuperado).
-    store.set_duplicates_decision(&s[0], Some(false), &[]).await.unwrap();
+    store
+        .set_duplicates_decision(&s[0], Some(false), &[])
+        .await
+        .unwrap();
     for uuid in &s[1..] {
-        store.set_duplicates_decision(uuid, Some(true), &[]).await.unwrap();
+        store
+            .set_duplicates_decision(uuid, Some(true), &[])
+            .await
+            .unwrap();
     }
-    store.set_initial_decision(&s[1], Some(false), &[], None).await.unwrap();
+    store
+        .set_initial_decision(&s[1], Some(false), &[], None)
+        .await
+        .unwrap();
     for uuid in &s[2..] {
-        store.set_initial_decision(uuid, Some(true), &[], None).await.unwrap();
+        store
+            .set_initial_decision(uuid, Some(true), &[], None)
+            .await
+            .unwrap();
     }
-    store.set_final_decision(&s[2], Some(true), &[], None).await.unwrap();
+    store
+        .set_final_decision(&s[2], Some(true), &[], None)
+        .await
+        .unwrap();
     store
         .set_final_decision(&s[3], Some(false), std::slice::from_ref(&ec), None)
         .await
@@ -116,8 +131,15 @@ async fn prisma_flow_checklist_and_report() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(err, StoreError::Prisma(PrismaError::NumberOutOfRange)));
-    assert!(store.prisma_svg(true).await.unwrap().contains(">Minha RSL</text>"));
+    assert!(matches!(
+        err,
+        StoreError::Prisma(PrismaError::NumberOutOfRange)
+    ));
+    assert!(store
+        .prisma_svg(true)
+        .await
+        .unwrap()
+        .contains(">Minha RSL</text>"));
 
     // Checklist e etapas.
     let answered = store
@@ -169,7 +191,10 @@ async fn prisma_flow_checklist_and_report() {
     assert_eq!(report.studies.len(), 5);
     assert_eq!(report.studies[3].final_status, Some(false));
     assert_eq!(report.studies[3].criteria["final"].exclusion, vec!["EC1"]);
-    assert_eq!(report.research_questions[0].answer.as_deref(), Some("This."));
+    assert_eq!(
+        report.research_questions[0].answer.as_deref(),
+        Some("This.")
+    );
     assert_eq!(report.reviewers, vec!["Revisora A"]);
     assert_eq!(report.sankey.total, 5);
     assert_eq!(report.sankey.passed_to_final, 3);

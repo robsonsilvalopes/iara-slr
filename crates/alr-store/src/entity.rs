@@ -35,7 +35,12 @@ impl Entity {
 pub(crate) const PROJECT: Entity = Entity {
     table: "project",
     name: "project",
-    json_columns: &["calibration_settings", "question_framework_elements"],
+    json_columns: &[
+        "calibration_settings",
+        "question_framework_elements",
+        "prisma_flow",
+        "prisma_checklist",
+    ],
 };
 pub(crate) const RESEARCH_QUESTIONS: Entity =
     Entity::new("research_questions", "research_question");
@@ -75,15 +80,53 @@ pub(crate) const INITIAL_CALIBRATION_STUDIES: Entity =
 pub(crate) const FINAL_SCREENINGS: Entity = Entity::new("final_screenings", "final_screening");
 pub(crate) const EXTRACTION_FIELDS: Entity = Entity::new("extraction_fields", "extraction_field");
 pub(crate) const EXTRACTIONS: Entity = Entity::new("extractions", "extraction");
-pub(crate) const EXTRACTION_STUDIES: Entity = Entity::new("extraction_studies", "extraction_study");
+pub(crate) const EXTRACTION_STUDIES: Entity = Entity {
+    table: "extraction_studies",
+    name: "extraction_study",
+    json_columns: &["evidence"],
+};
 pub(crate) const EXTRACTION_VALUES: Entity = Entity::new("extraction_values", "extraction_value");
 pub(crate) const QUALITY_ASSESSMENTS: Entity =
     Entity::new("quality_assessments", "quality_assessment");
-pub(crate) const QUALITY_ASSESSMENT_STUDIES: Entity =
-    Entity::new("quality_assessment_studies", "quality_assessment_study");
+pub(crate) const QUALITY_ASSESSMENT_STUDIES: Entity = Entity {
+    table: "quality_assessment_studies",
+    name: "quality_assessment_study",
+    json_columns: &["evidence"],
+};
 pub(crate) const QUALITY_SCORES: Entity = Entity::new("quality_scores", "quality_score");
 pub(crate) const FINAL_SCREENING_STUDIES: Entity =
     Entity::new("final_screening_studies", "final_screening_study");
+
+/// Todas as entidades gravadas por este módulo (os revisores são gravados à parte, em `store`).
+#[cfg(test)]
+pub(crate) const ALL: &[Entity] = &[
+    PROJECT,
+    RESEARCH_QUESTIONS,
+    INCLUSION_CRITERIA,
+    EXCLUSION_CRITERIA,
+    SEARCH_STRINGS,
+    TEMPLATES,
+    QUALITY_QUESTIONS,
+    QUALITY_OPTIONS,
+    EXTRACTION_FIELDS,
+    STUDIES,
+    STUDY_INCLUSION_CRITERIA,
+    STUDY_EXCLUSION_CRITERIA,
+    INITIAL_CALIBRATIONS,
+    INITIAL_CALIBRATION_STUDIES,
+    INITIAL_SCREENINGS,
+    INITIAL_SCREENING_STUDIES,
+    SCREENING_INCLUSION_CRITERIA,
+    SCREENING_EXCLUSION_CRITERIA,
+    FINAL_SCREENINGS,
+    FINAL_SCREENING_STUDIES,
+    EXTRACTIONS,
+    EXTRACTION_STUDIES,
+    EXTRACTION_VALUES,
+    QUALITY_ASSESSMENTS,
+    QUALITY_ASSESSMENT_STUDIES,
+    QUALITY_SCORES,
+];
 
 /// Colunas e valores, na ordem em que vão para o banco e para a outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;
