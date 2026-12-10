@@ -581,6 +581,9 @@ impl ProjectStore {
         counts.extraction_runs = extractions;
         counts.quality_runs = quality;
         counts.quality_assessed = assessed;
+        let (answered, checklist) = self.reporting_counts().await?;
+        counts.research_questions_answered = answered;
+        counts.prisma_answered = checklist;
         let per_type: Vec<(String, i64)> = sqlx::query_as(
             "SELECT type, COUNT(*) FROM templates WHERE deleted_at IS NULL GROUP BY type",
         )

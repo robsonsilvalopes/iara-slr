@@ -7,6 +7,7 @@ mod markdown;
 mod models;
 mod open_access;
 mod planning;
+mod report;
 mod screening;
 mod search;
 mod state;
@@ -180,6 +181,14 @@ pub fn run() {
             appraisal::save_quality_scores,
             appraisal::run_export_path,
             appraisal::export_run,
+            report::project_report,
+            report::prisma_view,
+            report::save_prisma_flow,
+            report::save_prisma_checklist,
+            report::report_export_path,
+            report::export_prisma_svg,
+            report::export_prisma_checklist,
+            report::write_export_file,
         ])
         .build(tauri::generate_context!());
 

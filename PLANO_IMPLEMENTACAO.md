@@ -344,6 +344,12 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Relatório na tela e para impressão (gerar PDF pela impressão do WebView ou HTML → PDF), seções de calibração e qualidade.
 - Diagrama PRISMA 2020 com ajustes manuais, exportação SVG e PNG; checklist de 42 itens com "Registrado na ferramenta" e exportação XLSX; Sankey.
 - **Entrega:** paridade funcional com a versão web (v1.0 candidata).
+- **Status:** implementada; backend coberto por testes (`crates/alr-domain/src/prisma.rs` e `crates/alr-store/tests/report.rs`) e interface verificada no Windows 11 com o projeto de teste (2026-12-10). Não testados na interface: o diálogo de impressão, o diálogo de salvar HTML e a confirmação de "Restaurar".
+  - Sem migration: o diagrama usa `project.prisma_flow` e o checklist `project.prisma_checklist`, no mesmo JSON da web (`{"numbers":{...},"reasons_text":""}` e `{"<id>":{"status","location","notes"}}`).
+  - Diagrama: números calculados como no `PrismaFlow.php` (bases em ordem de primeira ocorrência, motivos de exclusão por contagem e código natural, "No reason recorded"), avisos (não deduplicado, triagem ou avaliação pendente, não obtidos, vários motivos) e SVG com o mesmo layout do PHP. Até 12 números ajustáveis e o texto dos motivos; ajustados aparecem marcados. Exporta SVG (com título) e PNG (canvas em escala 2).
+  - Checklist: 42 itens em inglês, situação, local e notas; "Registrado na ferramenta" com o texto que o projeto já documenta (itens 4–11, 16a, 16b, 17 e 18); XLSX com seções mescladas e a citação. A etapa fica feita com os 42 respondidos.
+  - Relatório: respostas das RQs (etapa feita quando todas têm resposta) e documento com protocolo, strings, critérios, RQs, revisores, Sankey, diagrama PRISMA, estudos, duplicados, seleções (com triagens e calibração), extração e qualidade. Imprimir usa a impressão do WebView (só o documento); "Salvar HTML" grava um arquivo autônomo.
+  - O diagrama e o checklist ficam em inglês, como na web, porque vão para o manuscrito; a interface é traduzida.
 
 ### Fase 8 — Sincronização com a web (4–6 semanas no desktop)
 Depende da API da web (3.7.6). O contrato `sync-api/` é escrito antes, logo após a Fase 0, para que web e desktop avancem em paralelo; até a API existir, o `alr-sync` é testado contra um servidor simulado gerado do contrato.

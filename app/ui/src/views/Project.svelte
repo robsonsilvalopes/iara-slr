@@ -10,16 +10,18 @@
   import FinalSelection from "./FinalSelection.svelte";
   import InitialSelection from "./InitialSelection.svelte";
   import NumberedList from "./NumberedList.svelte";
+  import Prisma from "./Prisma.svelte";
   import ProjectInfoForm from "./ProjectInfoForm.svelte";
   import PromptTemplates from "./PromptTemplates.svelte";
   import QuestionFramework from "./QuestionFramework.svelte";
+  import Report from "./Report.svelte";
   import SearchStrings from "./SearchStrings.svelte";
   import Studies from "./Studies.svelte";
 
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 6;
+  const CURRENT_PHASE = 7;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
     researchQuestions: "researchQuestion",
@@ -80,6 +82,11 @@
       case "quality":
         if (d.total === 0) return t("status.noAppraisalStudies");
         return t("status.qualityAssessed", { count: d.runs, assessed: d.assessed, total: d.total });
+      case "report":
+        if (d.total === 0) return t("status.noQuestions");
+        return t("status.answered", { answered: d.answered, total: d.total });
+      case "prisma":
+        return t("status.checklist", { answered: d.answered, total: d.total });
       case "notYetAvailable":
         return t("project.phaseSoon", { phase: step.availableInPhase });
     }
@@ -156,6 +163,10 @@
         <Appraisal phase="extraction" />
       {:else if app.step === "qualityAssessment"}
         <Appraisal phase="quality" />
+      {:else if app.step === "report"}
+        <Report />
+      {:else if app.step === "prisma"}
+        <Prisma />
       {/if}
     {/key}
   </section>

@@ -182,6 +182,88 @@ pub fn write_xlsx_sheets(path: &Path, tables: &[Table]) -> Result<(), IoError> {
     workbook.save(path).map_err(err)
 }
 
+/// Uma linha do checklist PRISMA na planilha.
+pub struct ChecklistLine<'a> {
+    pub section: &'a str,
+    pub topic: &'a str,
+    pub id: &'a str,
+    pub text: &'a str,
+    pub status: &'a str,
+    pub location: &'a str,
+    pub notes: &'a str,
+    pub suggestion: &'a str,
+}
+
+/// O checklist PRISMA 2020 como na web (`checklistXlsx`): título, cabeçalho, uma faixa por
+/// seção, colunas com quebra de linha e a citação no fim.
+pub fn write_checklist_xlsx(
+    path: &Path,
+    title: &str,
+    lines: &[ChecklistLine],
+    citation: &str,
+) -> Result<(), IoError> {
+    let err = |e: rust_xlsxwriter::XlsxError| IoError::Xlsx(e.to_string());
+    let mut workbook = Workbook::new();
+    let sheet = workbook.add_worksheet();
+    sheet.set_name("PRISMA 2020 checklist").map_err(err)?;
+    let title_format = Format::new().set_bold().set_font_size(13);
+    let header = Format::new()
+        .set_bold()
+        .set_font_color(Color::White)
+        .set_background_color(Color::RGB(0x4472C4));
+    let section = Format::new()
+        .set_bold()
+        .set_background_color(Color::RGB(0xD9E1F2));
+    let wrap = Format::new().set_text_wrap().set_align(FormatAlign::Top);
+
+    sheet
+        .write_string_with_format(0, 0, title, &title_format)
+        .map_err(err)?;
+    let headers = [
+        "Section and Topic",
+        "Item #",
+        "Checklist item",
+        "Status",
+        "Location where item is reported",
+        "Notes",
+        "Recorded in the tool",
+    ];
+    for (c, h) in (0u16..).zip(headers) {
+        sheet.write_string_with_format(2, c, h, &header).map_err(err)?;
+    }
+    let mut r: u32 = 3;
+    let mut current = None;
+    for line in lines {
+        if current != Some(line.section) {
+            current = Some(line.section);
+            sheet
+                .merge_range(r, 0, r, 6, line.section, &section)
+                .map_err(err)?;
+            r += 1;
+        }
+        for (c, v) in (0u16..).zip([
+            line.topic,
+            line.id,
+            line.text,
+            line.status,
+            line.location,
+            line.notes,
+            line.suggestion,
+        ]) {
+            sheet.write_string_with_format(r, c, v, &wrap).map_err(err)?;
+        }
+        r += 1;
+    }
+    for (c, width) in (0u16..).zip([24.0, 8.0, 70.0, 16.0, 30.0, 40.0, 60.0]) {
+        sheet.set_column_width(c, width).map_err(err)?;
+    }
+    r += 1;
+    sheet
+        .merge_range(r, 0, r, 6, citation, &Format::new())
+        .map_err(err)?;
+    workbook.save(path).map_err(err)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

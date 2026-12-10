@@ -38,6 +38,17 @@ pub fn export_file_name(project_name: &str) -> String {
     )
 }
 
+/// Nome de um arquivo do PRISMA ou do relatório: `<prefixo>-<slug>.<ext>` (`filename` da web).
+pub fn report_file_name(project_name: &str, prefix: &str, ext: &str) -> String {
+    let slug = slug(project_name);
+    let slug = if slug.is_empty() {
+        "project".to_string()
+    } else {
+        slug
+    };
+    format!("{prefix}-{slug}.{ext}")
+}
+
 /// Aproximação do `Str::slug` do Laravel: tira acentos comuns, minúsculas, separa com hífen.
 fn slug(name: &str) -> String {
     let mut out = String::new();

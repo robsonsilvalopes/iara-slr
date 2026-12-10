@@ -11,6 +11,7 @@ pub mod framework;
 pub mod llm;
 pub mod php;
 pub mod planning;
+pub mod prisma;
 pub mod project;
 pub mod quality;
 pub mod random;

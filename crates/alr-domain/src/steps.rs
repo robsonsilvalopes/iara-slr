@@ -130,6 +130,18 @@ pub enum StepDetail {
         assessed: usize,
         total: usize,
     },
+    /// Questões de pesquisa com resposta.
+    #[serde(rename_all = "camelCase")]
+    Report {
+        answered: usize,
+        total: usize,
+    },
+    /// Itens do checklist PRISMA relatados ou que não se aplicam.
+    #[serde(rename_all = "camelCase")]
+    Prisma {
+        answered: usize,
+        total: usize,
+    },
     /// A etapa ainda não tem tela nesta versão.
     NotYetAvailable,
 }
@@ -189,6 +201,10 @@ pub struct PlanningCounts {
     pub quality_runs: usize,
     /// Estudos incluídos na seleção final com alguma nota de qualidade.
     pub quality_assessed: usize,
+    /// Questões de pesquisa com resposta.
+    pub research_questions_answered: usize,
+    /// Itens do checklist PRISMA respondidos.
+    pub prisma_answered: usize,
 }
 
 /// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
@@ -291,6 +307,21 @@ pub fn statuses(
                         runs: counts.quality_runs,
                         assessed: counts.quality_assessed,
                         total: counts.appraisal_total,
+                    },
+                ),
+                "report" => (
+                    counts.research_questions > 0
+                        && counts.research_questions_answered == counts.research_questions,
+                    StepDetail::Report {
+                        answered: counts.research_questions_answered,
+                        total: counts.research_questions,
+                    },
+                ),
+                "prisma" => (
+                    counts.prisma_answered == crate::prisma::ITEMS.len(),
+                    StepDetail::Prisma {
+                        answered: counts.prisma_answered,
+                        total: crate::prisma::ITEMS.len(),
                     },
                 ),
                 _ => (false, StepDetail::NotYetAvailable),

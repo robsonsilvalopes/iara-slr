@@ -314,3 +314,27 @@ textarea.mono {
   word-break: normal;
   overflow-wrap: anywhere;
 }
+
+/* ---------------------------------------------------------------- impressão do relatório */
+
+/* O relatório imprime uma cópia do documento posta fora do app; o resto some. */
+#print-root {
+  display: none;
+}
+
+@media print {
+  html.printing,
+  html.printing body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  html.printing body > *:not(#print-root) {
+    display: none !important;
+  }
+
+  html.printing #print-root {
+    display: block;
+  }
+}

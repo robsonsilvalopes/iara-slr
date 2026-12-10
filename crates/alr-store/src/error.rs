@@ -49,6 +49,9 @@ pub enum StoreError {
     #[error(transparent)]
     Quality(#[from] alr_domain::quality::QualityError),
 
+    #[error(transparent)]
+    Prisma(#[from] alr_domain::prisma::PrismaError),
+
     #[error("o item não existe ou foi apagado")]
     NotFound,
 

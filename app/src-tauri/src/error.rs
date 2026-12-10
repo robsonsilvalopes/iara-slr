@@ -7,6 +7,7 @@ use alr_domain::exchange::ExchangeError;
 use alr_domain::extraction::ExtractionError;
 use alr_domain::framework::FrameworkError;
 use alr_domain::planning::PlanningError;
+use alr_domain::prisma::PrismaError;
 use alr_domain::quality::QualityError;
 use alr_domain::screening::ScreeningError;
 use alr_domain::studies::StudyError;
@@ -128,6 +129,10 @@ impl From<StoreError> for CommandError {
                 QualityError::InvalidScore { .. } => "invalidScore",
                 QualityError::JustificationTooLong => "justificationTooLong",
                 QualityError::Disabled => "qualityDisabled",
+            },
+            StoreError::Prisma(e) => match e {
+                PrismaError::NumberOutOfRange => "prismaNumberOutOfRange",
+                PrismaError::ReasonsTooLong => "prismaReasonsTooLong",
             },
             StoreError::NotFound => "notFound",
             StoreError::Io(_) => "io",

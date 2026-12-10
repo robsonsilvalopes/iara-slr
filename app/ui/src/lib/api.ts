@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  FlowAdjustments,
+  PrismaView,
+  ProjectReport,
+  ReportExportKind,
   ExtractionDetail,
   ExtractionField,
   FieldInput,
@@ -245,6 +249,16 @@ export const api = {
   ) => invoke<number>("save_quality_scores", { run, study, scores }),
   runExportPath: (uuid: string) => invoke<string>("run_export_path", { uuid }),
   exportRun: (uuid: string, path: string) => invoke<number>("export_run", { uuid, path }),
+  projectReport: () => invoke<ProjectReport>("project_report"),
+  prismaView: () => invoke<PrismaView>("prisma_view"),
+  savePrismaFlow: (adjustments: FlowAdjustments) => invoke<PrismaView>("save_prisma_flow", { adjustments }),
+  savePrismaChecklist: (items: Record<string, { status: string; location: string; notes: string }>) =>
+    invoke<number>("save_prisma_checklist", { items }),
+  reportExportPath: (kind: ReportExportKind) => invoke<string>("report_export_path", { kind }),
+  exportPrismaSvg: (path: string) => invoke<void>("export_prisma_svg", { path }),
+  exportPrismaChecklist: (path: string) => invoke<void>("export_prisma_checklist", { path }),
+  writeExportFile: (path: string, contents: Uint8Array) =>
+    invoke<void>("write_export_file", { path, contents: Array.from(contents) }),
   exportScreeningFile: (uuid: string, path: string) =>
     invoke<number>("export_screening_file", { uuid, path }),
   importScreeningFile: (path: string) =>

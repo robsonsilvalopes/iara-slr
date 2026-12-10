@@ -21,6 +21,7 @@ mod markdown;
 mod outbox;
 mod planning;
 mod quality;
+mod report;
 mod runs;
 mod screening;
 mod screening_exchange;
@@ -34,13 +35,17 @@ pub use calibration::{
     HumanAgreement, HumanScreening, ReferenceSummary, RestScreening,
 };
 pub use error::StoreError;
-pub use exchange::{export_file_name, to_pretty_json, ImportedSection};
+pub use exchange::{export_file_name, report_file_name, to_pretty_json, ImportedSection};
 pub use extraction::{ExtractionDetail, ExtractionSheet, FieldView, ValueInput};
 pub use folder::{folder_name_for, is_project_folder, PROJECT_EXTENSION};
 pub use markdown::{MarkdownCounts, MarkdownFailure, MarkdownJob};
 pub use outbox::{OutboxEntry, OutboxOp};
 pub use planning::templates_of;
 pub use quality::{QualityDetail, QualitySheet, QuestionView, ScoreInput};
+pub use report::{
+    CalibrationReport, DecisionPaths, PhaseCriteria, PrismaView, ProjectReport, ReportExtraction,
+    ReportRunStudy, ReportStudy, SankeyNumbers,
+};
 pub use runs::{
     run_export_name, NewRun, Run, RunJobs, RunOutcome, RunPhase, RunPrepared, RunProgress,
     RunReply, RunStudy, RunSummary, RunWork,

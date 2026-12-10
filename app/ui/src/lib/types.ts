@@ -97,6 +97,8 @@ export type StepDetail =
     }
   | { kind: "extraction"; runs: number; total: number }
   | { kind: "quality"; runs: number; assessed: number; total: number }
+  | { kind: "report"; answered: number; total: number }
+  | { kind: "prisma"; answered: number; total: number }
   | { kind: "notYetAvailable" };
 
 export type CalibrationStage =
@@ -959,3 +961,157 @@ export interface QualityDetail {
   scores: Record<string, ScoreAnswer>;
   reply: RunReply;
 }
+
+// ---------------------------------------------------------------- relatório e PRISMA (Fase 7)
+
+export interface PhaseCriteria {
+  inclusion: string[];
+  exclusion: string[];
+}
+
+export interface ReportStudy {
+  uuid: string;
+  customId: string;
+  name: string;
+  doi: string | null;
+  abstract: string | null;
+  duplicates: boolean | null;
+  initial: boolean | null;
+  finalStatus: boolean | null;
+  /** Por fase: `duplicates`, `initial`, `final`. */
+  criteria: Partial<Record<"duplicates" | "initial" | "final", PhaseCriteria>>;
+}
+
+export interface DecisionPaths {
+  human: number;
+  aiIncluded: number;
+  aiExcluded: number;
+  reviewPending: number;
+  reviewed: number;
+  naBulk: number;
+  undecided: number;
+}
+
+export interface CalibrationReport {
+  eligible: number;
+  settings: CalibrationSettings;
+  calibration: CalibrationView;
+  paths: DecisionPaths;
+}
+
+export interface ReportExtraction {
+  run: RunSummary;
+  studies: { customId: string; name: string; done: boolean }[];
+}
+
+export interface QualityReport {
+  questions: {
+    uuid: string;
+    customId: string;
+    dimension: string | null;
+    question: string;
+    /** [nota, descrição] */
+    options: [string, string | null][];
+  }[];
+  maxTotal: number;
+  assessments: {
+    name: string;
+    kind: ScreeningKind;
+    model: string | null;
+    template: string | null;
+    reviewer: string | null;
+    date: string | null;
+    who: string;
+    studies: { customId: string; name: string; scores: (number | null)[]; assessed: boolean; total: number }[];
+    assessed: number;
+  }[];
+}
+
+export interface SankeyNumbers {
+  total: number;
+  duplicatesExcluded: number;
+  passedToInitial: number;
+  initialExcluded: number;
+  passedToFinal: number;
+  finalExcluded: number;
+  passedToExtraction: number;
+}
+
+export interface ProjectReport {
+  info: ProjectInfo;
+  frameworkText: string;
+  searchStrings: SearchString[];
+  inclusion: NumberedItem[];
+  exclusion: NumberedItem[];
+  researchQuestions: NumberedItem[];
+  reviewers: string[];
+  studies: ReportStudy[];
+  initialScreenings: Screening[];
+  finalScreenings: Screening[];
+  calibration: CalibrationReport | null;
+  extractionFields: FieldView[];
+  extractions: ReportExtraction[];
+  quality: QualityReport | null;
+  sankey: SankeyNumbers;
+}
+
+/** Chaves da web (snake_case), como em `project.prisma_flow`. */
+export type FlowKey =
+  | "registers"
+  | "duplicates"
+  | "automation"
+  | "other_removed"
+  | "screened"
+  | "screening_excluded"
+  | "sought"
+  | "not_retrieved"
+  | "assessed"
+  | "assessed_excluded"
+  | "included"
+  | "reports_included";
+
+export type FlowWarning =
+  | { kind: "undeduplicated"; count: number }
+  | { kind: "screeningPending"; count: number }
+  | { kind: "assessmentPending"; count: number }
+  | { kind: "notRetrieved"; count: number }
+  | { kind: "multipleReasons" };
+
+export interface Flow {
+  databases: { name: string; count: number }[];
+  identified: number;
+  numbers: Record<FlowKey, number>;
+  computed: Record<FlowKey, number>;
+  adjusted: FlowKey[];
+  reasons: { label: string; count: number }[];
+  reasonsText: string;
+  warnings: FlowWarning[];
+}
+
+export interface FlowAdjustments {
+  numbers: Partial<Record<FlowKey, number>>;
+  reasons_text: string;
+}
+
+export type ChecklistStatus = "" | "reported" | "not_applicable" | "not_reported";
+
+export interface ChecklistRow {
+  id: string;
+  section: string;
+  topic: string;
+  text: string;
+  showTopic: boolean;
+  status: ChecklistStatus;
+  location: string;
+  notes: string;
+  suggestion: string | null;
+}
+
+export interface PrismaView {
+  flow: Flow;
+  svg: string;
+  adjustments: FlowAdjustments;
+  checklist: ChecklistRow[];
+}
+
+export type ReportExportKind = "flowSvg" | "flowPng" | "checklist" | "report";
