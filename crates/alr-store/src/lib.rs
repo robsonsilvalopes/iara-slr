@@ -37,8 +37,9 @@ pub use markdown::{MarkdownCounts, MarkdownFailure, MarkdownJob};
 pub use outbox::{OutboxEntry, OutboxOp};
 pub use planning::templates_of;
 pub use screening::{
-    IncludeNaOutcome, InitialIncluded, NewScreening, ScreenedRow, Screening, ScreeningJobs,
-    ScreeningOutcome, ScreeningProgress, ScreeningSummary, ScreeningWork, StudyScreening,
+    FinalIncluded, IncludeNaOutcome, InitialIncluded, NewScreening, Prepared, ScreenedRow,
+    Screening, ScreeningJobs, ScreeningOutcome, ScreeningProgress, ScreeningSummary, ScreeningWork,
+    StudyScreening,
 };
 pub use screening_exchange::{
     parse_screening_file, screening_file_name, FileStudy, ScreeningFile, ScreeningImportResult,
@@ -47,7 +48,7 @@ pub use screening_exchange::{
 pub use store::{Actor, ProjectStore, FORMAT};
 pub use studies::{
     AssignedPdf, AutoDuplicatesResult, BulkPdfResult, CalibrationFilter, CriteriaPhase,
-    DuplicateMatch, IncludedStudy, SortKey, StatusFilter, StudyCriteria, StudyImport, StudyPage,
-    StudyQuery, UnassignedPdf, DUPLICATE_CRITERION,
+    DuplicateMatch, IncludedStudy, OpenAccessCounts, PdfJobs, PdfTargetInfo, SortKey, StatusFilter,
+    StudyCriteria, StudyImport, StudyPage, StudyQuery, UnassignedPdf, DUPLICATE_CRITERION,
 };
 pub use tasks::{now_ms, NewTask, Task, TaskCounts, TaskGroup, TaskState, TaskStore};

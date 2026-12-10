@@ -8,7 +8,7 @@ use alr_domain::calibration::{
     AiAnswer, CalibrationError, CalibrationSettings, ConfigEvaluation, Consolidated, ReviewReason,
     RunResult, Seal,
 };
-use alr_domain::screening::{self, CriteriaMap, Origin, Scope};
+use alr_domain::screening::{self, CriteriaMap, Origin, Scope, ScreeningPhase};
 use alr_domain::steps::CalibrationStage;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -17,7 +17,7 @@ use sqlx::SqliteConnection;
 use crate::entity::{self, Fields};
 use crate::planning::read_calibration;
 use crate::screening::{
-    get_screening, list_screenings, next_number, pending_review_count, prompt_criteria,
+    get_initial_screening, list_screenings, next_number, pending_review_count, prompt_criteria,
     read_origin, scope_clause, today, Screening,
 };
 use crate::studies::{set_criteria, CriteriaPhase};
@@ -284,7 +284,7 @@ async fn evaluate(
         min_included: settings.min_included,
     };
 
-    let screenings: Vec<Screening> = list_screenings(conn)
+    let screenings: Vec<Screening> = list_screenings(conn, ScreeningPhase::Initial)
         .await?
         .into_iter()
         .filter(|s| {
@@ -501,7 +501,7 @@ impl ProjectStore {
             });
         };
         let ev = evaluate(&mut conn, &row, settings).await?;
-        let all = list_screenings(&mut conn).await?;
+        let all = list_screenings(&mut conn, ScreeningPhase::Initial).await?;
         let rest_ids: Vec<String> = row
             .approval
             .as_ref()
@@ -735,7 +735,7 @@ impl ProjectStore {
         if !seal.applicable() {
             return Err(CalibrationError::NotApproved { seal }.into());
         }
-        let source = get_screening(&mut tx, screening).await?;
+        let source = get_initial_screening(&mut tx, screening).await?;
         let runs = runs.clamp(1, 3);
         if runs > 1 && source.temperature.unwrap_or(0.0) <= 0.0 {
             return Err(CalibrationError::RepeatsNeedTemperature.into());
@@ -750,7 +750,10 @@ impl ProjectStore {
                 format!("{} (rest)", source.name)
             };
             let fields: Fields = vec![
-                ("number", json!(next_number(&mut tx).await?)),
+                (
+                    "number",
+                    json!(next_number(&mut tx, ScreeningPhase::Initial).await?),
+                ),
                 ("name", json!(name)),
                 ("kind", json!(source.kind.as_str())),
                 ("model_id", json!(source.model_id)),
@@ -859,7 +862,7 @@ impl ProjectStore {
                     .collect()
             })
             .unwrap_or_default();
-        let runs: Vec<Screening> = list_screenings(&mut tx)
+        let runs: Vec<Screening> = list_screenings(&mut tx, ScreeningPhase::Initial)
             .await?
             .into_iter()
             .filter(|s| ids.contains(&s.uuid) && s.calibration_uuid.as_deref() == Some(&row.uuid))
@@ -869,7 +872,7 @@ impl ProjectStore {
         };
         let studies: Vec<String> = sqlx::query_scalar(&format!(
             "SELECT s.uuid FROM studies s WHERE {} ORDER BY s.rowid",
-            scope_clause(first.scope)
+            scope_clause(ScreeningPhase::Initial, first.scope)
         ))
         .bind(first.calibration_uuid.clone().unwrap_or_default())
         .fetch_all(&mut *tx)
@@ -1009,7 +1012,7 @@ impl ProjectStore {
             divergent: HashSet::new(),
         };
         // Só a concordância humana interessa aqui: as configurações de IA ficam de fora.
-        let humans: Vec<Screening> = list_screenings(&mut conn)
+        let humans: Vec<Screening> = list_screenings(&mut conn, ScreeningPhase::Initial)
             .await?
             .into_iter()
             .filter(|s| {

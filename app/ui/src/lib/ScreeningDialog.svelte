@@ -10,10 +10,13 @@
     Scope,
     Screening,
     ScreeningKind,
+    ScreeningPhase,
     Template,
   } from "./types";
 
   interface Props {
+    /** Seleção inicial ou final: define os templates e se há escopo. */
+    phase?: ScreeningPhase;
     /** A amostra já foi sorteada: a triagem pode ser só da amostra. */
     sampleDrawn: boolean;
     /** Escopo inicial (o cartão da calibração abre já na amostra). */
@@ -22,7 +25,7 @@
     oncreated: (screening: Screening) => void;
   }
 
-  let { sampleDrawn, initialScope = "all", onclose, oncreated }: Props = $props();
+  let { phase = "initial", sampleDrawn, initialScope = "all", onclose, oncreated }: Props = $props();
 
   function today(): string {
     const d = new Date();
@@ -48,7 +51,7 @@
     Promise.all([api.availableModels(), api.listTemplates()])
       .then(([m, tpl]) => {
         models = m;
-        templates = tpl.filter((x) => x.type === "initial");
+        templates = tpl.filter((x) => x.type === phase);
         templateUuid = templates[0]?.uuid ?? "";
       })
       .catch((err) => (error = errorText(err)));
@@ -82,10 +85,10 @@
     error = null;
     try {
       const temp = temperature.trim().replace(",", ".");
-      const created = await api.addScreening({
+      const created = await api.addScreening(phase, {
         name,
         kind,
-        scope,
+        scope: phase === "final" ? "all" : scope,
         modelId: kind === "human" ? null : modelId || null,
         templateUuid: kind === "human" ? null : templateUuid || null,
         temperature: kind === "human" || temp === "" ? null : Number(temp),
@@ -117,7 +120,7 @@
       <input bind:value={name} oninput={() => (touchedName = true)} required maxlength="255" />
     </label>
 
-    {#if sampleDrawn}
+    {#if sampleDrawn && phase === "initial"}
       <label class="field">
         <span>{t("screening.scope")}</span>
         <select bind:value={scope}>
@@ -141,7 +144,7 @@
         </label>
       {/if}
       {#if templates.length === 0}
-        <p class="warning">{t("screening.noTemplates")}</p>
+        <p class="warning">{phase === "final" ? t("screening.noFinalTemplates") : t("screening.noTemplates")}</p>
       {:else}
         <label class="field">
           <span>{t("screening.template")}</span>
@@ -170,6 +173,9 @@
         {/if}
       </div>
       <p class="hint">{t("screening.fixedHint")}</p>
+      {#if phase === "final"}
+        <p class="hint">{t("screening.fullTextHint")}</p>
+      {/if}
       {#if kind === "openRouter"}
         <p class="hint">
           {model && model.priceInput === 0 && model.priceOutput === 0

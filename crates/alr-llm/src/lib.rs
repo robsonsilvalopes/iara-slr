@@ -92,6 +92,10 @@ pub struct ChatRequest {
     pub temperature: Option<f64>,
     /// Só no OpenRouter; `None` não manda o parâmetro (comportamento do próprio modelo).
     pub effort: Option<ReasoningEffort>,
+    /// Só no Ollama: tamanho do contexto (`options.num_ctx`). A seleção final manda 32768, como
+    /// a web, para o texto completo caber; `None` usa o padrão do modelo.
+    #[serde(default)]
+    pub context_window: Option<u32>,
 }
 
 impl ChatRequest {

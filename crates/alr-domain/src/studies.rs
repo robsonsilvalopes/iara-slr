@@ -509,6 +509,20 @@ pub fn title_key(title: &str) -> String {
         .collect()
 }
 
+static DOI_PREFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"(?i)^(https?://(dx\.)?doi\.org/|doi:\s*)").expect("regex do prefixo do DOI")
+});
+static BARE_DOI: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^10\.\d{4,9}/\S+$").expect("regex do DOI"));
+
+/// O DOI puro ("10.xxxx/yyy") de um campo DOI, ou `None` quando o campo não tem um DOI
+/// (`OpenAccessPdf::normalizeDoi` da web).
+pub fn bare_doi(doi: Option<&str>) -> Option<String> {
+    let doi = doi?.trim();
+    let doi = DOI_PREFIX.replace(doi, "");
+    BARE_DOI.is_match(&doi).then(|| doi.into_owned())
+}
+
 /// DOIs e títulos do projeto, para marcar os resultados de uma busca que já estão nele.
 #[derive(Debug, Default)]
 pub struct ProjectKeys {

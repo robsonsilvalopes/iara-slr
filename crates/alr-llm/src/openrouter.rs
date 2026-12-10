@@ -231,6 +231,7 @@ mod tests {
             prompt: "Classify".into(),
             temperature: None,
             effort: Some(ReasoningEffort::Low),
+            context_window: None,
         };
         assert_eq!(
             chat_body(&request),
@@ -244,6 +245,7 @@ mod tests {
         let request = ChatRequest {
             temperature: Some(0.0),
             effort: None,
+            context_window: None,
             ..request
         };
         let body = chat_body(&request);

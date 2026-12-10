@@ -58,6 +58,7 @@ pub enum SortKey {
     Database,
     DuplicatesStatus,
     InitialStatus,
+    FinalStatus,
     ScreeningStatus,
 }
 
@@ -91,6 +92,12 @@ pub struct StudyQuery {
     pub initial_phase: bool,
     pub initial: Option<StatusFilter>,
     pub calibration: Option<CalibrationFilter>,
+    /// Tabela da seleção final: só os estudos incluídos na seleção inicial; a triagem da coluna
+    /// é uma triagem final.
+    #[serde(default)]
+    pub final_phase: bool,
+    #[serde(default)]
+    pub final_decision: Option<StatusFilter>,
     /// Triagem cuja decisão aparece (e pode filtrar) na tabela.
     pub screening: Option<String>,
     pub screening_status: Option<StatusFilter>,
@@ -109,6 +116,74 @@ pub struct StudyPage {
     pub filtered: u32,
     pub offset: u32,
     pub rows: Vec<StudyRow>,
+}
+
+/// Acesso ao banco para a busca de PDFs de acesso aberto, que roda na fila.
+#[derive(Clone)]
+pub struct PdfJobs {
+    pool: sqlx::SqlitePool,
+    root: PathBuf,
+    actor: String,
+}
+
+/// O que a busca precisa saber de um estudo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfTargetInfo {
+    pub doi: Option<String>,
+    pub has_pdf: bool,
+}
+
+impl PdfJobs {
+    /// DOI do estudo e se ele já tem PDF; `None` se o estudo foi apagado.
+    pub async fn target(&self, uuid: &str) -> Result<Option<PdfTargetInfo>, StoreError> {
+        let row: Option<(Option<String>, bool)> = sqlx::query_as(
+            "SELECT doi, pdf_path IS NOT NULL FROM studies WHERE uuid = ? AND deleted_at IS NULL",
+        )
+        .bind(uuid)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|(doi, has_pdf)| PdfTargetInfo { doi, has_pdf }))
+    }
+
+    /// Grava como PDF do estudo um arquivo baixado, só se o estudo ainda não tem PDF: um PDF
+    /// enviado à mão enquanto a busca rodava fica. `None` = já tinha.
+    pub async fn attach(&self, uuid: &str, bytes: &[u8]) -> Result<Option<Study>, StoreError> {
+        let root = self.root.as_path();
+        let rel = format!("pdfs/{}.pdf", entity::new_uuid());
+        let mut tx = self.pool.begin().await?;
+        let current = get_study(&mut tx, uuid).await?;
+        if current.pdf_path.is_some() {
+            return Ok(None);
+        }
+        std::fs::create_dir_all(root.join("pdfs"))?;
+        std::fs::write(root.join(&rel), bytes)?;
+        let fields: Fields = vec![("pdf_path", json!(rel)), ("md_path", Value::Null)];
+        if let Err(e) = entity::update(&mut tx, entity::STUDIES, uuid, &fields, &self.actor).await {
+            remove_file(root, Some(&rel));
+            return Err(e);
+        }
+        sqlx::query("DELETE FROM markdown_failures WHERE study_uuid = ?")
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+        let study = get_study(&mut tx, uuid).await?;
+        if let Err(e) = tx.commit().await {
+            remove_file(root, Some(&rel));
+            return Err(e.into());
+        }
+        Ok(Some(study))
+    }
+}
+
+/// Estudos da seleção final por PDF e DOI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenAccessCounts {
+    pub final_selection: usize,
+    pub with_pdf: usize,
+    /// Sem PDF e com DOI: os que a busca procura.
+    pub searchable: usize,
+    pub without_doi: usize,
 }
 
 /// Critérios marcados num estudo numa fase.
@@ -315,6 +390,7 @@ pub(crate) fn order_by(sort: SortKey, descending: bool) -> String {
         }
         SortKey::DuplicatesStatus => format!("s.duplicates_status {dir}"),
         SortKey::InitialStatus => format!("s.initial_status {dir}"),
+        SortKey::FinalStatus => format!("s.final_status {dir}"),
         SortKey::ScreeningStatus => format!("isr.status {dir}"),
     };
     format!("{key}, s.rowid {dir}")
@@ -489,8 +565,13 @@ impl ProjectStore {
                     .to_string(),
             ),
         };
+        let rows_table = if q.final_phase {
+            "final_screening_studies"
+        } else {
+            "initial_screening_studies"
+        };
         let from = format!(
-            "{STUDY_FROM} LEFT JOIN initial_screening_studies isr ON isr.study_uuid = s.uuid \
+            "{STUDY_FROM} LEFT JOIN {rows_table} isr ON isr.study_uuid = s.uuid \
              AND isr.deleted_at IS NULL AND isr.screening_uuid = '{}'",
             screening.as_deref().unwrap_or("")
         );
@@ -541,6 +622,12 @@ impl ProjectStore {
         }
         if let Some(f) = q.initial {
             clauses.push(status_clause("s.initial_status", f));
+        }
+        if q.final_phase {
+            clauses.push("s.initial_status = 1".into());
+        }
+        if let Some(f) = q.final_decision {
+            clauses.push(status_clause("s.final_status", f));
         }
         let in_list = |set: &HashSet<String>| json!(set.iter().collect::<Vec<_>>()).to_string();
         match q.calibration {
@@ -851,6 +938,54 @@ impl ProjectStore {
     pub async fn attach_pdf(&self, uuid: &str, source: &Path) -> Result<Study, StoreError> {
         let mut conn = self.pool.acquire().await?;
         Self::set_pdf(&mut conn, self.root(), &self.actor.uuid, uuid, Some(source)).await
+    }
+
+    /// Acesso ao banco para as tarefas da busca de PDFs de acesso aberto.
+    pub fn pdf_jobs(&self) -> PdfJobs {
+        PdfJobs {
+            pool: self.pool.clone(),
+            root: self.root().to_path_buf(),
+            actor: self.actor.uuid.clone(),
+        }
+    }
+
+    /// Estudos da seleção final (incluídos na inicial) por PDF e DOI, para a janela da busca
+    /// de PDFs (`openAccessPdfCounts`).
+    pub async fn open_access_counts(&self) -> Result<OpenAccessCounts, StoreError> {
+        let rows: Vec<(Option<String>, bool)> = sqlx::query_as(
+            "SELECT doi, pdf_path IS NOT NULL FROM studies              WHERE deleted_at IS NULL AND initial_status = 1",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut counts = OpenAccessCounts {
+            final_selection: rows.len(),
+            ..Default::default()
+        };
+        for (doi, has_pdf) in rows {
+            if has_pdf {
+                counts.with_pdf += 1;
+            } else if alr_domain::studies::bare_doi(doi.as_deref()).is_some() {
+                counts.searchable += 1;
+            } else {
+                counts.without_doi += 1;
+            }
+        }
+        Ok(counts)
+    }
+
+    /// Estudos a procurar: na seleção final, sem PDF e com um DOI válido, em ordem natural.
+    pub async fn open_access_targets(&self) -> Result<Vec<String>, StoreError> {
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(&format!(
+            "SELECT s.uuid, s.doi FROM studies s WHERE s.deleted_at IS NULL              AND s.initial_status = 1 AND s.pdf_path IS NULL ORDER BY {}",
+            order_by(crate::SortKey::CustomId, false)
+        ))
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, doi)| alr_domain::studies::bare_doi(doi.as_deref()).is_some())
+            .map(|(uuid, _)| uuid)
+            .collect())
     }
 
     pub async fn remove_pdf(&self, uuid: &str) -> Result<Study, StoreError> {

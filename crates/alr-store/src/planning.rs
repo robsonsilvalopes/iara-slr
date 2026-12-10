@@ -572,6 +572,10 @@ impl ProjectStore {
         counts.initial_excluded = excluded;
         counts.initial_unclassified = unclassified;
         counts.calibration = Some(self.calibration_stage().await?);
+        let (included, excluded, unclassified) = self.final_counts().await?;
+        counts.final_included = included;
+        counts.final_excluded = excluded;
+        counts.final_unclassified = unclassified;
         let per_type: Vec<(String, i64)> = sqlx::query_as(
             "SELECT type, COUNT(*) FROM templates WHERE deleted_at IS NULL GROUP BY type",
         )

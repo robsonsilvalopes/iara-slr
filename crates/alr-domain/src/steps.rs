@@ -108,6 +108,14 @@ pub enum StepDetail {
         /// Só com a calibração por amostra ligada no projeto.
         calibration: Option<CalibrationStage>,
     },
+    /// Decisões da seleção final entre os incluídos na seleção inicial.
+    #[serde(rename_all = "camelCase")]
+    FinalSelection {
+        total: usize,
+        included: usize,
+        excluded: usize,
+        unclassified: usize,
+    },
     /// A etapa ainda não tem tela nesta versão.
     NotYetAvailable,
 }
@@ -157,6 +165,10 @@ pub struct PlanningCounts {
     pub initial_excluded: usize,
     pub initial_unclassified: usize,
     pub calibration: Option<CalibrationStage>,
+    /// Incluídos na seleção inicial por `final_status`.
+    pub final_included: usize,
+    pub final_excluded: usize,
+    pub final_unclassified: usize,
 }
 
 /// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
@@ -230,6 +242,19 @@ pub fn statuses(
                             } else {
                                 None
                             },
+                        },
+                    )
+                }
+                "finalSelection" => {
+                    let total =
+                        counts.final_included + counts.final_excluded + counts.final_unclassified;
+                    (
+                        total > 0 && counts.final_unclassified == 0,
+                        StepDetail::FinalSelection {
+                            total,
+                            included: counts.final_included,
+                            excluded: counts.final_excluded,
+                            unclassified: counts.final_unclassified,
                         },
                     )
                 }
@@ -381,6 +406,40 @@ mod tests {
         assert_eq!(
             status(&all, "qualityAssessment").detail,
             StepDetail::NotYetAvailable
+        );
+    }
+
+    #[test]
+    fn final_selection_done_when_every_included_study_is_decided() {
+        let mut counts = PlanningCounts {
+            final_included: 3,
+            final_excluded: 1,
+            final_unclassified: 1,
+            ..Default::default()
+        };
+        let all = statuses(&info(), &ProjectFramework::default(), &counts);
+        assert!(!status(&all, "finalSelection").done);
+        counts.final_unclassified = 0;
+        let all = statuses(&info(), &ProjectFramework::default(), &counts);
+        let s = status(&all, "finalSelection");
+        assert!(s.done);
+        assert_eq!(
+            s.detail,
+            StepDetail::FinalSelection {
+                total: 4,
+                included: 3,
+                excluded: 1,
+                unclassified: 0
+            }
+        );
+        let none = statuses(
+            &info(),
+            &ProjectFramework::default(),
+            &PlanningCounts::default(),
+        );
+        assert!(
+            !status(&none, "finalSelection").done,
+            "sem estudos, não está feita"
         );
     }
 }

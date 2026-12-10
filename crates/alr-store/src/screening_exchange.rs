@@ -7,15 +7,15 @@
 use std::collections::HashMap;
 
 use alr_domain::llm::ReasoningEffort;
-use alr_domain::screening::{criterion_key, Scope, ScreeningError, ScreeningKind};
+use alr_domain::screening::{criterion_key, Scope, ScreeningError, ScreeningKind, ScreeningPhase};
 use alr_domain::studies::title_key;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::entity::{self, Fields};
 use crate::screening::{
-    get_screening, next_number, prompt_criteria, set_screening_criteria, upsert_screening_row,
-    Screening,
+    get_screening, next_number, prompt_criteria, rows_table, screenings_table,
+    set_screening_criteria, upsert_screening_row, Screening,
 };
 use crate::store::upsert_reviewer;
 use crate::{time, Actor, ProjectStore, StoreError};
@@ -57,6 +57,9 @@ pub struct FileReviewer {
 #[serde(rename_all = "camelCase")]
 pub struct FileScreening {
     pub uuid: String,
+    /// Arquivos da Fase 4 não têm o campo: são da seleção inicial.
+    #[serde(default)]
+    pub phase: ScreeningPhase,
     pub name: String,
     pub kind: ScreeningKind,
     pub model_id: Option<String>,
@@ -225,9 +228,10 @@ impl ProjectStore {
         let rows: Vec<Row> = sqlx::query_as(&format!(
             "SELECT s.uuid, s.custom_id, s.name, s.doi, r.status, r.input_ai, r.output_ai, \
              r.duration_ms, r.input_tokens, r.output_tokens, r.reasoning_tokens, r.total_tokens, \
-             r.cost FROM initial_screening_studies r JOIN studies s ON s.uuid = r.study_uuid \
+             r.cost FROM {} r JOIN studies s ON s.uuid = r.study_uuid \
              WHERE r.screening_uuid = ? AND r.deleted_at IS NULL AND s.deleted_at IS NULL \
              ORDER BY {}",
+            rows_table(sc.phase),
             crate::studies::order_by(crate::SortKey::CustomId, false)
         ))
         .bind(uuid)
@@ -296,6 +300,7 @@ impl ProjectStore {
             },
             screening: FileScreening {
                 uuid: sc.uuid,
+                phase: sc.phase,
                 name: sc.name,
                 kind: sc.kind,
                 model_id: sc.model_id,
@@ -328,11 +333,14 @@ impl ProjectStore {
             upsert_reviewer(&mut tx, &reviewer).await?;
         }
 
-        let existing: Option<Option<String>> =
-            sqlx::query_scalar("SELECT deleted_at FROM initial_screenings WHERE uuid = ?")
-                .bind(&file.screening.uuid)
-                .fetch_optional(&mut *tx)
-                .await?;
+        let phase = file.screening.phase;
+        let existing: Option<Option<String>> = sqlx::query_scalar(&format!(
+            "SELECT deleted_at FROM {} WHERE uuid = ?",
+            screenings_table(phase)
+        ))
+        .bind(&file.screening.uuid)
+        .fetch_optional(&mut *tx)
+        .await?;
         let (uuid, updated) = match existing {
             Some(None) => (file.screening.uuid.clone(), true),
             other => {
@@ -342,7 +350,10 @@ impl ProjectStore {
                 } else {
                     file.screening.uuid.clone()
                 };
-                let calibration = crate::calibration::current_uuid(&mut tx).await?;
+                let calibration = match phase {
+                    ScreeningPhase::Initial => crate::calibration::current_uuid(&mut tx).await?,
+                    ScreeningPhase::Final => None,
+                };
                 let (scope, calibration) = match (file.screening.scope, calibration) {
                     (Scope::All, _) | (_, None) => (Scope::All, None),
                     (scope, Some(c)) => (scope, Some(c)),
@@ -350,17 +361,18 @@ impl ProjectStore {
                 let template: Option<String> = match &file.screening.template_name {
                     Some(name) => {
                         sqlx::query_scalar(
-                            "SELECT uuid FROM templates WHERE name = ? AND type = 'initial' \
+                            "SELECT uuid FROM templates WHERE name = ? AND type = ? \
                          AND deleted_at IS NULL ORDER BY rowid LIMIT 1",
                         )
                         .bind(name)
+                        .bind(phase.as_str())
                         .fetch_optional(&mut *tx)
                         .await?
                     }
                     None => None,
                 };
-                let fields: Fields = vec![
-                    ("number", json!(next_number(&mut tx).await?)),
+                let mut fields: Fields = vec![
+                    ("number", json!(next_number(&mut tx, phase).await?)),
                     ("name", json!(file.screening.name)),
                     ("kind", json!(file.screening.kind.as_str())),
                     ("model_id", json!(file.screening.model_id)),
@@ -371,19 +383,18 @@ impl ProjectStore {
                         "reasoning_effort",
                         json!(file.screening.reasoning_effort.map(ReasoningEffort::as_str)),
                     ),
-                    ("scope", json!(scope.as_str())),
-                    ("calibration_uuid", json!(calibration)),
                     ("reviewer_uuid", json!(file.reviewer.uuid)),
                     ("date", json!(file.screening.date)),
                 ];
-                entity::insert_with_uuid(
-                    &mut tx,
-                    entity::INITIAL_SCREENINGS,
-                    &uuid,
-                    &fields,
-                    &actor,
-                )
-                .await?;
+                if phase == ScreeningPhase::Initial {
+                    fields.push(("scope", json!(scope.as_str())));
+                    fields.push(("calibration_uuid", json!(calibration)));
+                }
+                let e = match phase {
+                    ScreeningPhase::Initial => entity::INITIAL_SCREENINGS,
+                    ScreeningPhase::Final => entity::FINAL_SCREENINGS,
+                };
+                entity::insert_with_uuid(&mut tx, e, &uuid, &fields, &actor).await?;
                 (uuid, false)
             }
         };
@@ -462,8 +473,9 @@ impl ProjectStore {
                 ("total_tokens", json!(s.total_tokens)),
                 ("cost", json!(s.cost)),
             ];
-            upsert_screening_row(&mut tx, &uuid, study, fields, &actor).await?;
-            set_screening_criteria(&mut tx, &uuid, study, s.status, &criteria, &actor).await?;
+            upsert_screening_row(&mut tx, phase, &uuid, study, fields, &actor).await?;
+            set_screening_criteria(&mut tx, phase, &uuid, study, s.status, &criteria, &actor)
+                .await?;
             matched += 1;
         }
         let screening = get_screening(&mut tx, &uuid).await?;

@@ -88,6 +88,13 @@ export type StepDetail =
       unclassified: number;
       calibration: CalibrationStage | null;
     }
+  | {
+      kind: "finalSelection";
+      total: number;
+      included: number;
+      excluded: number;
+      unclassified: number;
+    }
   | { kind: "notYetAvailable" };
 
 export type CalibrationStage =
@@ -356,6 +363,7 @@ export type SortKey =
   | "database"
   | "duplicatesStatus"
   | "initialStatus"
+  | "finalStatus"
   | "screeningStatus";
 
 export type CalibrationFilter = "sample" | "rest" | "divergent" | "review" | "ai";
@@ -369,6 +377,8 @@ export interface StudyQuery {
   initialPhase?: boolean;
   initial?: StatusFilter | null;
   calibration?: CalibrationFilter | null;
+  finalPhase?: boolean;
+  finalDecision?: StatusFilter | null;
   screening?: string | null;
   screeningStatus?: StatusFilter | null;
   sort: SortKey;
@@ -578,8 +588,11 @@ export interface ScreeningInput {
   date: string;
 }
 
+export type ScreeningPhase = "initial" | "final";
+
 export interface Screening {
   uuid: string;
+  phase: ScreeningPhase;
   number: number;
   name: string;
   kind: ScreeningKind;
@@ -640,6 +653,54 @@ export interface InitialDetail {
   criteria: StudyCriteria;
   origin: Origin | null;
   comment: string | null;
+}
+
+export interface FinalDetail {
+  study: Study;
+  criteria: StudyCriteria;
+  comment: string | null;
+}
+
+export interface OpenAccessCounts {
+  finalSelection: number;
+  withPdf: number;
+  searchable: number;
+  withoutDoi: number;
+}
+
+export interface OaLink {
+  url: string;
+  via: string;
+}
+
+export type OaNotFound = { code: "invalidDoi" } | { code: "notOpenAccess" } | { code: "blocked"; tried: number };
+
+export type PdfSearchResult =
+  | { status: "found"; source: string; via: string; size: number }
+  | { status: "notFound"; reason: OaNotFound; links: OaLink[] }
+  | { status: "skipped"; reason: "alreadyHasPdf" | "uploadedMeanwhile" | "studyDeleted" };
+
+export interface PdfSearchItem {
+  study: string;
+  customId: string;
+  name: string;
+  doi: string | null;
+  state: "pending" | "running" | "done" | "failed" | "cancelled";
+  result: PdfSearchResult | null;
+  error: string | null;
+}
+
+export interface OpenAccessStatus {
+  counts: OpenAccessCounts;
+  sources: string[];
+  hasEmail: boolean;
+  hasCoreKey: boolean;
+  search: {
+    groupUuid: string;
+    counts: TaskCounts;
+    startedAt: string | null;
+    items: PdfSearchItem[];
+  } | null;
 }
 
 export type IncludeNaOutcome =

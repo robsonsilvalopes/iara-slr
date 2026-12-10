@@ -2,12 +2,12 @@
 
 use alr_domain::calibration::{CalibrationError, CalibrationSettings, Seal};
 use alr_domain::planning::{NumberedInput, NumberedKind};
-use alr_domain::screening::{Scope, ScreeningError, ScreeningInput, ScreeningKind};
+use alr_domain::screening::{Scope, ScreeningError, ScreeningInput, ScreeningKind, ScreeningPhase};
 use alr_domain::studies::StudyInput;
 use alr_domain::templates::{TemplateInput, TemplateType};
 use alr_domain::ProjectInfoUpdate;
 use alr_store::{
-    Actor, CalibrationStep, CriteriaPhase, IncludeNaOutcome, NewScreening, ProjectStore,
+    Actor, CalibrationStep, CriteriaPhase, IncludeNaOutcome, NewScreening, Prepared, ProjectStore,
     ScreeningOutcome, StoreError, StudyImport,
 };
 use serde_json::json;
@@ -175,19 +175,29 @@ async fn screenings_record_decisions_and_criteria() {
     let mut no_template = ai("x", Scope::All, &s.template, 0.1);
     no_template.input.template_uuid = None;
     assert!(matches!(
-        store.add_screening(no_template).await,
+        store
+            .add_screening(ScreeningPhase::Initial, no_template)
+            .await,
         Err(StoreError::Screening(ScreeningError::TemplateRequired))
     ));
     assert!(matches!(
-        store.add_screening(human("amostra", Scope::Sample)).await,
+        store
+            .add_screening(ScreeningPhase::Initial, human("amostra", Scope::Sample))
+            .await,
         Err(StoreError::Screening(ScreeningError::SampleRequired))
     ));
 
-    let h = store.add_screening(human("Ana", Scope::All)).await.unwrap();
+    let h = store
+        .add_screening(ScreeningPhase::Initial, human("Ana", Scope::All))
+        .await
+        .unwrap();
     assert_eq!(h.number, 1);
     assert_eq!(h.reviewer_name.as_deref(), Some("Revisora A"));
     let a = store
-        .add_screening(ai("Llama", Scope::All, &s.template, 0.0))
+        .add_screening(
+            ScreeningPhase::Initial,
+            ai("Llama", Scope::All, &s.template, 0.0),
+        )
         .await
         .unwrap();
     assert_eq!(a.number, 2);
@@ -215,7 +225,9 @@ async fn screenings_record_decisions_and_criteria() {
 
     // A tarefa monta o prompt com o estudo e os critérios.
     let jobs = store.screening_jobs();
-    let work = jobs.work(&a.uuid, &s.studies[0]).await.unwrap();
+    let Prepared::Ready(work) = jobs.prepare(&a.uuid, &s.studies[0]).await.unwrap() else {
+        panic!("tarefa sem prompt")
+    };
     assert!(work
         .prompt
         .starts_with("S1 Study 1\nAbstract 1\nIC1 - About screening"));
@@ -234,14 +246,17 @@ async fn screenings_record_decisions_and_criteria() {
     .await
     .unwrap();
 
-    let list = store.screenings().await.unwrap();
+    let list = store.screenings(ScreeningPhase::Initial).await.unwrap();
     assert_eq!(list[0].progress.total, 3);
     assert_eq!(list[0].progress.excluded, 1);
     assert_eq!(list[1].progress.answered, 2);
     assert_eq!(list[1].progress.unparsed, 1);
     assert_eq!(list[1].progress.tokens, 100);
 
-    let per_study = store.study_screenings(&s.studies[0]).await.unwrap();
+    let per_study = store
+        .study_screenings(ScreeningPhase::Initial, &s.studies[0])
+        .await
+        .unwrap();
     assert_eq!(per_study.len(), 2);
     assert_eq!(per_study[0].criteria.exclusion, vec![s.ec.clone()]);
     assert_eq!(per_study[1].status, Some(false));
@@ -251,7 +266,10 @@ async fn screenings_record_decisions_and_criteria() {
         .as_deref()
         .unwrap()
         .contains("criteria"));
-    let failed = store.study_screenings(&s.studies[1]).await.unwrap();
+    let failed = store
+        .study_screenings(ScreeningPhase::Initial, &s.studies[1])
+        .await
+        .unwrap();
     assert_eq!(failed[1].error.as_deref(), Some("sem conexão"));
     assert!(failed[1].answered);
 
@@ -278,9 +296,19 @@ async fn screenings_record_decisions_and_criteria() {
         .unwrap();
     assert_eq!(moved.date, "2026-12-01");
     store.delete_screening(&a.uuid).await.unwrap();
-    assert_eq!(store.screenings().await.unwrap().len(), 1);
+    assert_eq!(
+        store
+            .screenings(ScreeningPhase::Initial)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     let again = store
-        .add_screening(ai("Outra", Scope::All, &s.template, 0.0))
+        .add_screening(
+            ScreeningPhase::Initial,
+            ai("Outra", Scope::All, &s.template, 0.0),
+        )
         .await
         .unwrap();
     assert_eq!(again.number, 3, "números não voltam");
@@ -391,11 +419,11 @@ async fn sample_calibration_from_draw_to_consolidation() {
 
     // Duas pessoas triam a amostra; a decisão de referência é a do estudo.
     let h1 = store
-        .add_screening(human("Ana", Scope::Sample))
+        .add_screening(ScreeningPhase::Initial, human("Ana", Scope::Sample))
         .await
         .unwrap();
     let h2 = store
-        .add_screening(human("Bia", Scope::Sample))
+        .add_screening(ScreeningPhase::Initial, human("Bia", Scope::Sample))
         .await
         .unwrap();
     for (i, study) in sample.iter().enumerate() {
@@ -424,7 +452,10 @@ async fn sample_calibration_from_draw_to_consolidation() {
 
     // Uma configuração de IA acerta tudo na amostra.
     let cfg = store
-        .add_screening(ai("Llama t0.7", Scope::Sample, &s.template, 0.7))
+        .add_screening(
+            ScreeningPhase::Initial,
+            ai("Llama t0.7", Scope::Sample, &s.template, 0.7),
+        )
         .await
         .unwrap();
     assert_eq!(cfg.calibration_uuid.as_deref(), Some(view.uuid.as_str()));
@@ -706,7 +737,7 @@ async fn screenings_travel_between_reviewers() {
     let store_b = ProjectStore::open(&root_b, bia).await.unwrap();
 
     let mine = store_b
-        .add_screening(human("Bia", Scope::All))
+        .add_screening(ScreeningPhase::Initial, human("Bia", Scope::All))
         .await
         .unwrap();
     // Os uuids dos estudos são diferentes nas duas cópias: vale o título.
@@ -748,7 +779,11 @@ async fn screenings_travel_between_reviewers() {
         result.screening.reviewer_name.as_deref(),
         Some("Revisora B")
     );
-    let per_study = a.store.study_screenings(&a.studies[0]).await.unwrap();
+    let per_study = a
+        .store
+        .study_screenings(ScreeningPhase::Initial, &a.studies[0])
+        .await
+        .unwrap();
     assert_eq!(per_study[0].status, Some(false));
     assert_eq!(per_study[0].criteria.exclusion, vec![a.ec.clone()]);
 
@@ -761,12 +796,19 @@ async fn screenings_travel_between_reviewers() {
     let result = a.store.import_screening(&again).await.unwrap();
     assert!(result.updated);
     assert_eq!(result.matched, 3);
-    assert_eq!(a.store.screenings().await.unwrap().len(), 1);
+    assert_eq!(
+        a.store
+            .screenings(ScreeningPhase::Initial)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
     // Kappa entre Ana e Bia.
     let ana = a
         .store
-        .add_screening(human("Ana", Scope::All))
+        .add_screening(ScreeningPhase::Initial, human("Ana", Scope::All))
         .await
         .unwrap();
     for (i, status) in [false, false, true].into_iter().enumerate() {

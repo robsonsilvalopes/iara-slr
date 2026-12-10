@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { ask, save } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import { api } from "../../lib/api";
@@ -7,8 +8,10 @@
   import type { MessageKey } from "../../i18n/pt-BR";
   import type {
     CalibrationFilter,
+    FinalDetail,
     InitialDetail,
     NumberedItem,
+    ScreeningPhase,
     ScreeningSummary,
     SortKey,
     StatusFilter,
@@ -16,6 +19,7 @@
     StudyScreening,
   } from "../../lib/types";
   import AiOutput from "../../lib/AiOutput.svelte";
+  import PdfViewer from "../../lib/PdfViewer.svelte";
   import StudyTable from "../../lib/StudyTable.svelte";
 
   interface Props {
@@ -26,9 +30,18 @@
     /** Muda quando a fila grava respostas: recarrega a tabela e o estudo aberto. */
     version: number;
     onchanged: () => void;
+    /** "final": seleção final (estudos incluídos na inicial), com leitor de PDF e do artigo. */
+    phase?: ScreeningPhase;
   }
 
-  let { inclusion, exclusion, screenings, calibrationEnabled, version, onchanged }: Props = $props();
+  let { inclusion, exclusion, screenings, calibrationEnabled, version, onchanged, phase = "initial" }: Props = $props();
+
+  const isFinal = $derived(phase === "final");
+  /** Aba do painel na seleção final; "data" = dados do estudo e decisões. */
+  type Reader = "data" | "pdf" | "article";
+  let reader = $state<Reader>("data");
+  let article = $state<string | null>(null);
+  let articleError = $state<string | null>(null);
 
   type Decision = "include" | "exclude" | "na";
   /** "study" = decisão do próprio estudo; senão, o uuid de uma triagem humana. */
@@ -41,9 +54,11 @@
     duplicates: null,
     hasPdf: null,
     onlyFlagged: false,
-    initialPhase: true,
+    initialPhase: untrack(() => phase === "initial"),
     initial: null,
     calibration: null,
+    finalPhase: untrack(() => phase === "final"),
+    finalDecision: null,
     screening: null,
     screeningStatus: null,
     sort: "customId",
@@ -60,7 +75,7 @@
 
   let order = $state<string[]>([]);
   let selected = $state<string | null>(null);
-  let detail = $state<InitialDetail | null>(null);
+  let detail = $state<InitialDetail | FinalDetail | null>(null);
   let results = $state<StudyScreening[]>([]);
   let target = $state<Target>("study");
   let decision = $state<Decision>("na");
@@ -72,7 +87,9 @@
   let expanded = $state<Record<string, boolean>>({});
 
   const counts = $derived.by(() => {
-    const step = app.project?.steps.find((s) => s.key === "initialSelection");
+    const key = phase === "final" ? "finalSelection" : "initialSelection";
+    const step = app.project?.steps.find((s) => s.key === key);
+    if (step?.detail.kind === "finalSelection") return { ...step.detail, calibration: null };
     return step?.detail.kind === "initialSelection" ? step.detail : null;
   });
 
@@ -86,8 +103,12 @@
   });
 
   $effect(() => {
-    query.initial = decisionFilter === "" ? null : decisionFilter;
-    query.calibration = calibrationFilter === "" ? null : calibrationFilter;
+    query.initialPhase = phase === "initial";
+    query.finalPhase = phase === "final";
+    const value = decisionFilter === "" ? null : decisionFilter;
+    if (phase === "final") query.finalDecision = value;
+    else query.initial = value;
+    query.calibration = calibrationFilter === "" || phase === "final" ? null : calibrationFilter;
     query.screeningStatus = screeningFilter === "" || !query.screening ? null : screeningFilter;
   });
 
@@ -117,7 +138,7 @@
 
   async function loadResults(uuid: string) {
     try {
-      const r = await api.studyScreenings(uuid);
+      const r = await api.studyScreenings(phase, uuid);
       if (selected === uuid) results = r;
     } catch (err) {
       showError(err);
@@ -127,7 +148,7 @@
   function applyTarget() {
     if (!detail) return;
     if (target === "study") {
-      const status = detail.study.initialStatus;
+      const status = studyStatus(detail);
       decision = status === true ? "include" : status === false ? "exclude" : "na";
       criteria = status === true ? detail.criteria.inclusion : status === false ? detail.criteria.exclusion : [];
       comment = detail.comment ?? "";
@@ -139,12 +160,24 @@
     }
   }
 
+  function studyStatus(d: InitialDetail | FinalDetail): boolean | null {
+    return phase === "final" ? d.study.finalStatus : d.study.initialStatus;
+  }
+
   async function select(uuid: string) {
+    const changedStudy = selected !== uuid;
     selected = uuid;
     error = null;
     try {
-      const [d, r] = await Promise.all([api.getInitialStudy(uuid), api.studyScreenings(uuid)]);
+      const load = phase === "final" ? api.getFinalStudy(uuid) : api.getInitialStudy(uuid);
+      const [d, r] = await Promise.all([load, api.studyScreenings(phase, uuid)]);
       detail = d;
+      if (changedStudy) {
+        article = null;
+        articleError = null;
+        if (reader === "pdf" && !d.study.pdfPath) reader = "data";
+        if (reader === "article") void loadArticle(uuid);
+      }
       results = r;
       if (target !== "study" && !r.some((x) => x.screening.uuid === target && x.inScope)) target = "study";
       applyTarget();
@@ -175,7 +208,8 @@
       const status = decision === "include" ? true : decision === "exclude" ? false : null;
       const list = decision === "na" ? [] : criteria;
       if (target === "study") {
-        await api.setInitialDecision(selected, status, list, comment);
+        if (phase === "final") await api.setFinalDecision(selected, status, list, comment);
+        else await api.setInitialDecision(selected, status, list, comment);
         await refreshProject();
       } else {
         await api.setScreeningDecision(target, selected, status, list);
@@ -220,14 +254,14 @@
 
   async function exportIncluded() {
     try {
-      const defaultPath = await api.screeningExportPath("initialIncluded", null);
+      const defaultPath = await api.screeningExportPath(phase === "final" ? "finalIncluded" : "initialIncluded", null);
       const path = await save({
         title: t("initial.export"),
         defaultPath,
         filters: [{ name: "Excel", extensions: ["xlsx"] }],
       });
       if (!path) return;
-      const n = await api.exportInitialIncluded(path);
+      const n = phase === "final" ? await api.exportFinalIncluded(path) : await api.exportInitialIncluded(path);
       message = t("initial.exported", { count: n });
       await revealItemInDir(path);
     } catch (err) {
@@ -252,8 +286,24 @@
     }
   }
 
-  function originText(origin: InitialDetail["origin"]): string {
+  function originText(d: InitialDetail | FinalDetail): string {
+    const origin = "origin" in d ? d.origin : null;
     return origin ? t(`origin.${origin}` as MessageKey) : "";
+  }
+
+  async function loadArticle(uuid: string) {
+    articleError = null;
+    try {
+      const text = await api.studyMarkdown(uuid);
+      if (selected === uuid) article = text;
+    } catch (err) {
+      if (selected === uuid) articleError = errorText(err);
+    }
+  }
+
+  function showReader(next: Reader) {
+    reader = next;
+    if (next === "article" && article === null && selected) void loadArticle(selected);
   }
 
   function codes(ids: string[], list: NumberedItem[]): string {
@@ -298,7 +348,9 @@
     {/if}
     <div class="actions">
       <button class="btn" onclick={exportIncluded}>{t("initial.export")}</button>
-      <button class="btn" onclick={includeNa} disabled={!counts?.unclassified}>{t("initial.includeNa")}</button>
+      {#if !isFinal}
+        <button class="btn" onclick={includeNa} disabled={!counts?.unclassified}>{t("initial.includeNa")}</button>
+      {/if}
     </div>
   </div>
   {#if message}
@@ -313,7 +365,7 @@
       <option value="exclude">{t("decision.exclude")}</option>
       <option value="na">{t("decision.na")}</option>
     </select>
-    {#if calibrationEnabled}
+    {#if calibrationEnabled && !isFinal}
       <select bind:value={calibrationFilter} aria-label={t("initial.calibrationFilter")}>
         <option value="">{t("initial.calibration.all")}</option>
         {#each ["sample", "rest", "divergent", "review", "ai"] as const as f (f)}
@@ -343,7 +395,7 @@
   <div class="split">
     <StudyTable
       bind:this={table}
-      mode="initial"
+      mode={phase}
       {query}
       version={tableVersion}
       {selected}
@@ -357,17 +409,43 @@
 
     {#if detail}
       {@const s = detail.study}
-      <aside class="panel" aria-label={t("initial.panel")}>
+      <aside class="panel" class:reading={isFinal && reader !== "data"} aria-label={t("initial.panel")}>
         <div class="nav">
           <button class="btn" onclick={() => move(-1)} disabled={position <= 0}>← {t("duplicates.prev")}</button>
           <span class="muted">{position >= 0 ? `${position + 1} / ${order.length}` : ""}</span>
           <button class="btn" onclick={() => move(1)} disabled={position < 0 || position >= order.length - 1}>{t("duplicates.next")} →</button>
         </div>
 
+        {#if isFinal}
+          <div class="reader-tabs" role="tablist">
+            <button role="tab" aria-selected={reader === "data"} class:active={reader === "data"} onclick={() => showReader("data")}>{t("final.tab.data")}</button>
+            <button role="tab" aria-selected={reader === "pdf"} class:active={reader === "pdf"} onclick={() => showReader("pdf")} disabled={!s.pdfPath} title={s.pdfPath ? "" : t("final.noPdf")}>PDF</button>
+            <button role="tab" aria-selected={reader === "article"} class:active={reader === "article"} onclick={() => showReader("article")} disabled={!s.pdfPath}>{t("final.tab.article")}</button>
+          </div>
+        {/if}
+
+        {#if isFinal && reader === "pdf" && s.pdfPath}
+          {#key s.uuid}
+            <PdfViewer study={s.uuid} />
+          {/key}
+        {:else if isFinal && reader === "article"}
+          <div class="scroll">
+            <p class="hint">{t("final.articleHint")}</p>
+            {#if articleError}
+              <p class="error" role="alert">{articleError}</p>
+            {:else if article === null}
+              <p class="muted">{t("common.loading")}</p>
+            {:else if article.trim() === ""}
+              <p class="muted">{s.markdownError ? t(`markdown.error.${s.markdownError}` as MessageKey) : t("final.articlePending")}</p>
+            {:else}
+              <pre class="article">{article}</pre>
+            {/if}
+          </div>
+        {:else}
         <div class="scroll">
           <p class="code">
             {s.customId}
-            {#if detail.origin}<span class="tag">{originText(detail.origin)}</span>{/if}
+            {#if originText(detail)}<span class="tag">{originText(detail)}</span>{/if}
           </p>
           <h2>{s.name}</h2>
           <p class="meta">{[s.authors, s.year, s.journalConference].filter(Boolean).join(" · ")}</p>
@@ -415,6 +493,7 @@
             </ul>
           {/if}
         </div>
+        {/if}
 
         <div class="decide">
           {#if humanTargets.length > 0}
@@ -544,6 +623,47 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+  }
+
+  .panel.reading {
+    width: min(62%, 980px);
+  }
+
+  .reader-tabs {
+    display: flex;
+    gap: 0.2rem;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .reader-tabs button {
+    padding: 0.35rem 0.8rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    cursor: pointer;
+    margin-bottom: -1px;
+    color: inherit;
+  }
+
+  .reader-tabs button.active {
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .reader-tabs button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .article {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1.55;
   }
 
   .nav {

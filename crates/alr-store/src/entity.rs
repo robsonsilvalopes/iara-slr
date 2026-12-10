@@ -72,6 +72,9 @@ pub(crate) const INITIAL_CALIBRATIONS: Entity = Entity {
 };
 pub(crate) const INITIAL_CALIBRATION_STUDIES: Entity =
     Entity::new("initial_calibration_studies", "initial_calibration_study");
+pub(crate) const FINAL_SCREENINGS: Entity = Entity::new("final_screenings", "final_screening");
+pub(crate) const FINAL_SCREENING_STUDIES: Entity =
+    Entity::new("final_screening_studies", "final_screening_study");
 
 /// Colunas e valores, na ordem em que vão para o banco e para a outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;

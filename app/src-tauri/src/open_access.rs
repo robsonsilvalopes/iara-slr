@@ -1,0 +1,185 @@
+//! Busca de PDFs de acesso aberto para a seleção final (Fase 5) e o PDF do estudo para o leitor.
+//!
+//! Cada busca é um grupo de tarefas na fila do projeto, uma por estudo (`DownloadStudyPdf` da
+//! web). A janela da busca lê o andamento e o resultado de cada estudo dessas tarefas; a mais
+//! recente fica guardada até a próxima começar.
+
+use alr_jobs::{open_access_task, OPEN_ACCESS_KIND};
+use alr_store::{now_ms, OpenAccessCounts, ProjectStore, TaskCounts, TaskState};
+use serde::Serialize;
+use serde_json::Value;
+use tauri::ipc::Response;
+use tauri::State;
+
+use crate::error::{CommandError, CommandResult};
+use crate::state::AppState;
+use crate::tasks::{open_access_credentials, with_executor};
+
+fn store_of(guard: &Option<ProjectStore>) -> CommandResult<&ProjectStore> {
+    guard.as_ref().ok_or_else(CommandError::no_project)
+}
+
+/// Um estudo da busca mais recente.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchItem {
+    pub study: String,
+    pub custom_id: String,
+    pub name: String,
+    pub doi: Option<String>,
+    pub state: TaskState,
+    /// `PdfSearchResult` da tarefa terminada.
+    pub result: Option<Value>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchProgress {
+    pub group_uuid: String,
+    pub counts: TaskCounts,
+    pub started_at: Option<String>,
+    pub items: Vec<SearchItem>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenAccessStatus {
+    pub counts: OpenAccessCounts,
+    /// Fontes que uma busca agora consulta (dependem do e-mail e da chave do CORE).
+    pub sources: Vec<&'static str>,
+    pub has_email: bool,
+    pub has_core_key: bool,
+    pub search: Option<SearchProgress>,
+}
+
+async fn latest_group(state: &AppState) -> CommandResult<Option<alr_store::TaskGroup>> {
+    with_executor(state, async |e| {
+        Ok(e.store()
+            .groups()
+            .await?
+            .into_iter()
+            .find(|g| g.kind == OPEN_ACCESS_KIND))
+    })
+    .await
+}
+
+async fn progress(state: &AppState) -> CommandResult<Option<SearchProgress>> {
+    let Some(group) = latest_group(state).await? else {
+        return Ok(None);
+    };
+    let tasks = with_executor(state, async |e| {
+        Ok(e.store().group_tasks(&group.group_uuid).await?)
+    })
+    .await?;
+    let guard = state.project.lock().await;
+    let store = store_of(&guard)?;
+    let mut items = Vec::with_capacity(tasks.len());
+    for task in &tasks {
+        let Some(uuid) = &task.target else { continue };
+        let (custom_id, name, doi) = match store.study(uuid).await {
+            Ok(s) => (s.custom_id, s.name, s.doi),
+            Err(alr_store::StoreError::NotFound) => continue,
+            Err(e) => return Err(e.into()),
+        };
+        items.push(SearchItem {
+            study: uuid.clone(),
+            custom_id,
+            name,
+            doi,
+            state: task.state,
+            result: task.result.clone(),
+            error: task.error.clone(),
+        });
+    }
+    Ok(Some(SearchProgress {
+        started_at: tasks.iter().map(|t| t.created_at.clone()).min(),
+        group_uuid: group.group_uuid,
+        counts: group.counts,
+        items,
+    }))
+}
+
+#[tauri::command]
+pub async fn open_access_status(state: State<'_, AppState>) -> CommandResult<OpenAccessStatus> {
+    let credentials = open_access_credentials(&state);
+    let counts = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.open_access_counts().await?
+    };
+    Ok(OpenAccessStatus {
+        counts,
+        sources: alr_sources::open_access::sources(&credentials),
+        has_email: credentials.email.is_some(),
+        has_core_key: credentials.core_key.is_some(),
+        search: progress(&state).await?,
+    })
+}
+
+/// Começa uma busca nos estudos da seleção final com DOI e sem PDF (`fetchOpenAccessPdfs`).
+/// Devolve quantos entraram na fila; a busca anterior, terminada, sai da lista.
+#[tauri::command]
+pub async fn start_open_access_search(state: State<'_, AppState>) -> CommandResult<usize> {
+    if let Some(group) = latest_group(&state).await? {
+        if group.counts.active() {
+            return Err(CommandError::new(
+                "searchRunning",
+                "uma busca de PDFs já está rodando neste projeto",
+            ));
+        }
+    }
+    let targets = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.open_access_targets().await?
+    };
+    if targets.is_empty() {
+        return Ok(0);
+    }
+    let group = format!("openAccess-{}", now_ms());
+    let tasks: Vec<_> = targets
+        .iter()
+        .map(|study| open_access_task(&group, study))
+        .collect();
+    with_executor(&state, async |e| {
+        let old: Vec<String> = e
+            .store()
+            .groups()
+            .await?
+            .into_iter()
+            .filter(|g| g.kind == OPEN_ACCESS_KIND)
+            .map(|g| g.group_uuid)
+            .collect();
+        for g in old {
+            e.store().delete_group(&g).await?;
+        }
+        e.enqueue(&tasks).await?;
+        Ok(())
+    })
+    .await?;
+    Ok(targets.len())
+}
+
+/// Para a busca: os estudos que ainda não foram procurados saem da fila.
+#[tauri::command]
+pub async fn cancel_open_access_search(state: State<'_, AppState>) -> CommandResult<u64> {
+    let Some(group) = latest_group(&state).await? else {
+        return Ok(0);
+    };
+    with_executor(&state, async |e| {
+        Ok(e.cancel_group(&group.group_uuid).await?)
+    })
+    .await
+}
+
+/// Os bytes do PDF do estudo, para o leitor (pdf.js) da seleção final.
+#[tauri::command]
+pub async fn study_pdf_bytes(state: State<'_, AppState>, uuid: String) -> CommandResult<Response> {
+    let path = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.study_pdf(&uuid).await?
+    };
+    let bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|e| CommandError::new("io", e.to_string()))?;
+    Ok(Response::new(bytes))
+}

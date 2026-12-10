@@ -4,11 +4,13 @@
 
 use std::sync::Arc;
 
+use alr_config::SecretKey;
 use alr_jobs::{
-    ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, Runner, ScreeningRunner, CHAT_KIND,
-    SCREENING_KIND,
+    ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, OpenAccessRunner, Runner,
+    ScreeningRunner, CHAT_KIND, FINAL_SCREENING_KIND, OPEN_ACCESS_KIND, SCREENING_KIND,
 };
-use alr_store::{ScreeningJobs, TaskGroup, TaskStore};
+use alr_sources::{OaCredentials, OpenAccessClient};
+use alr_store::{PdfJobs, ScreeningJobs, TaskGroup, TaskStore};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -24,10 +26,29 @@ struct TasksChanged<'a> {
     group_uuid: &'a str,
 }
 
+/// E-mail de contato e chave do CORE, lidos quando cada busca de PDF roda.
+pub(crate) fn open_access_credentials(state: &AppState) -> OaCredentials {
+    let email = state
+        .config()
+        .settings()
+        .contact_email
+        .clone()
+        .filter(|e| !e.trim().is_empty());
+    let core_key = match state.secrets.get(SecretKey::CoreApiKey) {
+        Ok(key) => key,
+        Err(e) => {
+            tracing::warn!(error = %e, "chave do CORE não lida do cofre");
+            None
+        }
+    };
+    OaCredentials { email, core_key }
+}
+
 fn runner(
     app: &AppHandle,
     state: &AppState,
     jobs: ScreeningJobs,
+    pdf_jobs: PdfJobs,
 ) -> CommandResult<Arc<dyn Runner>> {
     let client = state.llm_client()?.clone();
     let handle = app.clone();
@@ -35,21 +56,36 @@ fn runner(
         endpoint_for(&handle.state::<AppState>(), provider).map_err(Failure::from)
     });
     let chat = ChatRunner::new(client.clone(), Arc::clone(&endpoints));
-    let screening = ScreeningRunner::new(client, endpoints, jobs);
+    let screening: Arc<dyn Runner> = Arc::new(ScreeningRunner::new(client, endpoints, jobs));
+    let oa_client = OpenAccessClient::new().map_err(|e| CommandError::new("io", e.to_string()))?;
+    let handle = app.clone();
+    let credentials: alr_jobs::CredentialsResolver =
+        Arc::new(move || open_access_credentials(&handle.state::<AppState>()));
+    let handle = app.clone();
+    // Um PDF novo entra na conversão para Markdown.
+    let on_added: alr_jobs::PdfAdded = Arc::new(move || handle.state::<AppState>().markdown.wake());
+    let open_access = OpenAccessRunner::new(oa_client, pdf_jobs, credentials, on_added);
     Ok(Arc::new(
         KindRouter::new()
             .with(CHAT_KIND, Arc::new(chat))
-            .with(SCREENING_KIND, Arc::new(screening)),
+            .with(SCREENING_KIND, Arc::clone(&screening))
+            .with(FINAL_SCREENING_KIND, screening)
+            .with(OPEN_ACCESS_KIND, Arc::new(open_access)),
     ))
 }
 
 /// Inicia o executor da fila do projeto (as tarefas interrompidas voltam a rodar).
-pub async fn start_executor(state: &AppState, tasks: TaskStore, jobs: ScreeningJobs) {
+pub async fn start_executor(
+    state: &AppState,
+    tasks: TaskStore,
+    jobs: ScreeningJobs,
+    pdf_jobs: PdfJobs,
+) {
     let Some(app) = state.handle.get().cloned() else {
         tracing::error!("executor de tarefas sem acesso à janela");
         return;
     };
-    let runner = match runner(&app, state, jobs) {
+    let runner = match runner(&app, state, jobs, pdf_jobs) {
         Ok(r) => r,
         Err(e) => {
             tracing::error!(error = %e.message, "executor de tarefas não iniciado");

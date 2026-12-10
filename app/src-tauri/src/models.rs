@@ -356,6 +356,7 @@ pub async fn test_model(
         effort: test
             .effort
             .filter(|_| test.provider == Provider::OpenRouter),
+        context_window: None,
     };
     let response = state.llm_client()?.chat(&endpoint, &request).await?;
     tracing::info!(

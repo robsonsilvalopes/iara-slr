@@ -35,7 +35,7 @@
 
   async function reload() {
     try {
-      const [s, g] = await Promise.all([api.listScreenings(), api.taskGroups()]);
+      const [s, g] = await Promise.all([api.listScreenings("initial"), api.taskGroups()]);
       screenings = s;
       groups = g;
     } catch (err) {

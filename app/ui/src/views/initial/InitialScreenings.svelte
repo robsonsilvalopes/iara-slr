@@ -6,17 +6,19 @@
   import { errorText, t } from "../../i18n/index.svelte";
   import type { MessageKey } from "../../i18n/pt-BR";
   import { formatCost, formatNumber } from "../../lib/models";
-  import type { Agreement, ScreeningSummary, TaskGroup } from "../../lib/types";
+  import type { Agreement, ScreeningPhase, ScreeningSummary, TaskGroup } from "../../lib/types";
   import ScreeningDialog from "../../lib/ScreeningDialog.svelte";
 
   interface Props {
+    /** Seleção inicial ou final (a final não tem amostra). */
+    phase?: ScreeningPhase;
     screenings: ScreeningSummary[];
     groups: TaskGroup[];
     calibrationEnabled: boolean;
     onchanged: () => void;
   }
 
-  let { screenings, groups, calibrationEnabled, onchanged }: Props = $props();
+  let { phase = "initial", screenings, groups, calibrationEnabled, onchanged }: Props = $props();
 
   let creating = $state(false);
   let sampleDrawn = $state(false);
@@ -29,7 +31,7 @@
   let agreement = $state<Agreement | null>(null);
 
   $effect(() => {
-    if (!calibrationEnabled) return;
+    if (!calibrationEnabled || phase !== "initial") return;
     api
       .calibrationState()
       .then((s) => (sampleDrawn = s.calibration !== null))
@@ -183,6 +185,10 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+  {#if phase === "final"}
+    <p class="hint">{t("final.screeningsHint")}</p>
+  {/if}
+
   {#if screenings.length === 0}
     <p class="empty">{t("screening.empty")}</p>
   {:else}
@@ -286,6 +292,7 @@
 
 {#if creating}
   <ScreeningDialog
+    {phase}
     {sampleDrawn}
     onclose={() => (creating = false)}
     oncreated={(s) => {

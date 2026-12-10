@@ -332,6 +332,7 @@ async fn chat_tasks_call_the_model_and_wait_when_rate_limited() {
             prompt: "Include?".into(),
             temperature: None,
             effort: None,
+            context_window: None,
         },
     };
     let started = std::time::Instant::now();

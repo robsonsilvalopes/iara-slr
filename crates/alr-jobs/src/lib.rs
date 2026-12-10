@@ -9,6 +9,7 @@
 //! - Cada mudança é avisada por `on_change(group)`, para a interface atualizar sem polling.
 
 mod chat;
+mod open_access;
 mod screening;
 
 use std::collections::HashMap;
@@ -25,7 +26,14 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 pub use chat::{chat_task, ChatPayload, ChatRunner, EndpointResolver, CHAT_KIND};
-pub use screening::{screening_task, ScreeningPayload, ScreeningRunner, SCREENING_KIND};
+pub use open_access::{
+    open_access_task, CredentialsResolver, OpenAccessRunner, PdfAdded, PdfSearchResult,
+    OPEN_ACCESS_KIND, OPEN_ACCESS_PROVIDER,
+};
+pub use screening::{
+    screening_task, ScreeningPayload, ScreeningRunner, FINAL_OLLAMA_CONTEXT, FINAL_SCREENING_KIND,
+    SCREENING_KIND,
+};
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
@@ -125,7 +133,12 @@ pub struct ExecutorConfig {
 impl Default for ExecutorConfig {
     fn default() -> Self {
         Self {
-            limits: vec![("openRouter".into(), 4), ("ollama".into(), 1)],
+            // Downloads de PDF: 4 simultâneos (plano, seção 3.4).
+            limits: vec![
+                ("openRouter".into(), 4),
+                ("ollama".into(), 1),
+                (open_access::OPEN_ACCESS_PROVIDER.into(), 4),
+            ],
             max_attempts: 5,
             base_delay: Duration::from_secs(2),
             max_delay: Duration::from_secs(60),

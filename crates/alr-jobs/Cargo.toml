@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 alr-domain.workspace = true
 alr-llm.workspace = true
+alr-sources.workspace = true
 alr-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true

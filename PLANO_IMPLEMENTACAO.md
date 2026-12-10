@@ -321,6 +321,12 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Triagem final com `[[fullstudy]]`, abas PDF (pdf.js) e Artigo (Markdown).
 - Busca de PDFs de acesso aberto pelo DOI, com as mesmas regras (sem literatura cinzenta, só versões publicadas/aceitas) e a lista de links para abrir no navegador quando o editor bloqueia download.
 - **Entrega:** seleção final completa.
+- **Status:** implementada; backend coberto por testes e a busca de PDFs conferida nas APIs reais (OpenAlex/Crossref) com um DOI aberto e um bloqueado (2026-12-10). Falta verificar a interface no Windows 11 com o projeto de teste e a chamada real a um modelo.
+  - Banco (migration `0007`): `final_screenings` e `final_screening_studies`, iguais às da seleção inicial sem escopo nem calibração. O código de triagem é um só, parametrizado pela fase.
+  - Triagem final só sobre os incluídos na seleção inicial; `[[fullstudy]]` recebe o Markdown do PDF e `[[abstract]]` fica vazio. Estudo sem texto grava uma resposta vazia (custo 0) e continua pendente; texto ainda em extração vira nova tentativa. No Ollama, `num_ctx` 32768.
+  - Etapa feita quando todo estudo incluído na inicial tem decisão final. Tabela, filtros, decisão do estudo ou de uma triagem humana, XLSX da triagem e dos incluídos (aba "Final Selection") e troca de triagens entre revisores (`phase` no arquivo; arquivos antigos contam como da seleção inicial).
+  - Painel do estudo com abas Dados, PDF (pdf.js 6, carregado sob demanda; páginas desenhadas ao rolar, zoom) e Artigo (o texto que a IA recebe).
+  - Busca de PDFs abertos pela fila (tipo `openAccessPdf`, 4 em paralelo): Crossref descarta literatura cinzenta; OpenAlex (e Europe PMC pelo PMCID) e Unpaywall (com o e-mail de contato) confirmam a versão aberta publicada/aceita; só então entram Crossref, CORE (com chave) e a página do DOI (`citation_pdf_url`). Até 50 MB e só arquivos que começam com `%PDF`. Quando o editor bloqueia, a tela lista os links para abrir no navegador e oferece o envio de PDFs em lote.
 
 ### Fase 6 — Extração e avaliação de qualidade (3–4 semanas)
 - Campos de extração, extrações humana e por IA com `_evidence`, destaque por cor no artigo, legenda e "mostrar no artigo".

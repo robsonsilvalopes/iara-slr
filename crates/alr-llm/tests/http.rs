@@ -12,6 +12,7 @@ fn request(model: &str) -> ChatRequest {
         prompt: "Is this study about screening?".into(),
         temperature: Some(0.0),
         effort: Some(ReasoningEffort::Medium),
+        context_window: None,
     }
 }
 

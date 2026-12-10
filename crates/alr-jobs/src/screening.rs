@@ -1,19 +1,32 @@
-//! Tarefa de triagem da seleção inicial por IA: um estudo numa triagem
-//! (`ProcessOpenRouterStudy` e `ProcessOllamaStudy` da web). O prompt é montado na hora com o
-//! template, o framework e os critérios atuais; a resposta, a decisão e os critérios com nota
-//! 6 ou 7 vão para o banco.
+//! Tarefa de triagem por IA: um estudo numa triagem da seleção inicial (`ProcessOpenRouterStudy`
+//! e `ProcessOllamaStudy` da web) ou da final (`ProcessFinal*Study`). O prompt é montado na hora
+//! com o template, o framework e os critérios atuais; a resposta, a decisão e os critérios com
+//! nota 6 ou 7 vão para o banco.
+//!
+//! Na seleção final o texto do estudo é o Markdown do PDF. Sem texto, o estudo fica pendente sem
+//! chamar a IA; com o PDF ainda em conversão, a tarefa espera e tenta de novo.
 
 use std::sync::Arc;
 
-use alr_domain::screening::{parse_criteria, parse_status};
+use std::time::Duration;
+
+use alr_domain::llm::Provider;
+use alr_domain::screening::{parse_criteria, parse_status, ScreeningPhase};
 use alr_llm::{ChatRequest, LlmClient};
-use alr_store::{NewTask, ScreeningJobs, ScreeningOutcome, StoreError, Task};
+use alr_store::{NewTask, Prepared, ScreeningJobs, ScreeningOutcome, StoreError, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{BoxFuture, EndpointResolver, Failure, Runner};
 
 pub const SCREENING_KIND: &str = "initialScreening";
+pub const FINAL_SCREENING_KIND: &str = "finalScreening";
+
+/// Contexto do Ollama na seleção final (`num_ctx` do `ProcessFinalOllamaStudy`).
+pub const FINAL_OLLAMA_CONTEXT: u32 = 32768;
+
+/// Espera por PDFs ainda em conversão para Markdown.
+const TEXT_PENDING_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,10 +36,19 @@ pub struct ScreeningPayload {
 }
 
 /// A tarefa de um estudo numa triagem por IA. O grupo é a triagem; o alvo, o estudo.
-pub fn screening_task(screening: &str, study: &str, provider: &str) -> NewTask {
+pub fn screening_task(
+    phase: ScreeningPhase,
+    screening: &str,
+    study: &str,
+    provider: &str,
+) -> NewTask {
+    let kind = match phase {
+        ScreeningPhase::Initial => SCREENING_KIND,
+        ScreeningPhase::Final => FINAL_SCREENING_KIND,
+    };
     NewTask {
         group_uuid: screening.to_string(),
-        kind: SCREENING_KIND.to_string(),
+        kind: kind.to_string(),
         provider: provider.to_string(),
         target: Some(study.to_string()),
         payload: json!(ScreeningPayload {
@@ -74,10 +96,26 @@ impl Runner for ScreeningRunner {
         let jobs = self.jobs.clone();
         Box::pin(async move {
             let p = payload(&task)?;
-            let work = jobs
-                .work(&p.screening, &p.study)
+            let prepared = jobs
+                .prepare(&p.screening, &p.study)
                 .await
                 .map_err(store_failure)?;
+            let work = match prepared {
+                Prepared::Ready(work) => work,
+                Prepared::AlreadyDecided => return Ok(json!({ "skipped": "alreadyDecided" })),
+                Prepared::NoFullText { reason } => {
+                    jobs.save(&p.screening, &p.study, &ScreeningOutcome::no_text())
+                        .await
+                        .map_err(store_failure)?;
+                    return Ok(json!({ "status": null, "noText": reason }));
+                }
+                Prepared::TextPending => {
+                    return Err(Failure::temporary(
+                        "o texto do PDF ainda está sendo extraído",
+                        Some(TEXT_PENDING_WAIT),
+                    ))
+                }
+            };
             let provider = work
                 .kind
                 .provider()
@@ -88,6 +126,9 @@ impl Runner for ScreeningRunner {
                 prompt: work.prompt.clone(),
                 temperature: work.temperature,
                 effort: work.reasoning_effort,
+                context_window: (work.phase == ScreeningPhase::Final
+                    && provider == Provider::Ollama)
+                    .then_some(FINAL_OLLAMA_CONTEXT),
             };
             let response = client.chat(&endpoint, &request).await?;
             let status = parse_status(provider, response.content.as_deref());
@@ -118,11 +159,7 @@ impl Runner for ScreeningRunner {
             let Ok(p) = payload(&task) else {
                 return;
             };
-            let prompt = jobs
-                .work(&p.screening, &p.study)
-                .await
-                .ok()
-                .map(|w| w.prompt);
+            let prompt = jobs.prompt(&p.screening, &p.study).await;
             let outcome = ScreeningOutcome::failure(prompt, &message);
             if let Err(e) = jobs.save(&p.screening, &p.study, &outcome).await {
                 tracing::warn!(error = %e, "erro da triagem não gravado no estudo");

@@ -1,10 +1,10 @@
-//! Comandos da seleção inicial (Fase 4): triagens humanas e por IA, decisões dos estudos,
-//! calibração por amostra, troca de triagens entre revisores e as planilhas.
+//! Comandos das seleções inicial (Fase 4) e final (Fase 5): triagens humanas e por IA, decisões
+//! dos estudos, calibração por amostra, troca de triagens entre revisores e as planilhas.
 
 use std::path::PathBuf;
 
 use alr_domain::calibration::{Agreement, CalibrationSettings};
-use alr_domain::screening::{Origin, ScreeningInput};
+use alr_domain::screening::{Origin, ScreeningInput, ScreeningPhase};
 use alr_domain::studies::Study;
 use alr_io::{write_xlsx, write_xlsx_sheets, Table};
 use alr_jobs::screening_task;
@@ -31,7 +31,7 @@ fn io(e: impl std::fmt::Display) -> CommandError {
 /// Põe na fila os estudos de uma triagem por IA. Com `only_pending`, só os sem decisão; as
 /// tarefas que já terminaram voltam à fila. Devolve quantas entraram.
 async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> CommandResult<u64> {
-    let (targets, provider) = {
+    let (targets, provider, phase) = {
         let guard = state.project.lock().await;
         let store = store_of(&guard)?;
         let sc = store.screening(screening).await?.screening;
@@ -41,6 +41,7 @@ async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> Comma
         (
             store.screening_targets(screening, only_pending).await?,
             provider,
+            sc.phase,
         )
     };
     if targets.is_empty() {
@@ -48,7 +49,7 @@ async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> Comma
     }
     let tasks: Vec<_> = targets
         .iter()
-        .map(|study| screening_task(screening, study, provider.as_str()))
+        .map(|study| screening_task(phase, screening, study, provider.as_str()))
         .collect();
     with_executor(state, async |e| Ok(e.requeue(&tasks).await?)).await
 }
@@ -56,15 +57,19 @@ async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> Comma
 // ---------------------------------------------------------------- triagens
 
 #[tauri::command]
-pub async fn list_screenings(state: State<'_, AppState>) -> CommandResult<Vec<ScreeningSummary>> {
+pub async fn list_screenings(
+    state: State<'_, AppState>,
+    phase: ScreeningPhase,
+) -> CommandResult<Vec<ScreeningSummary>> {
     let guard = state.project.lock().await;
-    Ok(store_of(&guard)?.screenings().await?)
+    Ok(store_of(&guard)?.screenings(phase).await?)
 }
 
 /// Cria a triagem; uma triagem por IA começa a rodar na hora, como na web.
 #[tauri::command]
 pub async fn add_screening(
     state: State<'_, AppState>,
+    phase: ScreeningPhase,
     input: ScreeningInput,
 ) -> CommandResult<Screening> {
     let (model_name, model_reasoning) = match (input.kind.provider(), &input.model_id) {
@@ -77,11 +82,14 @@ pub async fn add_screening(
     let screening = {
         let guard = state.project.lock().await;
         store_of(&guard)?
-            .add_screening(NewScreening {
-                input,
-                model_name,
-                model_reasoning,
-            })
+            .add_screening(
+                phase,
+                NewScreening {
+                    input,
+                    model_name,
+                    model_reasoning,
+                },
+            )
             .await?
     };
     if screening.kind.is_ai() {
@@ -142,10 +150,11 @@ pub async fn set_screening_decision(
 #[tauri::command]
 pub async fn study_screenings(
     state: State<'_, AppState>,
+    phase: ScreeningPhase,
     study: String,
 ) -> CommandResult<Vec<StudyScreening>> {
     let guard = state.project.lock().await;
-    Ok(store_of(&guard)?.study_screenings(&study).await?)
+    Ok(store_of(&guard)?.study_screenings(phase, &study).await?)
 }
 
 #[tauri::command]
@@ -215,6 +224,47 @@ pub async fn include_initial_na(
     Ok(store_of(&guard)?
         .include_initial_na(confirm_flagged)
         .await?)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinalDetail {
+    pub study: Study,
+    pub criteria: StudyCriteria,
+    pub comment: Option<String>,
+}
+
+async fn final_detail(store: &ProjectStore, uuid: &str) -> CommandResult<FinalDetail> {
+    Ok(FinalDetail {
+        study: store.study(uuid).await?,
+        criteria: store.study_criteria(uuid, CriteriaPhase::Final).await?,
+        comment: store.final_note(uuid).await?,
+    })
+}
+
+#[tauri::command]
+pub async fn get_final_study(
+    state: State<'_, AppState>,
+    uuid: String,
+) -> CommandResult<FinalDetail> {
+    let guard = state.project.lock().await;
+    final_detail(store_of(&guard)?, &uuid).await
+}
+
+#[tauri::command]
+pub async fn set_final_decision(
+    state: State<'_, AppState>,
+    uuid: String,
+    status: Option<bool>,
+    criteria: Vec<String>,
+    comment: Option<String>,
+) -> CommandResult<FinalDetail> {
+    let guard = state.project.lock().await;
+    let store = store_of(&guard)?;
+    store
+        .set_final_decision(&uuid, status, &criteria, comment.as_deref())
+        .await?;
+    final_detail(store, &uuid).await
 }
 
 // ---------------------------------------------------------------- calibração
@@ -324,12 +374,18 @@ pub async fn screening_export_path(
     let name = match (kind.as_str(), screening) {
         ("screeningXlsx", Some(uuid)) => {
             let sc = store.screening(&uuid).await?.screening;
-            format!("initial_screening_{}_studies_{}.xlsx", sc.number, stamp())
+            format!(
+                "{}_screening_{}_studies_{}.xlsx",
+                sc.phase.as_str(),
+                sc.number,
+                stamp()
+            )
         }
         ("screeningFile", Some(uuid)) => {
             screening_file_name(&store.screening(&uuid).await?.screening.name)
         }
         ("initialIncluded", _) => format!("initial_selection_{}.xlsx", stamp()),
+        ("finalIncluded", _) => format!("final_selection_{}.xlsx", stamp()),
         _ => return Err(CommandError::new("notFound", "tipo de exportação")),
     };
     Ok(store.root().join("exports").join(name))
@@ -379,7 +435,7 @@ pub async fn export_screening_xlsx(
     } else {
         "-".into()
     };
-    let config = vec![
+    let mut config = vec![
         vec!["Name".into(), sc.name.clone()],
         vec!["Type".into(), sc.kind.web_type().into()],
         vec![
@@ -402,8 +458,10 @@ pub async fn export_screening_xlsx(
             sc.reviewer_name.clone().unwrap_or("-".into()),
         ],
         vec!["Date".into(), sc.date.clone()],
-        vec!["Scope".into(), sc.scope.as_str().into()],
     ];
+    if sc.phase == ScreeningPhase::Initial {
+        config.push(vec!["Scope".into(), sc.scope.as_str().into()]);
+    }
     tokio::task::spawn_blocking(move || {
         write_xlsx_sheets(
             &path,
@@ -471,6 +529,46 @@ pub async fn export_initial_included(
             &Table {
                 sheet: "Initial Selection",
                 headers: &["ID", "Title", "DOI", "Abstract", "Link", "Decision source"],
+                rows,
+                wrapped: &[(3, 60.0)],
+            },
+        )
+    })
+    .await
+    .map_err(io)??;
+    Ok(count)
+}
+
+/// Planilha dos incluídos na seleção final (`downloadFinalIncluded`).
+#[tauri::command]
+pub async fn export_final_included(
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> CommandResult<usize> {
+    let studies = {
+        let guard = state.project.lock().await;
+        store_of(&guard)?.final_included().await?
+    };
+    let na = |v: Option<String>| v.unwrap_or_else(|| "N/A".into());
+    let rows: Vec<Vec<String>> = studies
+        .into_iter()
+        .map(|s| {
+            vec![
+                s.custom_id,
+                s.name,
+                na(s.doi),
+                na(s.abstract_text),
+                na(s.link),
+            ]
+        })
+        .collect();
+    let count = rows.len();
+    tokio::task::spawn_blocking(move || {
+        write_xlsx(
+            &path,
+            &Table {
+                sheet: "Final Selection",
+                headers: &["ID", "Title", "DOI", "Abstract", "Link"],
                 rows,
                 wrapped: &[(3, 60.0)],
             },

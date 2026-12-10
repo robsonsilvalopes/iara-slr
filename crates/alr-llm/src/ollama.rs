@@ -82,8 +82,15 @@ fn chat_body(request: &ChatRequest) -> Value {
     );
     body.insert("stream".into(), json!(false));
     // Sem temperatura, vale a do modelo (como as triagens antigas da web).
+    let mut options = Map::new();
+    if let Some(n) = request.context_window {
+        options.insert("num_ctx".into(), json!(n));
+    }
     if let Some(t) = request.temperature {
-        body.insert("options".into(), json!({ "temperature": t }));
+        options.insert("temperature".into(), json!(t));
+    }
+    if !options.is_empty() {
+        body.insert("options".into(), Value::Object(options));
     }
     Value::Object(body)
 }
@@ -164,6 +171,7 @@ mod tests {
             prompt: "Classify".into(),
             temperature: Some(0.2),
             effort: None,
+            context_window: None,
         };
         assert_eq!(
             chat_body(&request),
@@ -176,6 +184,13 @@ mod tests {
         );
         request.temperature = None;
         assert!(chat_body(&request).get("options").is_none());
+        // Seleção final (`ProcessFinalOllamaStudy`): contexto de 32768 e a temperatura.
+        request.temperature = Some(0.1);
+        request.context_window = Some(32768);
+        assert_eq!(
+            chat_body(&request)["options"],
+            json!({"num_ctx": 32768, "temperature": 0.1})
+        );
     }
 
     #[test]

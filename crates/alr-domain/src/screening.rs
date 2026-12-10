@@ -59,6 +59,30 @@ impl ScreeningKind {
     }
 }
 
+/// Fase da triagem: a seleção inicial (título e resumo) ou a final (texto completo).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScreeningPhase {
+    #[default]
+    Initial,
+    Final,
+}
+
+impl ScreeningPhase {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ScreeningPhase::Initial => "initial",
+            ScreeningPhase::Final => "final",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        [Self::Initial, Self::Final]
+            .into_iter()
+            .find(|p| p.as_str() == value)
+    }
+}
+
 /// Estudos que a triagem cobre: todos os mantidos após os duplicados, só a amostra da calibração
 /// ou só o resto (criado ao aplicar uma configuração aprovada).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -119,7 +143,7 @@ pub enum ScreeningError {
     InvalidTemperature,
     #[error("data inválida")]
     InvalidDate,
-    #[error("o template precisa ser um template da seleção inicial do projeto")]
+    #[error("o template precisa ser um template desta fase da seleção, do projeto")]
     InvalidTemplate,
     #[error("sorteie a amostra da calibração antes de criar uma triagem da amostra")]
     SampleRequired,
@@ -224,13 +248,17 @@ pub fn criteria_text(criteria: &[PromptCriterion]) -> String {
         .join("\n")
 }
 
-/// O que o prompt da seleção inicial usa de um estudo.
+/// O que o prompt usa de um estudo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptStudy {
     pub custom_id: String,
     pub title: String,
     pub abstract_text: Option<String>,
+    /// Texto completo (o Markdown do PDF), na seleção final. Com ele, `[[fullstudy]]` recebe o
+    /// texto e `[[abstract]]` fica vazio, como nos jobs `ProcessFinal*Study` da web.
+    #[serde(default)]
+    pub full_text: Option<String>,
 }
 
 /// O prompt de um estudo, com as substituições na ordem da web: `[[pico]]` antes do texto do
@@ -245,11 +273,19 @@ pub fn build_prompt(
     let mut prompt = str_ireplace(template, "[[id]]", &study.custom_id);
     prompt = str_ireplace(&prompt, "[[pico]]", framework_text);
     prompt = str_ireplace(&prompt, "[[title]]", &study.title);
-    prompt = str_ireplace(
-        &prompt,
-        "[[abstract]]",
-        study.abstract_text.as_deref().unwrap_or_default(),
-    );
+    match &study.full_text {
+        Some(text) => {
+            prompt = str_ireplace(&prompt, "[[fullstudy]]", text);
+            prompt = str_ireplace(&prompt, "[[abstract]]", "");
+        }
+        None => {
+            prompt = str_ireplace(
+                &prompt,
+                "[[abstract]]",
+                study.abstract_text.as_deref().unwrap_or_default(),
+            );
+        }
+    }
     prompt = str_ireplace(&prompt, "[[inclusioncriteria]]", &criteria_text(inclusion));
     str_ireplace(&prompt, "[[exclusioncriteria]]", &criteria_text(exclusion))
 }
@@ -557,6 +593,7 @@ mod tests {
             custom_id: "S7".into(),
             title: "Título".into(),
             abstract_text: Some("Resumo com [[pico]] literal".into()),
+            full_text: None,
         };
         let prompt = build_prompt(
             "[[id]]|[[title]]|[[abstract]]|[[pico]]|[[InclusionCriteria]]|[[exclusioncriteria]]",
@@ -572,6 +609,24 @@ mod tests {
             prompt,
             "S7|Título|Resumo com [[pico]] literal|P: pessoas|IC1 - Estudo empírico\nIC2 - Em inglês|EC1 - Revisão"
         );
+    }
+
+    #[test]
+    fn final_prompt_uses_the_full_text_and_drops_the_abstract() {
+        let study = PromptStudy {
+            custom_id: "S2".into(),
+            title: "T".into(),
+            abstract_text: Some("Resumo".into()),
+            full_text: Some("# Artigo com [[pico]]".into()),
+        };
+        let prompt = build_prompt(
+            "[[pico]]|[[title]]|[[FullStudy]]|[[abstract]]|",
+            &study,
+            "P: x",
+            &[],
+            &[],
+        );
+        assert_eq!(prompt, "P: x|T|# Artigo com [[pico]]||");
     }
 
     #[test]

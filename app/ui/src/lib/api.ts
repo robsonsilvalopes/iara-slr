@@ -4,8 +4,11 @@ import type {
   CalibrationSettings,
   CalibrationState,
   IncludeNaOutcome,
+  FinalDetail,
   InitialDetail,
+  OpenAccessStatus,
   Screening,
+  ScreeningPhase,
   ScreeningImportResult,
   ScreeningInput,
   ScreeningSummary,
@@ -155,8 +158,9 @@ export const api = {
   includedExportPath: () => invoke<string>("included_export_path"),
   exportIncludedStudies: (path: string) => invoke<number>("export_included_studies", { path }),
 
-  listScreenings: () => invoke<ScreeningSummary[]>("list_screenings"),
-  addScreening: (input: ScreeningInput) => invoke<Screening>("add_screening", { input }),
+  listScreenings: (phase: ScreeningPhase) => invoke<ScreeningSummary[]>("list_screenings", { phase }),
+  addScreening: (phase: ScreeningPhase, input: ScreeningInput) =>
+    invoke<Screening>("add_screening", { phase, input }),
   updateScreeningDate: (uuid: string, date: string) =>
     invoke<Screening>("update_screening_date", { uuid, date }),
   deleteScreening: (uuid: string) => invoke<void>("delete_screening", { uuid }),
@@ -164,7 +168,8 @@ export const api = {
     invoke<number>("process_screening", { uuid, onlyPending }),
   setScreeningDecision: (screening: string, study: string, status: boolean | null, criteria: string[]) =>
     invoke<void>("set_screening_decision", { screening, study, status, criteria }),
-  studyScreenings: (study: string) => invoke<StudyScreening[]>("study_screenings", { study }),
+  studyScreenings: (phase: ScreeningPhase, study: string) =>
+    invoke<StudyScreening[]>("study_screenings", { phase, study }),
   compareScreenings: (first: string, second: string) =>
     invoke<Agreement>("compare_screenings", { first, second }),
   getInitialStudy: (uuid: string) => invoke<InitialDetail>("get_initial_study", { uuid }),
@@ -183,11 +188,22 @@ export const api = {
   applyCalibration: (screening: string, confirmBorderline: boolean, runs: number) =>
     invoke<CalibrationState>("apply_calibration", { screening, confirmBorderline, runs }),
   consolidateCalibration: () => invoke<CalibrationState>("consolidate_calibration"),
-  screeningExportPath: (kind: "screeningXlsx" | "screeningFile" | "initialIncluded", screening: string | null) =>
+  screeningExportPath: (
+    kind: "screeningXlsx" | "screeningFile" | "initialIncluded" | "finalIncluded",
+    screening: string | null,
+  ) =>
     invoke<string>("screening_export_path", { kind, screening }),
   exportScreeningXlsx: (uuid: string, path: string) =>
     invoke<number>("export_screening_xlsx", { uuid, path }),
   exportInitialIncluded: (path: string) => invoke<number>("export_initial_included", { path }),
+  getFinalStudy: (uuid: string) => invoke<FinalDetail>("get_final_study", { uuid }),
+  setFinalDecision: (uuid: string, status: boolean | null, criteria: string[], comment: string | null) =>
+    invoke<FinalDetail>("set_final_decision", { uuid, status, criteria, comment }),
+  exportFinalIncluded: (path: string) => invoke<number>("export_final_included", { path }),
+  openAccessStatus: () => invoke<OpenAccessStatus>("open_access_status"),
+  startOpenAccessSearch: () => invoke<number>("start_open_access_search"),
+  cancelOpenAccessSearch: () => invoke<number>("cancel_open_access_search"),
+  studyPdfBytes: (uuid: string) => invoke<ArrayBuffer>("study_pdf_bytes", { uuid }),
   exportScreeningFile: (uuid: string, path: string) =>
     invoke<number>("export_screening_file", { uuid, path }),
   importScreeningFile: (path: string) =>

@@ -5,6 +5,7 @@
 //! respostas fica em [`parse`], sem rede, para ser testada com respostas gravadas.
 
 mod client;
+pub mod open_access;
 pub mod parse;
 
 use std::sync::LazyLock;
@@ -14,6 +15,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 pub use client::SearchClient;
+pub use open_access::{
+    normalize_doi, NotFound, OaCredentials, OaEndpoints, OaLink, OaOutcome, OaPdf, OpenAccessClient,
+};
 
 /// Resultados que vêm numa página de cada API (a visão COMPLETE do Scopus aceita 25).
 pub fn page_size(source: ApiSource) -> u32 {

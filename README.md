@@ -2,7 +2,7 @@
 
 Versão desktop (Windows e Linux) do [AI LitReview](https://github.com/robsonsilvalopes/AI_LitReview), em Rust com Tauri 2 e Svelte 5. O plano completo está em [PLANO_IMPLEMENTACAO.md](PLANO_IMPLEMENTACAO.md).
 
-**Estado:** Fases 0 a 4 prontas (projetos, configurações, corpus de estudos, busca nas bases, PDF → Markdown, modelos de IA e fila de tarefas, seleção inicial com triagens humanas e por IA e calibração por amostra). As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
+**Estado:** Fases 0 a 5 prontas (projetos, configurações, corpus de estudos, busca nas bases, PDF → Markdown, modelos de IA e fila de tarefas, seleção inicial com triagens humanas e por IA e calibração por amostra, seleção final com o texto completo, leitor de PDF e busca de PDFs de acesso aberto). As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
 
 ## Estrutura
 
@@ -11,7 +11,7 @@ crates/
   alr-domain/   tipos e regras, sem IO
   alr-store/    pasta .alrproj e banco SQLite (migrations em crates/alr-store/migrations)
   alr-config/   settings.json e chaves no cofre do sistema
-  alr-sources/  busca em IEEE, Scopus, OpenAlex e PubMed
+  alr-sources/  busca em IEEE, Scopus, OpenAlex e PubMed; PDFs de acesso aberto pelo DOI
   alr-pdf/      PDF → Markdown com o PDFium
   alr-llm/      clientes do OpenRouter e do Ollama
   alr-jobs/     fila de tarefas em segundo plano (limites, novas tentativas, cancelar, retomar)

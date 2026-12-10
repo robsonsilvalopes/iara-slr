@@ -1,10 +1,17 @@
-//! Seleção inicial: triagens (humanas e por IA), decisões por estudo e o trabalho das tarefas
-//! de triagem por IA (`ProcessOpenRouterStudy`, `ProcessOllamaStudy` da web).
+//! Seleções inicial e final: triagens (humanas e por IA), decisões por estudo e o trabalho das
+//! tarefas de triagem por IA (`ProcessOpenRouterStudy`, `ProcessOllamaStudy` e os
+//! `ProcessFinal*Study` da web).
+//!
+//! As duas fases usam as mesmas regras; mudam as tabelas (`initial_screenings`,
+//! `final_screenings`), os estudos cobertos (mantidos após os duplicados ou incluídos na seleção
+//! inicial) e o texto do estudo no prompt (resumo ou o Markdown do PDF).
 
 use alr_domain::llm::ReasoningEffort;
+use std::path::PathBuf;
+
 use alr_domain::screening::{
     self, human_origin, CriteriaMap, CriterionScore, Origin, PromptCriterion, PromptStudy, Scope,
-    ScreeningError, ScreeningInput, ScreeningKind,
+    ScreeningError, ScreeningInput, ScreeningKind, ScreeningPhase,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,11 +23,12 @@ use crate::planning::read_framework;
 use crate::studies::{get_study, set_criteria, CriteriaPhase, StudyCriteria};
 use crate::{ProjectStore, StoreError};
 
-/// Uma triagem da seleção inicial.
+/// Uma triagem da seleção inicial ou da final.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Screening {
     pub uuid: String,
+    pub phase: ScreeningPhase,
     /// Ordem de criação no projeto (1, 2, 3...).
     pub number: i64,
     pub name: String,
@@ -144,20 +152,71 @@ pub struct InitialIncluded {
 
 // ---------------------------------------------------------------- SQL
 
-const SCREENING_COLUMNS: &str = "sc.uuid, sc.number, sc.name, sc.kind, sc.model_id, \
-     sc.model_name, sc.template_uuid, t.name, sc.temperature, sc.reasoning_effort, sc.scope, \
-     sc.calibration_uuid, sc.reviewer_uuid, r.name, sc.date, sc.created_at";
+/// Tabela das triagens da fase.
+pub(crate) fn screenings_table(phase: ScreeningPhase) -> &'static str {
+    match phase {
+        ScreeningPhase::Initial => "initial_screenings",
+        ScreeningPhase::Final => "final_screenings",
+    }
+}
 
-const SCREENING_FROM: &str = "initial_screenings sc \
-     LEFT JOIN templates t ON t.uuid = sc.template_uuid AND t.deleted_at IS NULL \
-     LEFT JOIN reviewers r ON r.uuid = sc.reviewer_uuid";
+/// Tabela das respostas por estudo das triagens da fase.
+pub(crate) fn rows_table(phase: ScreeningPhase) -> &'static str {
+    match phase {
+        ScreeningPhase::Initial => "initial_screening_studies",
+        ScreeningPhase::Final => "final_screening_studies",
+    }
+}
+
+fn screenings_entity(phase: ScreeningPhase) -> Entity {
+    match phase {
+        ScreeningPhase::Initial => entity::INITIAL_SCREENINGS,
+        ScreeningPhase::Final => entity::FINAL_SCREENINGS,
+    }
+}
+
+fn rows_entity(phase: ScreeningPhase) -> Entity {
+    match phase {
+        ScreeningPhase::Initial => entity::INITIAL_SCREENING_STUDIES,
+        ScreeningPhase::Final => entity::FINAL_SCREENING_STUDIES,
+    }
+}
+
+fn criteria_phase(phase: ScreeningPhase) -> CriteriaPhase {
+    match phase {
+        ScreeningPhase::Initial => CriteriaPhase::Initial,
+        ScreeningPhase::Final => CriteriaPhase::Final,
+    }
+}
+
+/// `SELECT ... FROM` das triagens da fase. A final não tem escopo nem calibração: as colunas
+/// saem fixas, para as duas fases lerem a mesma linha.
+fn screening_select(phase: ScreeningPhase) -> String {
+    let (scope, calibration) = match phase {
+        ScreeningPhase::Initial => ("sc.scope", "sc.calibration_uuid"),
+        ScreeningPhase::Final => ("'all'", "NULL"),
+    };
+    format!(
+        "SELECT sc.uuid, sc.number, sc.name, sc.kind, sc.model_id, sc.model_name, \
+         sc.template_uuid, t.name, sc.temperature, sc.reasoning_effort, {scope}, {calibration}, \
+         sc.reviewer_uuid, r.name, sc.date, sc.created_at, '{}' \
+         FROM {} sc \
+         LEFT JOIN templates t ON t.uuid = sc.template_uuid AND t.deleted_at IS NULL \
+         LEFT JOIN reviewers r ON r.uuid = sc.reviewer_uuid",
+        phase.as_str(),
+        screenings_table(phase)
+    )
+}
 
 fn read_screening(row: &SqliteRow) -> Result<Screening, StoreError> {
     let kind: String = row.try_get(3)?;
     let scope: String = row.try_get(10)?;
     let effort: Option<String> = row.try_get(9)?;
+    let phase: String = row.try_get(16)?;
     Ok(Screening {
         uuid: row.try_get(0)?,
+        phase: ScreeningPhase::parse(&phase)
+            .ok_or_else(|| StoreError::Corrupt(format!("fase de triagem: {phase}")))?,
         number: row.try_get(1)?,
         name: row.try_get(2)?,
         kind: ScreeningKind::parse(&kind)
@@ -180,36 +239,66 @@ fn read_screening(row: &SqliteRow) -> Result<Screening, StoreError> {
 
 pub(crate) async fn list_screenings(
     conn: &mut SqliteConnection,
+    phase: ScreeningPhase,
 ) -> Result<Vec<Screening>, StoreError> {
     let rows = sqlx::query(&format!(
-        "SELECT {SCREENING_COLUMNS} FROM {SCREENING_FROM} \
-         WHERE sc.deleted_at IS NULL ORDER BY sc.number"
+        "{} WHERE sc.deleted_at IS NULL ORDER BY sc.number",
+        screening_select(phase)
     ))
     .fetch_all(conn)
     .await?;
     rows.iter().map(read_screening).collect()
 }
 
+/// A triagem com esse uuid, de qualquer fase.
 pub(crate) async fn get_screening(
     conn: &mut SqliteConnection,
     uuid: &str,
 ) -> Result<Screening, StoreError> {
-    let row = sqlx::query(&format!(
-        "SELECT {SCREENING_COLUMNS} FROM {SCREENING_FROM} \
-         WHERE sc.uuid = ? AND sc.deleted_at IS NULL"
-    ))
-    .bind(uuid)
-    .fetch_optional(conn)
-    .await?
-    .ok_or(StoreError::NotFound)?;
-    read_screening(&row)
+    for phase in [ScreeningPhase::Initial, ScreeningPhase::Final] {
+        let row = sqlx::query(&format!(
+            "{} WHERE sc.uuid = ? AND sc.deleted_at IS NULL",
+            screening_select(phase)
+        ))
+        .bind(uuid)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(row) = row {
+            return read_screening(&row);
+        }
+    }
+    Err(StoreError::NotFound)
 }
 
-/// Condição (sobre `studies s`) dos estudos que uma triagem cobre: os mantidos após os
-/// duplicados e, conforme o escopo, só os da amostra ou só os de fora dela
-/// (`InitialScreening::scopedStudies`). Tem sempre um parâmetro: o uuid da calibração.
-pub(crate) fn scope_clause(scope: Scope) -> String {
-    let base = "s.deleted_at IS NULL AND s.duplicates_status = 1";
+/// A triagem, que precisa ser da seleção inicial (calibração).
+pub(crate) async fn get_initial_screening(
+    conn: &mut SqliteConnection,
+    uuid: &str,
+) -> Result<Screening, StoreError> {
+    let sc = get_screening(conn, uuid).await?;
+    if sc.phase != ScreeningPhase::Initial {
+        return Err(StoreError::NotFound);
+    }
+    Ok(sc)
+}
+
+/// Condição (sobre `studies s`) dos estudos da fase: os mantidos após os duplicados (inicial) ou
+/// os incluídos na seleção inicial (final, como `FinalScreening::pendingStudies`).
+pub(crate) fn phase_clause(phase: ScreeningPhase) -> &'static str {
+    match phase {
+        ScreeningPhase::Initial => "s.deleted_at IS NULL AND s.duplicates_status = 1",
+        ScreeningPhase::Final => "s.deleted_at IS NULL AND s.initial_status = 1",
+    }
+}
+
+/// Condição (sobre `studies s`) dos estudos que uma triagem cobre. Na seleção inicial, conforme
+/// o escopo, só os da amostra ou só os de fora dela (`InitialScreening::scopedStudies`). Tem
+/// sempre um parâmetro: o uuid da calibração.
+pub(crate) fn scope_clause(phase: ScreeningPhase, scope: Scope) -> String {
+    let base = phase_clause(phase);
+    if phase == ScreeningPhase::Final {
+        return format!("{base} AND ? IS NOT NULL");
+    }
     let sample = "SELECT study_uuid FROM initial_calibration_studies \
                   WHERE calibration_uuid = ? AND deleted_at IS NULL";
     match scope {
@@ -241,10 +330,11 @@ pub(crate) async fn progress(
         "SELECT COUNT(*), SUM(r.status IS NOT NULL OR r.output_ai IS NOT NULL), \
          SUM(r.status = 1), SUM(r.status = 0), SUM(r.status IS NULL AND r.output_ai IS NOT NULL), \
          TOTAL(r.cost), TOTAL(r.total_tokens) \
-         FROM studies s LEFT JOIN initial_screening_studies r \
+         FROM studies s LEFT JOIN {} r \
          ON r.study_uuid = s.uuid AND r.screening_uuid = ? AND r.deleted_at IS NULL \
          WHERE {}",
-        scope_clause(screening.scope)
+        rows_table(screening.phase),
+        scope_clause(screening.phase, screening.scope)
     );
     let (total, answered, included, excluded, unparsed, cost, tokens): Sums = sqlx::query_as(&sql)
         .bind(&screening.uuid)
@@ -271,14 +361,17 @@ pub(crate) async fn scoped_studies(
     only_pending: bool,
 ) -> Result<Vec<String>, StoreError> {
     let pending = if only_pending {
-        " AND s.uuid NOT IN (SELECT study_uuid FROM initial_screening_studies \
-         WHERE screening_uuid = ? AND deleted_at IS NULL AND status IS NOT NULL)"
+        format!(
+            " AND s.uuid NOT IN (SELECT study_uuid FROM {} \
+             WHERE screening_uuid = ? AND deleted_at IS NULL AND status IS NOT NULL)",
+            rows_table(screening.phase)
+        )
     } else {
-        " AND ? IS NOT NULL"
+        " AND ? IS NOT NULL".to_string()
     };
     let sql = format!(
         "SELECT s.uuid FROM studies s WHERE {}{pending} ORDER BY {}",
-        scope_clause(screening.scope),
+        scope_clause(screening.phase, screening.scope),
         crate::studies::order_by(crate::SortKey::CustomId, false)
     );
     Ok(sqlx::query_scalar(&sql)
@@ -332,6 +425,7 @@ async fn screening_criteria(
 /// os de exclusão num excluído e nenhum sem decisão.
 pub(crate) async fn set_screening_criteria(
     conn: &mut SqliteConnection,
+    phase: ScreeningPhase,
     screening: &str,
     study: &str,
     status: Option<bool>,
@@ -377,7 +471,7 @@ pub(crate) async fn set_screening_criteria(
                 return Err(StoreError::NotFound);
             }
             let fields: Fields = vec![
-                ("phase", json!(CriteriaPhase::Initial.as_str())),
+                ("phase", json!(criteria_phase(phase).as_str())),
                 ("screening_uuid", json!(screening)),
                 ("study_uuid", json!(study)),
                 ("criterion_uuid", json!(criterion)),
@@ -390,13 +484,15 @@ pub(crate) async fn set_screening_criteria(
 
 async fn screening_row_uuid(
     conn: &mut SqliteConnection,
+    phase: ScreeningPhase,
     screening: &str,
     study: &str,
 ) -> Result<Option<String>, StoreError> {
-    Ok(sqlx::query_scalar(
-        "SELECT uuid FROM initial_screening_studies \
+    Ok(sqlx::query_scalar(&format!(
+        "SELECT uuid FROM {} \
          WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL",
-    )
+        rows_table(phase)
+    ))
     .bind(screening)
     .bind(study)
     .fetch_optional(conn)
@@ -406,21 +502,15 @@ async fn screening_row_uuid(
 /// Cria ou altera a linha da triagem para o estudo.
 pub(crate) async fn upsert_screening_row(
     conn: &mut SqliteConnection,
+    phase: ScreeningPhase,
     screening: &str,
     study: &str,
     fields: Fields,
     actor: &str,
 ) -> Result<(), StoreError> {
-    match screening_row_uuid(conn, screening, study).await? {
+    match screening_row_uuid(conn, phase, screening, study).await? {
         Some(uuid) => {
-            entity::update(
-                conn,
-                entity::INITIAL_SCREENING_STUDIES,
-                &uuid,
-                &fields,
-                actor,
-            )
-            .await?;
+            entity::update(conn, rows_entity(phase), &uuid, &fields, actor).await?;
         }
         None => {
             let mut all: Fields = vec![
@@ -428,7 +518,7 @@ pub(crate) async fn upsert_screening_row(
                 ("study_uuid", json!(study)),
             ];
             all.extend(fields);
-            entity::insert(conn, entity::INITIAL_SCREENING_STUDIES, &all, actor).await?;
+            entity::insert(conn, rows_entity(phase), &all, actor).await?;
         }
     }
     Ok(())
@@ -527,12 +617,29 @@ pub(crate) async fn pending_review_count(conn: &mut SqliteConnection) -> Result<
 /// O que uma tarefa de triagem por IA precisa para chamar o modelo.
 #[derive(Debug, Clone)]
 pub struct ScreeningWork {
+    pub phase: ScreeningPhase,
     pub kind: ScreeningKind,
     pub model_id: String,
     pub prompt: String,
     pub temperature: Option<f64>,
     pub reasoning_effort: Option<ReasoningEffort>,
     pub criteria: CriteriaMap,
+}
+
+/// O que fazer com uma tarefa de triagem antes de chamar a IA.
+#[derive(Debug, Clone)]
+pub enum Prepared {
+    Ready(ScreeningWork),
+    /// Seleção final: o estudo já tem decisão nesta triagem (uma tarefa repetida na fila não
+    /// paga de novo nem sobrescreve a decisão).
+    AlreadyDecided,
+    /// Seleção final: o estudo não tem texto (sem PDF, PDF sem texto ou que não converteu).
+    /// Fica pendente, sem chamar a IA: não é uma exclusão pelos critérios.
+    NoFullText {
+        reason: String,
+    },
+    /// Seleção final: o PDF ainda está sendo convertido para Markdown; tentar mais tarde.
+    TextPending,
 }
 
 /// A resposta da IA para um estudo, pronta para gravar.
@@ -560,18 +667,64 @@ impl ScreeningOutcome {
             ..Self::default()
         }
     }
+
+    /// Estudo sem texto na seleção final: linha vazia, custo zero (como a web).
+    pub fn no_text() -> Self {
+        Self {
+            cost: Some(0.0),
+            ..Self::default()
+        }
+    }
+}
+
+/// O texto completo de um estudo para o prompt (`StudyMarkdown::fullTextFor`): o Markdown gerado
+/// do PDF. `Err` diz por que não há texto; `Ok(None)`, que a conversão ainda não rodou.
+async fn full_text(
+    conn: &mut SqliteConnection,
+    root: &std::path::Path,
+    study: &alr_domain::studies::Study,
+) -> Result<Result<Option<String>, String>, StoreError> {
+    let Some(pdf) = &study.pdf_path else {
+        return Ok(Err("No PDF available for this study.".into()));
+    };
+    if let Some(md) = &study.md_path {
+        return Ok(match std::fs::read_to_string(root.join(md)) {
+            Ok(text) if text.trim().is_empty() => {
+                Err("PDF file available but no text was extracted.".into())
+            }
+            Ok(text) => Ok(Some(text)),
+            Err(e) => Err(format!(
+                "PDF file available but text extraction failed. {e}"
+            )),
+        });
+    }
+    let failure: Option<String> = sqlx::query_scalar(
+        "SELECT reason FROM markdown_failures WHERE study_uuid = ? AND pdf_path = ?",
+    )
+    .bind(&study.uuid)
+    .bind(pdf)
+    .fetch_optional(conn)
+    .await?;
+    Ok(match failure {
+        Some(reason) => Err(format!(
+            "PDF file available but text extraction failed. {reason}"
+        )),
+        None => Ok(None),
+    })
 }
 
 /// Acesso ao banco para as tarefas de triagem, que rodam fora dos comandos da interface.
 #[derive(Clone)]
 pub struct ScreeningJobs {
     pool: SqlitePool,
+    root: PathBuf,
     actor: String,
 }
 
 impl ScreeningJobs {
-    /// Monta o prompt do estudo com o template, o framework e os critérios atuais do projeto.
-    pub async fn work(&self, screening: &str, study: &str) -> Result<ScreeningWork, StoreError> {
+    /// Monta o prompt do estudo com o template, o framework e os critérios atuais do projeto. Na
+    /// seleção final, o texto do estudo é o Markdown do PDF.
+    pub async fn prepare(&self, screening: &str, study: &str) -> Result<Prepared, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let sc = get_screening(&mut conn, screening).await?;
         if !sc.kind.is_ai() {
@@ -590,6 +743,26 @@ impl ScreeningJobs {
         .await?
         .ok_or(ScreeningError::TemplateRequired)?;
         let s = get_study(&mut conn, study).await?;
+        let full = if sc.phase == ScreeningPhase::Final {
+            let decided: Option<i64> = sqlx::query_scalar(
+                "SELECT 1 FROM final_screening_studies WHERE screening_uuid = ? \
+                 AND study_uuid = ? AND deleted_at IS NULL AND status IS NOT NULL",
+            )
+            .bind(screening)
+            .bind(study)
+            .fetch_optional(&mut *conn)
+            .await?;
+            if decided.is_some() {
+                return Ok(Prepared::AlreadyDecided);
+            }
+            match full_text(&mut conn, &self.root, &s).await? {
+                Ok(Some(text)) => Some(text),
+                Ok(None) => return Ok(Prepared::TextPending),
+                Err(reason) => return Ok(Prepared::NoFullText { reason }),
+            }
+        } else {
+            None
+        };
         let framework = read_framework(&mut conn).await?;
         let (inclusion, exclusion) = prompt_criteria(&mut conn).await?;
         let prompt = screening::build_prompt(
@@ -598,19 +771,29 @@ impl ScreeningJobs {
                 custom_id: s.custom_id,
                 title: s.name,
                 abstract_text: s.abstract_text,
+                full_text: full,
             },
             &framework.text(),
             &inclusion,
             &exclusion,
         );
-        Ok(ScreeningWork {
+        Ok(Prepared::Ready(ScreeningWork {
+            phase: sc.phase,
             kind: sc.kind,
             model_id,
             prompt,
             temperature: sc.temperature,
             reasoning_effort: sc.reasoning_effort,
             criteria: CriteriaMap::new(&inclusion, &exclusion),
-        })
+        }))
+    }
+
+    /// O prompt que seria mandado, para gravar junto de um erro.
+    pub async fn prompt(&self, screening: &str, study: &str) -> Option<String> {
+        match self.prepare(screening, study).await {
+            Ok(Prepared::Ready(work)) => Some(work.prompt),
+            _ => None,
+        }
     }
 
     /// Grava a resposta (`updateOrInsert` da web) e os critérios que a IA deu como aplicáveis.
@@ -622,8 +805,8 @@ impl ScreeningJobs {
     ) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
         // A triagem ou o estudo podem ter sido apagados enquanto a IA respondia.
-        get_screening(&mut tx, screening).await?;
-        read_origin(&mut tx, study).await?;
+        let sc = get_screening(&mut tx, screening).await?;
+        get_study(&mut tx, study).await?;
         let fields: Fields = vec![
             ("status", json!(outcome.status)),
             ("input_ai", json!(outcome.input_ai)),
@@ -635,9 +818,10 @@ impl ScreeningJobs {
             ("total_tokens", json!(outcome.total_tokens)),
             ("cost", json!(outcome.cost)),
         ];
-        upsert_screening_row(&mut tx, screening, study, fields, &self.actor).await?;
+        upsert_screening_row(&mut tx, sc.phase, screening, study, fields, &self.actor).await?;
         set_screening_criteria(
             &mut tx,
+            sc.phase,
             screening,
             study,
             outcome.status,
@@ -652,17 +836,31 @@ impl ScreeningJobs {
 
 // ---------------------------------------------------------------- comandos
 
+/// Linha da planilha dos incluídos na seleção final.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FinalIncluded {
+    pub custom_id: String,
+    pub name: String,
+    pub doi: Option<String>,
+    pub abstract_text: Option<String>,
+    pub link: Option<String>,
+}
+
 impl ProjectStore {
     pub fn screening_jobs(&self) -> ScreeningJobs {
         ScreeningJobs {
             pool: self.pool.clone(),
+            root: self.root().to_path_buf(),
             actor: self.actor.uuid.clone(),
         }
     }
 
-    pub async fn screenings(&self) -> Result<Vec<ScreeningSummary>, StoreError> {
+    pub async fn screenings(
+        &self,
+        phase: ScreeningPhase,
+    ) -> Result<Vec<ScreeningSummary>, StoreError> {
         let mut conn = self.pool.acquire().await?;
-        let list = list_screenings(&mut conn).await?;
+        let list = list_screenings(&mut conn, phase).await?;
         let mut out = Vec::with_capacity(list.len());
         for screening in list {
             let progress = progress(&mut conn, &screening).await?;
@@ -684,9 +882,14 @@ impl ProjectStore {
         })
     }
 
-    /// Cria uma triagem (`store` da web). Uma triagem da amostra precisa da calibração ligada e
-    /// sorteada; o resto só nasce ao aplicar uma configuração aprovada.
-    pub async fn add_screening(&self, new: NewScreening) -> Result<Screening, StoreError> {
+    /// Cria uma triagem (`store` da web). Na seleção inicial, uma triagem da amostra precisa da
+    /// calibração ligada e sorteada; o resto só nasce ao aplicar uma configuração aprovada. A
+    /// final cobre sempre todos os incluídos na inicial.
+    pub async fn add_screening(
+        &self,
+        phase: ScreeningPhase,
+        new: NewScreening,
+    ) -> Result<Screening, StoreError> {
         let input = new.input.normalized(new.model_reasoning.as_ref())?;
         let date = valid_date(&input.date)?;
         let mut tx = self.pool.begin().await?;
@@ -697,14 +900,14 @@ impl ProjectStore {
             .bind(template)
             .fetch_optional(&mut *tx)
             .await?;
-            if kind.as_deref() != Some("initial") {
+            if kind.as_deref() != Some(phase.as_str()) {
                 return Err(ScreeningError::InvalidTemplate.into());
             }
         }
-        let calibration = match input.scope {
-            Scope::All => None,
-            Scope::Rest => return Err(ScreeningError::RestNotAllowed.into()),
-            Scope::Sample => {
+        let calibration = match (phase, input.scope) {
+            (ScreeningPhase::Final, _) | (_, Scope::All) => None,
+            (_, Scope::Rest) => return Err(ScreeningError::RestNotAllowed.into()),
+            (_, Scope::Sample) => {
                 let enabled: bool =
                     sqlx::query_scalar("SELECT sample_calibration FROM project WHERE id = 1")
                         .fetch_one(&mut *tx)
@@ -716,13 +919,13 @@ impl ProjectStore {
                 }
             }
         };
-        let number = next_number(&mut tx).await?;
+        let number = next_number(&mut tx, phase).await?;
         let model_name = if input.kind.is_ai() {
             new.model_name.or_else(|| input.model_id.clone())
         } else {
             None
         };
-        let fields: Fields = vec![
+        let mut fields: Fields = vec![
             ("number", json!(number)),
             ("name", json!(input.name)),
             ("kind", json!(input.kind.as_str())),
@@ -734,18 +937,15 @@ impl ProjectStore {
                 "reasoning_effort",
                 json!(input.reasoning_effort.map(ReasoningEffort::as_str)),
             ),
-            ("scope", json!(input.scope.as_str())),
-            ("calibration_uuid", json!(calibration)),
             ("reviewer_uuid", json!(self.actor.uuid)),
             ("date", json!(date)),
         ];
-        let uuid = entity::insert(
-            &mut tx,
-            entity::INITIAL_SCREENINGS,
-            &fields,
-            &self.actor.uuid,
-        )
-        .await?;
+        if phase == ScreeningPhase::Initial {
+            fields.push(("scope", json!(input.scope.as_str())));
+            fields.push(("calibration_uuid", json!(calibration)));
+        }
+        let uuid =
+            entity::insert(&mut tx, screenings_entity(phase), &fields, &self.actor.uuid).await?;
         let screening = get_screening(&mut tx, &uuid).await?;
         tx.commit().await?;
         Ok(screening)
@@ -760,10 +960,10 @@ impl ProjectStore {
     ) -> Result<Screening, StoreError> {
         let date = valid_date(date)?;
         let mut tx = self.pool.begin().await?;
-        get_screening(&mut tx, uuid).await?;
+        let sc = get_screening(&mut tx, uuid).await?;
         entity::update(
             &mut tx,
-            entity::INITIAL_SCREENINGS,
+            screenings_entity(sc.phase),
             uuid,
             &[("date", json!(date))],
             &self.actor.uuid,
@@ -779,12 +979,9 @@ impl ProjectStore {
     pub async fn delete_screening(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin().await?;
-        get_screening(&mut tx, uuid).await?;
+        let sc = get_screening(&mut tx, uuid).await?;
         for (e, table) in [
-            (
-                entity::INITIAL_SCREENING_STUDIES,
-                "initial_screening_studies",
-            ),
+            (rows_entity(sc.phase), rows_table(sc.phase)),
             (
                 entity::SCREENING_INCLUSION_CRITERIA,
                 "screening_inclusion_criteria",
@@ -804,24 +1001,26 @@ impl ProjectStore {
                 entity::soft_delete(&mut tx, e, &row, actor).await?;
             }
         }
-        let approved: Vec<String> = sqlx::query_scalar(
-            "SELECT uuid FROM initial_calibrations \
-             WHERE approved_screening_uuid = ? AND deleted_at IS NULL",
-        )
-        .bind(uuid)
-        .fetch_all(&mut *tx)
-        .await?;
-        for calibration in approved {
-            entity::update(
-                &mut tx,
-                entity::INITIAL_CALIBRATIONS,
-                &calibration,
-                &[("approved_screening_uuid", Value::Null)],
-                actor,
+        if sc.phase == ScreeningPhase::Initial {
+            let approved: Vec<String> = sqlx::query_scalar(
+                "SELECT uuid FROM initial_calibrations \
+                 WHERE approved_screening_uuid = ? AND deleted_at IS NULL",
             )
+            .bind(uuid)
+            .fetch_all(&mut *tx)
             .await?;
+            for calibration in approved {
+                entity::update(
+                    &mut tx,
+                    entity::INITIAL_CALIBRATIONS,
+                    &calibration,
+                    &[("approved_screening_uuid", Value::Null)],
+                    actor,
+                )
+                .await?;
+            }
         }
-        entity::soft_delete(&mut tx, entity::INITIAL_SCREENINGS, uuid, actor).await?;
+        entity::soft_delete(&mut tx, screenings_entity(sc.phase), uuid, actor).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -850,10 +1049,11 @@ impl ProjectStore {
         criteria: &[String],
     ) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
-        get_screening(&mut tx, screening).await?;
-        read_origin(&mut tx, study).await?;
+        let sc = get_screening(&mut tx, screening).await?;
+        get_study(&mut tx, study).await?;
         upsert_screening_row(
             &mut tx,
+            sc.phase,
             screening,
             study,
             vec![("status", json!(status))],
@@ -862,6 +1062,7 @@ impl ProjectStore {
         .await?;
         set_screening_criteria(
             &mut tx,
+            sc.phase,
             screening,
             study,
             status,
@@ -873,8 +1074,12 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Todas as triagens com o resultado de cada uma para o estudo.
-    pub async fn study_screenings(&self, study: &str) -> Result<Vec<StudyScreening>, StoreError> {
+    /// Todas as triagens da fase com o resultado de cada uma para o estudo.
+    pub async fn study_screenings(
+        &self,
+        phase: ScreeningPhase,
+        study: &str,
+    ) -> Result<Vec<StudyScreening>, StoreError> {
         type Result6 = (
             Option<bool>,
             Option<String>,
@@ -887,22 +1092,23 @@ impl ProjectStore {
             Option<f64>,
         );
         let mut conn = self.pool.acquire().await?;
-        read_origin(&mut conn, study).await?;
+        get_study(&mut conn, study).await?;
         let mut out = Vec::new();
-        for screening in list_screenings(&mut conn).await? {
+        for screening in list_screenings(&mut conn, phase).await? {
             let in_scope: bool = sqlx::query_scalar(&format!(
                 "SELECT EXISTS (SELECT 1 FROM studies s WHERE s.uuid = ? AND {})",
-                scope_clause(screening.scope)
+                scope_clause(phase, screening.scope)
             ))
             .bind(study)
             .bind(scope_bind(&screening))
             .fetch_one(&mut *conn)
             .await?;
-            let row: Option<Result6> = sqlx::query_as(
+            let row: Option<Result6> = sqlx::query_as(&format!(
                 "SELECT status, input_ai, output_ai, duration_ms, input_tokens, output_tokens, \
-                 reasoning_tokens, total_tokens, cost FROM initial_screening_studies \
+                 reasoning_tokens, total_tokens, cost FROM {} \
                  WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL",
-            )
+                rows_table(phase)
+            ))
             .bind(&screening.uuid)
             .bind(study)
             .fetch_optional(&mut *conn)
@@ -963,15 +1169,39 @@ impl ProjectStore {
             ));
         }
         entity::update(&mut tx, entity::STUDIES, uuid, &fields, actor).await?;
-        let phase = CriteriaPhase::Initial;
-        let none: &[String] = &[];
-        let (inc, exc) = match status {
-            Some(true) => (criteria, none),
-            Some(false) => (none, criteria),
-            None => (none, none),
-        };
-        set_criteria(&mut tx, true, uuid, phase, inc, actor).await?;
-        set_criteria(&mut tx, false, uuid, phase, exc, actor).await?;
+        set_decision_criteria(
+            &mut tx,
+            uuid,
+            CriteriaPhase::Initial,
+            status,
+            criteria,
+            actor,
+        )
+        .await?;
+        let study = get_study(&mut tx, uuid).await?;
+        tx.commit().await?;
+        Ok(study)
+    }
+
+    /// Decisão da seleção final do estudo (`updateFinalStatus`): status, critérios do tipo da
+    /// decisão e comentário (vazio apaga).
+    pub async fn set_final_decision(
+        &self,
+        uuid: &str,
+        status: Option<bool>,
+        criteria: &[String],
+        comment: Option<&str>,
+    ) -> Result<alr_domain::studies::Study, StoreError> {
+        let actor = &self.actor.uuid;
+        let mut tx = self.pool.begin().await?;
+        get_study(&mut tx, uuid).await?;
+        let comment = comment.map(str::trim).filter(|c| !c.is_empty());
+        let fields: Fields = vec![
+            ("final_status", json!(status)),
+            ("final_comment", json!(comment)),
+        ];
+        entity::update(&mut tx, entity::STUDIES, uuid, &fields, actor).await?;
+        set_decision_criteria(&mut tx, uuid, CriteriaPhase::Final, status, criteria, actor).await?;
         let study = get_study(&mut tx, uuid).await?;
         tx.commit().await?;
         Ok(study)
@@ -985,6 +1215,17 @@ impl ProjectStore {
         let mut conn = self.pool.acquire().await?;
         let (_, origin, comment) = read_origin(&mut conn, uuid).await?;
         Ok((origin, comment))
+    }
+
+    /// O comentário da decisão da seleção final do estudo.
+    pub async fn final_note(&self, uuid: &str) -> Result<Option<String>, StoreError> {
+        let comment: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT final_comment FROM studies WHERE uuid = ? AND deleted_at IS NULL",
+        )
+        .bind(uuid)
+        .fetch_optional(&self.pool)
+        .await?;
+        comment.ok_or(StoreError::NotFound)
     }
 
     /// "Incluir todos os N/A" (`includeInitialNa`): os estudos mantidos após os duplicados sem
@@ -1034,9 +1275,13 @@ impl ProjectStore {
         let mut conn = self.pool.acquire().await?;
         let mut lists = Vec::new();
         for uuid in [first, second] {
-            get_screening(&mut conn, uuid).await?;
+            let sc = get_screening(&mut conn, uuid).await?;
             let rows: Vec<(String, bool)> = sqlx::query_as(&format!(
-                "SELECT s.uuid, r.status FROM initial_screening_studies r                  JOIN studies s ON s.uuid = r.study_uuid AND s.deleted_at IS NULL                  WHERE r.screening_uuid = ? AND r.deleted_at IS NULL AND r.status IS NOT NULL                  ORDER BY {}",
+                "SELECT s.uuid, r.status FROM {} r \
+                 JOIN studies s ON s.uuid = r.study_uuid AND s.deleted_at IS NULL \
+                 WHERE r.screening_uuid = ? AND r.deleted_at IS NULL AND r.status IS NOT NULL \
+                 ORDER BY {}",
+                rows_table(sc.phase),
                 crate::studies::order_by(crate::SortKey::CustomId, false)
             ))
             .bind(uuid)
@@ -1063,9 +1308,10 @@ impl ProjectStore {
         let sql = format!(
             "SELECT s.custom_id, s.name, r.status, r.duration_ms, r.input_tokens, \
              r.output_tokens, r.reasoning_tokens, r.total_tokens, r.cost, r.input_ai, r.output_ai \
-             FROM initial_screening_studies r JOIN studies s ON s.uuid = r.study_uuid \
+             FROM {} r JOIN studies s ON s.uuid = r.study_uuid \
              WHERE r.screening_uuid = ? AND r.deleted_at IS NULL AND s.deleted_at IS NULL \
              ORDER BY {}",
+            rows_table(screening.phase),
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
         let rows = sqlx::query(&sql).bind(uuid).fetch_all(&mut *conn).await?;
@@ -1119,6 +1365,29 @@ impl ProjectStore {
             .map_err(Into::into)
     }
 
+    /// Estudos incluídos na seleção final, para a planilha (`downloadFinalIncluded`).
+    pub async fn final_included(&self) -> Result<Vec<FinalIncluded>, StoreError> {
+        let sql = format!(
+            "SELECT s.custom_id, s.name, s.doi, s.abstract, s.link FROM studies s \
+             WHERE s.deleted_at IS NULL AND s.initial_status = 1 AND s.final_status = 1 \
+             ORDER BY {}",
+            crate::studies::order_by(crate::SortKey::CustomId, false)
+        );
+        let rows = sqlx::query(&sql).fetch_all(&self.pool).await?;
+        rows.iter()
+            .map(|r| {
+                Ok(FinalIncluded {
+                    custom_id: r.try_get(0)?,
+                    name: r.try_get(1)?,
+                    doi: r.try_get(2)?,
+                    abstract_text: r.try_get(3)?,
+                    link: r.try_get(4)?,
+                })
+            })
+            .collect::<Result<Vec<_>, sqlx::Error>>()
+            .map_err(Into::into)
+    }
+
     /// Contagens da seleção inicial entre os mantidos após os duplicados: incluídos, excluídos
     /// e sem decisão.
     pub(crate) async fn initial_counts(&self) -> Result<(usize, usize, usize), StoreError> {
@@ -1132,13 +1401,53 @@ impl ProjectStore {
         let (yes, no) = (n(yes.unwrap_or(0)), n(no.unwrap_or(0)));
         Ok((yes, no, n(total) - yes - no))
     }
+
+    /// Contagens da seleção final entre os incluídos na inicial (`ProjectStatistics`):
+    /// incluídos, excluídos e sem decisão.
+    pub(crate) async fn final_counts(&self) -> Result<(usize, usize, usize), StoreError> {
+        let (total, yes, no): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
+            "SELECT COUNT(*), SUM(final_status = 1), SUM(final_status = 0) \
+             FROM studies WHERE deleted_at IS NULL AND initial_status = 1",
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        let n = |v: i64| usize::try_from(v).unwrap_or(0);
+        let (yes, no) = (n(yes.unwrap_or(0)), n(no.unwrap_or(0)));
+        Ok((yes, no, n(total) - yes - no))
+    }
 }
 
-/// Próximo número de triagem (os apagados também contam: um número nunca volta).
-pub(crate) async fn next_number(conn: &mut SqliteConnection) -> Result<i64, StoreError> {
-    let max: Option<i64> = sqlx::query_scalar("SELECT MAX(number) FROM initial_screenings")
-        .fetch_one(conn)
-        .await?;
+/// Critérios da decisão do estudo numa fase: só os do tipo da decisão.
+async fn set_decision_criteria(
+    conn: &mut SqliteConnection,
+    uuid: &str,
+    phase: CriteriaPhase,
+    status: Option<bool>,
+    criteria: &[String],
+    actor: &str,
+) -> Result<(), StoreError> {
+    let none: &[String] = &[];
+    let (inc, exc) = match status {
+        Some(true) => (criteria, none),
+        Some(false) => (none, criteria),
+        None => (none, none),
+    };
+    set_criteria(conn, true, uuid, phase, inc, actor).await?;
+    set_criteria(conn, false, uuid, phase, exc, actor).await?;
+    Ok(())
+}
+
+/// Próximo número de triagem da fase (os apagados também contam: um número nunca volta).
+pub(crate) async fn next_number(
+    conn: &mut SqliteConnection,
+    phase: ScreeningPhase,
+) -> Result<i64, StoreError> {
+    let max: Option<i64> = sqlx::query_scalar(&format!(
+        "SELECT MAX(number) FROM {}",
+        screenings_table(phase)
+    ))
+    .fetch_one(conn)
+    .await?;
     Ok(max.unwrap_or(0) + 1)
 }
 

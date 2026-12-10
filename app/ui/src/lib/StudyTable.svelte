@@ -15,7 +15,8 @@
     onsort: (key: SortKey) => void;
     onstats?: (total: number, filtered: number) => void;
     /** "initial": a coluna de decisão é a da seleção inicial, com origem e marcas da amostra. */
-    mode?: "duplicates" | "initial";
+    /** "final": a coluna de decisão é a da seleção final. */
+    mode?: "duplicates" | "initial" | "final";
   }
 
   let { query, version = 0, selected = null, onopen, onsort, onstats, mode = "duplicates" }: Props =
@@ -96,11 +97,12 @@
       { key: "name", label: () => t("studies.col.title"), cls: "title" },
       { key: "year", label: () => t("studies.col.year"), cls: "year" },
     ];
-    if (mode === "initial") {
+    if (mode === "initial" || mode === "final") {
       if (query.screening) {
         cols.push({ key: "screeningStatus", label: () => t("initial.col.screening"), cls: "status" });
       }
-      cols.push({ key: "initialStatus", label: () => t("initial.col.decision"), cls: "status wide" });
+      if (mode === "final") cols.push({ key: "finalStatus", label: () => t("initial.col.decision"), cls: "status wide" });
+      else cols.push({ key: "initialStatus", label: () => t("initial.col.decision"), cls: "status wide" });
     } else {
       cols.push(
         { key: "doi", label: () => t("studies.col.doi"), cls: "doi" },
@@ -187,7 +189,7 @@
               <span class="text">{row.name}</span>
             </div>
             <div class="cell year" role="cell">{row.year ?? ""}</div>
-            {#if mode === "initial"}
+            {#if mode === "initial" || mode === "final"}
               {#if query.screening}
                 <div class="cell status" role="cell">
                   {#if row.screeningAnswered}
@@ -199,6 +201,13 @@
                   {/if}
                 </div>
               {/if}
+              {#if mode === "final"}
+                <div class="cell status wide" role="cell">
+                  <span class="badge" class:in={row.finalStatus === true} class:out={row.finalStatus === false}>
+                    {statusText(row.finalStatus)}
+                  </span>
+                </div>
+              {:else}
               <div class="cell status wide" role="cell">
                 <span class="badge" class:in={row.initialStatus === true} class:out={row.initialStatus === false} class:review={row.initialOrigin === "review" && row.initialStatus === null}>
                   {row.initialOrigin === "review" && row.initialStatus === null ? t("origin.short.review") : statusText(row.initialStatus)}
@@ -207,6 +216,7 @@
                   <span class="origin" title={t("initial.originHint")}>{originMark(row.initialOrigin)}</span>
                 {/if}
               </div>
+              {/if}
             {:else}
               <div class="cell doi" role="cell" title={row.doi ?? ""}>{row.doi ?? ""}</div>
               <div class="cell db" role="cell" title={row.database ?? ""}>{row.database ?? ""}</div>

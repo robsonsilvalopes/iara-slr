@@ -6,6 +6,7 @@
   import type { NumberedKind, ProjectView, StepGroup, StepStatus } from "../lib/types";
   import ExchangeDialog from "../lib/ExchangeDialog.svelte";
   import Duplicates from "./Duplicates.svelte";
+  import FinalSelection from "./FinalSelection.svelte";
   import InitialSelection from "./InitialSelection.svelte";
   import NumberedList from "./NumberedList.svelte";
   import ProjectInfoForm from "./ProjectInfoForm.svelte";
@@ -17,7 +18,7 @@
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 4;
+  const CURRENT_PHASE = 5;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
     researchQuestions: "researchQuestion",
@@ -64,6 +65,11 @@
           : t("status.duplicatesDone", { count: d.removed });
       case "initialSelection":
         if (d.total === 0) return t("status.noStudies");
+        return d.unclassified > 0
+          ? t("status.initialPending", { count: d.unclassified })
+          : t("status.initialDone", { included: d.included, excluded: d.excluded });
+      case "finalSelection":
+        if (d.total === 0) return t("status.noFinalStudies");
         return d.unclassified > 0
           ? t("status.initialPending", { count: d.unclassified })
           : t("status.initialDone", { included: d.included, excluded: d.excluded });
@@ -137,6 +143,8 @@
         <Duplicates />
       {:else if app.step === "initialSelection"}
         <InitialSelection />
+      {:else if app.step === "finalSelection"}
+        <FinalSelection />
       {/if}
     {/key}
   </section>

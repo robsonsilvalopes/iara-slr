@@ -4,6 +4,7 @@ mod commands;
 mod error;
 mod markdown;
 mod models;
+mod open_access;
 mod planning;
 mod screening;
 mod search;
@@ -150,6 +151,13 @@ pub fn run() {
             screening::export_initial_included,
             screening::export_screening_file,
             screening::import_screening_file,
+            screening::get_final_study,
+            screening::set_final_decision,
+            screening::export_final_included,
+            open_access::open_access_status,
+            open_access::start_open_access_search,
+            open_access::cancel_open_access_search,
+            open_access::study_pdf_bytes,
         ])
         .build(tauri::generate_context!());
 
