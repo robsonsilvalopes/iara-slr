@@ -14,9 +14,12 @@
     onopen: (row: StudyRow) => void;
     onsort: (key: SortKey) => void;
     onstats?: (total: number, filtered: number) => void;
+    /** "initial": a coluna de decisão é a da seleção inicial, com origem e marcas da amostra. */
+    mode?: "duplicates" | "initial";
   }
 
-  let { query, version = 0, selected = null, onopen, onsort, onstats }: Props = $props();
+  let { query, version = 0, selected = null, onopen, onsort, onstats, mode = "duplicates" }: Props =
+    $props();
 
   const ROW = 40;
   const CHUNK = 200;
@@ -87,14 +90,34 @@
       body.scrollTop = top + ROW + HEAD - body.clientHeight;
   }
 
-  const columns: { key: SortKey | null; label: () => string; cls: string }[] = [
-    { key: "customId", label: () => t("studies.col.id"), cls: "id" },
-    { key: "name", label: () => t("studies.col.title"), cls: "title" },
-    { key: "year", label: () => t("studies.col.year"), cls: "year" },
-    { key: "doi", label: () => t("studies.col.doi"), cls: "doi" },
-    { key: "database", label: () => t("studies.col.database"), cls: "db" },
-    { key: "duplicatesStatus", label: () => t("studies.col.duplicates"), cls: "status" },
-  ];
+  const columns = $derived.by(() => {
+    const cols: { key: SortKey | null; label: () => string; cls: string }[] = [
+      { key: "customId", label: () => t("studies.col.id"), cls: "id" },
+      { key: "name", label: () => t("studies.col.title"), cls: "title" },
+      { key: "year", label: () => t("studies.col.year"), cls: "year" },
+    ];
+    if (mode === "initial") {
+      if (query.screening) {
+        cols.push({ key: "screeningStatus", label: () => t("initial.col.screening"), cls: "status" });
+      }
+      cols.push({ key: "initialStatus", label: () => t("initial.col.decision"), cls: "status wide" });
+    } else {
+      cols.push(
+        { key: "doi", label: () => t("studies.col.doi"), cls: "doi" },
+        { key: "database", label: () => t("studies.col.database"), cls: "db" },
+        { key: "duplicatesStatus", label: () => t("studies.col.duplicates"), cls: "status" },
+      );
+    }
+    return cols;
+  });
+
+  function originMark(origin: string | null): string {
+    if (origin === "ai") return t("origin.short.ai");
+    if (origin === "review") return t("origin.short.review");
+    if (origin === "reviewed") return t("origin.short.reviewed");
+    if (origin === "na_bulk") return t("origin.short.naBulk");
+    return "";
+  }
 
   function statusText(s: boolean | null): string {
     return s === true ? t("decision.include") : s === false ? t("decision.exclude") : t("decision.na");
@@ -149,8 +172,14 @@
           {#if row}
             <div class="cell id" role="cell">
               {row.customId}
-              {#if row.duplicate}
+              {#if row.duplicate && mode === "duplicates"}
                 <span class="dup" title={t("studies.duplicateHint")} aria-label={t("studies.duplicateHint")}>⚠</span>
+              {/if}
+              {#if mode === "initial" && row.inSample}
+                <span class="mark-sample" title={t("initial.inSample")} aria-label={t("initial.inSample")}>●</span>
+              {/if}
+              {#if mode === "initial" && row.divergent}
+                <span class="dup" title={t("initial.divergent")} aria-label={t("initial.divergent")}>≠</span>
               {/if}
             </div>
             <div class="cell title" role="cell" title={row.name}>
@@ -158,13 +187,35 @@
               <span class="text">{row.name}</span>
             </div>
             <div class="cell year" role="cell">{row.year ?? ""}</div>
-            <div class="cell doi" role="cell" title={row.doi ?? ""}>{row.doi ?? ""}</div>
-            <div class="cell db" role="cell" title={row.database ?? ""}>{row.database ?? ""}</div>
-            <div class="cell status" role="cell">
-              <span class="badge" class:in={row.duplicatesStatus === true} class:out={row.duplicatesStatus === false}>
-                {statusText(row.duplicatesStatus)}
-              </span>
-            </div>
+            {#if mode === "initial"}
+              {#if query.screening}
+                <div class="cell status" role="cell">
+                  {#if row.screeningAnswered}
+                    <span class="badge" class:in={row.screeningStatus === true} class:out={row.screeningStatus === false}>
+                      {row.screeningStatus === null ? t("initial.unparsed") : statusText(row.screeningStatus)}
+                    </span>
+                  {:else}
+                    <span class="muted">—</span>
+                  {/if}
+                </div>
+              {/if}
+              <div class="cell status wide" role="cell">
+                <span class="badge" class:in={row.initialStatus === true} class:out={row.initialStatus === false} class:review={row.initialOrigin === "review" && row.initialStatus === null}>
+                  {row.initialOrigin === "review" && row.initialStatus === null ? t("origin.short.review") : statusText(row.initialStatus)}
+                </span>
+                {#if originMark(row.initialOrigin) && !(row.initialOrigin === "review" && row.initialStatus === null)}
+                  <span class="origin" title={t("initial.originHint")}>{originMark(row.initialOrigin)}</span>
+                {/if}
+              </div>
+            {:else}
+              <div class="cell doi" role="cell" title={row.doi ?? ""}>{row.doi ?? ""}</div>
+              <div class="cell db" role="cell" title={row.database ?? ""}>{row.database ?? ""}</div>
+              <div class="cell status" role="cell">
+                <span class="badge" class:in={row.duplicatesStatus === true} class:out={row.duplicatesStatus === false}>
+                  {statusText(row.duplicatesStatus)}
+                </span>
+              </div>
+            {/if}
           {:else}
             <div class="cell placeholder" role="cell">{t("common.loading")}</div>
           {/if}
@@ -221,6 +272,27 @@
 
   .cell.status {
     width: 7.5rem;
+  }
+
+  .cell.status.wide {
+    width: 11rem;
+  }
+
+  .mark-sample {
+    color: var(--accent);
+    font-size: 0.7rem;
+    margin-left: 0.25rem;
+  }
+
+  .origin {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-left: 0.3rem;
+  }
+
+  .badge.review {
+    background: color-mix(in srgb, #f2b134 22%, transparent);
+    color: #9a6a00;
   }
 
   .head {

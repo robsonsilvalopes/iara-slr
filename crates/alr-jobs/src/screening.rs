@@ -1,0 +1,132 @@
+//! Tarefa de triagem da seleção inicial por IA: um estudo numa triagem
+//! (`ProcessOpenRouterStudy` e `ProcessOllamaStudy` da web). O prompt é montado na hora com o
+//! template, o framework e os critérios atuais; a resposta, a decisão e os critérios com nota
+//! 6 ou 7 vão para o banco.
+
+use std::sync::Arc;
+
+use alr_domain::screening::{parse_criteria, parse_status};
+use alr_llm::{ChatRequest, LlmClient};
+use alr_store::{NewTask, ScreeningJobs, ScreeningOutcome, StoreError, Task};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::{BoxFuture, EndpointResolver, Failure, Runner};
+
+pub const SCREENING_KIND: &str = "initialScreening";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreeningPayload {
+    pub screening: String,
+    pub study: String,
+}
+
+/// A tarefa de um estudo numa triagem por IA. O grupo é a triagem; o alvo, o estudo.
+pub fn screening_task(screening: &str, study: &str, provider: &str) -> NewTask {
+    NewTask {
+        group_uuid: screening.to_string(),
+        kind: SCREENING_KIND.to_string(),
+        provider: provider.to_string(),
+        target: Some(study.to_string()),
+        payload: json!(ScreeningPayload {
+            screening: screening.to_string(),
+            study: study.to_string(),
+        }),
+    }
+}
+
+pub struct ScreeningRunner {
+    client: LlmClient,
+    endpoints: EndpointResolver,
+    jobs: ScreeningJobs,
+}
+
+impl ScreeningRunner {
+    pub fn new(client: LlmClient, endpoints: EndpointResolver, jobs: ScreeningJobs) -> Self {
+        Self {
+            client,
+            endpoints,
+            jobs,
+        }
+    }
+}
+
+fn payload(task: &Task) -> Result<ScreeningPayload, Failure> {
+    serde_json::from_value(task.payload.clone())
+        .map_err(|e| Failure::permanent(format!("tarefa de triagem inválida: {e}")))
+}
+
+fn store_failure(err: StoreError) -> Failure {
+    match err {
+        // Triagem ou estudo apagados: não há o que tentar de novo.
+        StoreError::NotFound | StoreError::Screening(_) | StoreError::Corrupt(_) => {
+            Failure::permanent(err.to_string())
+        }
+        other => Failure::temporary(other.to_string(), None),
+    }
+}
+
+impl Runner for ScreeningRunner {
+    fn run(&self, task: Task) -> BoxFuture<Result<Value, Failure>> {
+        let client = self.client.clone();
+        let endpoints = Arc::clone(&self.endpoints);
+        let jobs = self.jobs.clone();
+        Box::pin(async move {
+            let p = payload(&task)?;
+            let work = jobs
+                .work(&p.screening, &p.study)
+                .await
+                .map_err(store_failure)?;
+            let provider = work
+                .kind
+                .provider()
+                .ok_or_else(|| Failure::permanent("triagem humana não roda por IA"))?;
+            let endpoint = endpoints(provider)?;
+            let request = ChatRequest {
+                model: work.model_id.clone(),
+                prompt: work.prompt.clone(),
+                temperature: work.temperature,
+                effort: work.reasoning_effort,
+            };
+            let response = client.chat(&endpoint, &request).await?;
+            let status = parse_status(provider, response.content.as_deref());
+            let scores = parse_criteria(Some(&response.raw));
+            let as_i64 = |v: Option<u64>| v.and_then(|n| i64::try_from(n).ok());
+            let outcome = ScreeningOutcome {
+                status,
+                input_ai: Some(work.prompt),
+                output_ai: Some(response.raw.clone()),
+                duration_ms: i64::try_from(response.duration_ms).ok(),
+                input_tokens: as_i64(response.input_tokens),
+                output_tokens: as_i64(response.output_tokens),
+                reasoning_tokens: as_i64(response.reasoning_tokens),
+                total_tokens: as_i64(response.total_tokens),
+                cost: response.cost,
+                criteria: work.criteria.applying(status, &scores),
+            };
+            jobs.save(&p.screening, &p.study, &outcome)
+                .await
+                .map_err(store_failure)?;
+            Ok(json!({ "status": status }))
+        })
+    }
+
+    fn failed(&self, task: Task, message: String) -> BoxFuture<()> {
+        let jobs = self.jobs.clone();
+        Box::pin(async move {
+            let Ok(p) = payload(&task) else {
+                return;
+            };
+            let prompt = jobs
+                .work(&p.screening, &p.study)
+                .await
+                .ok()
+                .map(|w| w.prompt);
+            let outcome = ScreeningOutcome::failure(prompt, &message);
+            if let Err(e) = jobs.save(&p.screening, &p.study, &outcome).await {
+                tracing::warn!(error = %e, "erro da triagem não gravado no estudo");
+            }
+        })
+    }
+}

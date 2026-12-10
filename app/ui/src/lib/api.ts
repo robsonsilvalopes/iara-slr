@@ -1,5 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  Agreement,
+  CalibrationSettings,
+  CalibrationState,
+  IncludeNaOutcome,
+  InitialDetail,
+  Screening,
+  ScreeningImportResult,
+  ScreeningInput,
+  ScreeningSummary,
+  StudyScreening,
   AppInfo,
   AvailableModel,
   AutoDuplicatesResult,
@@ -144,6 +154,44 @@ export const api = {
   duplicateMatches: (uuid: string) => invoke<DuplicateMatch[]>("duplicate_matches", { uuid }),
   includedExportPath: () => invoke<string>("included_export_path"),
   exportIncludedStudies: (path: string) => invoke<number>("export_included_studies", { path }),
+
+  listScreenings: () => invoke<ScreeningSummary[]>("list_screenings"),
+  addScreening: (input: ScreeningInput) => invoke<Screening>("add_screening", { input }),
+  updateScreeningDate: (uuid: string, date: string) =>
+    invoke<Screening>("update_screening_date", { uuid, date }),
+  deleteScreening: (uuid: string) => invoke<void>("delete_screening", { uuid }),
+  processScreening: (uuid: string, onlyPending: boolean) =>
+    invoke<number>("process_screening", { uuid, onlyPending }),
+  setScreeningDecision: (screening: string, study: string, status: boolean | null, criteria: string[]) =>
+    invoke<void>("set_screening_decision", { screening, study, status, criteria }),
+  studyScreenings: (study: string) => invoke<StudyScreening[]>("study_screenings", { study }),
+  compareScreenings: (first: string, second: string) =>
+    invoke<Agreement>("compare_screenings", { first, second }),
+  getInitialStudy: (uuid: string) => invoke<InitialDetail>("get_initial_study", { uuid }),
+  setInitialDecision: (uuid: string, status: boolean | null, criteria: string[], comment: string | null) =>
+    invoke<InitialDetail>("set_initial_decision", { uuid, status, criteria, comment }),
+  includeInitialNa: (confirmFlagged: boolean) =>
+    invoke<IncludeNaOutcome>("include_initial_na", { confirmFlagged }),
+  calibrationState: () => invoke<CalibrationState>("calibration_state"),
+  drawCalibration: (fraction: number, seed: number | null) =>
+    invoke<CalibrationState>("draw_calibration", { fraction, seed }),
+  enlargeCalibration: (fraction: number) =>
+    invoke<{ added: number; state: CalibrationState }>("enlarge_calibration", { fraction }),
+  deleteCalibration: () => invoke<CalibrationState>("delete_calibration"),
+  saveCalibrationSettings: (settings: CalibrationSettings) =>
+    invoke<CalibrationState>("save_calibration_settings", { settings }),
+  applyCalibration: (screening: string, confirmBorderline: boolean, runs: number) =>
+    invoke<CalibrationState>("apply_calibration", { screening, confirmBorderline, runs }),
+  consolidateCalibration: () => invoke<CalibrationState>("consolidate_calibration"),
+  screeningExportPath: (kind: "screeningXlsx" | "screeningFile" | "initialIncluded", screening: string | null) =>
+    invoke<string>("screening_export_path", { kind, screening }),
+  exportScreeningXlsx: (uuid: string, path: string) =>
+    invoke<number>("export_screening_xlsx", { uuid, path }),
+  exportInitialIncluded: (path: string) => invoke<number>("export_initial_included", { path }),
+  exportScreeningFile: (uuid: string, path: string) =>
+    invoke<number>("export_screening_file", { uuid, path }),
+  importScreeningFile: (path: string) =>
+    invoke<ScreeningImportResult>("import_screening_file", { path }),
 };
 
 export function isCommandError(value: unknown): value is CommandError {

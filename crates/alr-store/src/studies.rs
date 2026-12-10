@@ -29,7 +29,7 @@ pub enum CriteriaPhase {
 }
 
 impl CriteriaPhase {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             CriteriaPhase::Duplicates => "duplicates",
             CriteriaPhase::Initial => "initial",
@@ -57,6 +57,22 @@ pub enum SortKey {
     Doi,
     Database,
     DuplicatesStatus,
+    InitialStatus,
+    ScreeningStatus,
+}
+
+/// Recortes da calibração por amostra na tabela da seleção inicial.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CalibrationFilter {
+    Sample,
+    Rest,
+    /// Estudos da amostra em que as duas primeiras triagens humanas divergem.
+    Divergent,
+    /// Marcados pela calibração para revisão humana e ainda sem decisão.
+    Review,
+    /// Decididos pela IA na consolidação.
+    Ai,
 }
 
 /// Consulta da tabela de estudos.
@@ -71,6 +87,13 @@ pub struct StudyQuery {
     pub has_pdf: Option<bool>,
     /// Só os estudos com título, DOI ou link repetido.
     pub only_flagged: bool,
+    /// Tabela da seleção inicial: só os estudos mantidos após os duplicados.
+    pub initial_phase: bool,
+    pub initial: Option<StatusFilter>,
+    pub calibration: Option<CalibrationFilter>,
+    /// Triagem cuja decisão aparece (e pode filtrar) na tabela.
+    pub screening: Option<String>,
+    pub screening_status: Option<StatusFilter>,
     pub sort: SortKey,
     pub descending: bool,
     pub offset: u32,
@@ -219,7 +242,10 @@ fn read_study(row: &SqliteRow) -> Result<Study, sqlx::Error> {
     })
 }
 
-async fn get_study(conn: &mut SqliteConnection, uuid: &str) -> Result<Study, StoreError> {
+pub(crate) async fn get_study(
+    conn: &mut SqliteConnection,
+    uuid: &str,
+) -> Result<Study, StoreError> {
     let sql = format!(
         "SELECT {STUDY_COLUMNS} FROM {STUDY_FROM} WHERE s.uuid = ? AND s.deleted_at IS NULL"
     );
@@ -273,7 +299,7 @@ async fn flagged_uuids(conn: &mut SqliteConnection) -> Result<HashSet<String>, S
         .collect())
 }
 
-fn order_by(sort: SortKey, descending: bool) -> String {
+pub(crate) fn order_by(sort: SortKey, descending: bool) -> String {
     let dir = if descending { "DESC" } else { "ASC" };
     let key = match sort {
         SortKey::CustomId => format!(
@@ -288,11 +314,13 @@ fn order_by(sort: SortKey, descending: bool) -> String {
             format!("COALESCE(ss.database, NULLIF(s.source, '')) COLLATE NOCASE {dir}")
         }
         SortKey::DuplicatesStatus => format!("s.duplicates_status {dir}"),
+        SortKey::InitialStatus => format!("s.initial_status {dir}"),
+        SortKey::ScreeningStatus => format!("isr.status {dir}"),
     };
     format!("{key}, s.rowid {dir}")
 }
 
-fn like_pattern(search: &str) -> String {
+pub(crate) fn like_pattern(search: &str) -> String {
     let escaped = search
         .replace('\\', "\\\\")
         .replace('%', "\\%")
@@ -300,7 +328,7 @@ fn like_pattern(search: &str) -> String {
     format!("%{escaped}%")
 }
 
-fn status_clause(column: &str, filter: StatusFilter) -> String {
+pub(crate) fn status_clause(column: &str, filter: StatusFilter) -> String {
     match filter {
         StatusFilter::Include => format!("{column} = 1"),
         StatusFilter::Exclude => format!("{column} = 0"),
@@ -383,7 +411,7 @@ async fn criteria_rows(
 }
 
 /// Deixa marcados exatamente os critérios dados (só grava o que muda).
-async fn set_criteria(
+pub(crate) async fn set_criteria(
     conn: &mut SqliteConnection,
     inclusion: bool,
     study: &str,
@@ -447,6 +475,25 @@ impl ProjectStore {
     // ------------------------------------------------------------ tabela
 
     pub async fn study_page(&self, q: &StudyQuery) -> Result<StudyPage, StoreError> {
+        let flags = if q.initial_phase || q.calibration.is_some() {
+            self.calibration_flags().await?
+        } else {
+            crate::CalibrationFlags::default()
+        };
+        // O uuid da triagem entra no JOIN já validado (os parâmetros vão só para o WHERE).
+        let screening = match q.screening.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(u) => Some(
+                uuid::Uuid::parse_str(u)
+                    .map_err(|_| StoreError::NotFound)?
+                    .to_string(),
+            ),
+        };
+        let from = format!(
+            "{STUDY_FROM} LEFT JOIN initial_screening_studies isr ON isr.study_uuid = s.uuid \
+             AND isr.deleted_at IS NULL AND isr.screening_uuid = '{}'",
+            screening.as_deref().unwrap_or("")
+        );
         let mut conn = self.pool.acquire().await?;
         let flagged = flagged_uuids(&mut conn).await?;
 
@@ -489,6 +536,37 @@ impl ProjectStore {
             clauses.push("s.uuid IN (SELECT value FROM json_each(?))".into());
             binds.push(json!(json!(flagged.iter().collect::<Vec<_>>()).to_string()));
         }
+        if q.initial_phase {
+            clauses.push("s.duplicates_status = 1".into());
+        }
+        if let Some(f) = q.initial {
+            clauses.push(status_clause("s.initial_status", f));
+        }
+        let in_list = |set: &HashSet<String>| json!(set.iter().collect::<Vec<_>>()).to_string();
+        match q.calibration {
+            None => {}
+            Some(CalibrationFilter::Sample) => {
+                clauses.push("s.uuid IN (SELECT value FROM json_each(?))".into());
+                binds.push(json!(in_list(&flags.sample)));
+            }
+            Some(CalibrationFilter::Rest) => {
+                clauses.push("s.uuid NOT IN (SELECT value FROM json_each(?))".into());
+                binds.push(json!(in_list(&flags.sample)));
+            }
+            Some(CalibrationFilter::Divergent) => {
+                clauses.push("s.uuid IN (SELECT value FROM json_each(?))".into());
+                binds.push(json!(in_list(&flags.divergent)));
+            }
+            Some(CalibrationFilter::Review) => {
+                clauses.push("s.initial_origin = 'review' AND s.initial_status IS NULL".into());
+            }
+            Some(CalibrationFilter::Ai) => clauses.push("s.initial_origin = 'ai'".into()),
+        }
+        if screening.is_some() {
+            if let Some(f) = q.screening_status {
+                clauses.push(status_clause("isr.status", f));
+            }
+        }
         let where_sql = clauses.join(" AND ");
 
         let total: i64 =
@@ -496,7 +574,7 @@ impl ProjectStore {
                 .fetch_one(&mut *conn)
                 .await?;
 
-        let count_sql = format!("SELECT COUNT(*) FROM {STUDY_FROM} WHERE {where_sql}");
+        let count_sql = format!("SELECT COUNT(*) FROM {from} WHERE {where_sql}");
         let mut count_query = sqlx::query_scalar::<_, i64>(&count_sql);
         for b in &binds {
             count_query = count_query.bind(b.as_str().unwrap_or_default().to_string());
@@ -507,8 +585,9 @@ impl ProjectStore {
         let sql = format!(
             "SELECT s.uuid, s.custom_id, s.name, s.year, s.authors, s.doi, s.link, \
              COALESCE(ss.database, NULLIF(s.source, '')), s.duplicates_status, \
-             s.initial_status, s.final_status, s.pdf_path IS NOT NULL \
-             FROM {STUDY_FROM} WHERE {where_sql} ORDER BY {} LIMIT ? OFFSET ?",
+             s.initial_status, s.final_status, s.pdf_path IS NOT NULL, s.initial_origin, \
+             isr.status, isr.uuid IS NOT NULL AND (isr.status IS NOT NULL OR isr.output_ai IS NOT NULL) \
+             FROM {from} WHERE {where_sql} ORDER BY {} LIMIT ? OFFSET ?",
             order_by(q.sort, q.descending)
         );
         let mut query = sqlx::query(&sql);
@@ -524,6 +603,8 @@ impl ProjectStore {
             .iter()
             .map(|r| {
                 let uuid: String = r.try_get(0)?;
+                let divergent = flags.divergent.contains(&uuid);
+                let in_sample = flags.sample.contains(&uuid);
                 Ok(StudyRow {
                     duplicate: flagged.contains(&uuid),
                     uuid,
@@ -538,6 +619,11 @@ impl ProjectStore {
                     initial_status: r.try_get(9)?,
                     final_status: r.try_get(10)?,
                     has_pdf: r.try_get(11)?,
+                    initial_origin: r.try_get(12)?,
+                    screening_status: r.try_get(13)?,
+                    screening_answered: r.try_get(14)?,
+                    divergent,
+                    in_sample,
                 })
             })
             .collect::<Result<Vec<_>, sqlx::Error>>()?;

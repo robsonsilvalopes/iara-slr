@@ -2,9 +2,11 @@
 //! mensagem de detalhe para quando não houver tradução.
 
 use alr_config::{ConfigError, SecretError};
+use alr_domain::calibration::CalibrationError;
 use alr_domain::exchange::ExchangeError;
 use alr_domain::framework::FrameworkError;
 use alr_domain::planning::PlanningError;
+use alr_domain::screening::ScreeningError;
 use alr_domain::studies::StudyError;
 use alr_domain::templates::TemplateError;
 use alr_store::StoreError;
@@ -78,6 +80,31 @@ impl From<StoreError> for CommandError {
                 StudyError::JournalTooLong => "journalTooLong",
                 StudyError::InvalidLink => "invalidLink",
                 StudyError::LinkTooLong => "linkTooLong",
+            },
+            StoreError::Screening(e) => match e {
+                ScreeningError::NameRequired => "screeningNameRequired",
+                ScreeningError::ModelRequired => "screeningModelRequired",
+                ScreeningError::TemplateRequired => "screeningTemplateRequired",
+                ScreeningError::InvalidTemperature => "invalidTemperature",
+                ScreeningError::InvalidDate => "invalidDate",
+                ScreeningError::InvalidTemplate => "invalidTemplate",
+                ScreeningError::SampleRequired => "sampleRequired",
+                ScreeningError::RestNotAllowed => "restNotAllowed",
+                ScreeningError::InvalidFile { .. } => "invalidScreeningFile",
+                ScreeningError::EffortNotAccepted { .. } => "effortNotAccepted",
+            },
+            StoreError::Calibration(e) => match e {
+                CalibrationError::Disabled => "calibrationDisabled",
+                CalibrationError::NoEligible => "noEligibleStudies",
+                CalibrationError::AlreadyDrawn => "sampleAlreadyDrawn",
+                CalibrationError::NoSample => "noSample",
+                CalibrationError::HasScreenings => "sampleHasScreenings",
+                CalibrationError::FractionNotLarger { .. } => "fractionNotLarger",
+                CalibrationError::NotAConfig => "notAConfig",
+                CalibrationError::BorderlineNeedsConfirmation => "borderlineNeedsConfirmation",
+                CalibrationError::NotApproved { .. } => "configNotApproved",
+                CalibrationError::RepeatsNeedTemperature => "repeatsNeedTemperature",
+                CalibrationError::NothingToConsolidate => "nothingToConsolidate",
             },
             StoreError::NotFound => "notFound",
             StoreError::Io(_) => "io",

@@ -98,8 +98,36 @@ pub enum StepDetail {
         unclassified: usize,
         removed: usize,
     },
+    /// Decisões da seleção inicial entre os estudos mantidos após os duplicados.
+    #[serde(rename_all = "camelCase")]
+    InitialSelection {
+        total: usize,
+        included: usize,
+        excluded: usize,
+        unclassified: usize,
+        /// Só com a calibração por amostra ligada no projeto.
+        calibration: Option<CalibrationStage>,
+    },
     /// A etapa ainda não tem tela nesta versão.
     NotYetAvailable,
+}
+
+/// Onde está a calibração por amostra (`SampleCalibration::summary`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "stage", rename_all = "camelCase")]
+pub enum CalibrationStage {
+    NoSample,
+    /// Estudos da amostra com decisão.
+    Sample {
+        decided: usize,
+        size: usize,
+    },
+    /// Configuração aprovada rodando no resto.
+    Approved,
+    /// Consolidada; `pending` estudos ainda esperam a revisão humana.
+    Consolidated {
+        pending: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -124,6 +152,11 @@ pub struct PlanningCounts {
     pub duplicates_included: usize,
     pub duplicates_excluded: usize,
     pub duplicates_unclassified: usize,
+    /// Estudos mantidos após os duplicados por `initial_status`.
+    pub initial_included: usize,
+    pub initial_excluded: usize,
+    pub initial_unclassified: usize,
+    pub calibration: Option<CalibrationStage>,
 }
 
 /// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
@@ -178,6 +211,25 @@ pub fn statuses(
                             total,
                             unclassified: counts.duplicates_unclassified,
                             removed: counts.duplicates_excluded,
+                        },
+                    )
+                }
+                "initialSelection" => {
+                    let total = counts.initial_included
+                        + counts.initial_excluded
+                        + counts.initial_unclassified;
+                    (
+                        total > 0 && counts.initial_unclassified == 0,
+                        StepDetail::InitialSelection {
+                            total,
+                            included: counts.initial_included,
+                            excluded: counts.initial_excluded,
+                            unclassified: counts.initial_unclassified,
+                            calibration: if info.sample_calibration {
+                                counts.calibration.or(Some(CalibrationStage::NoSample))
+                            } else {
+                                None
+                            },
                         },
                     )
                 }

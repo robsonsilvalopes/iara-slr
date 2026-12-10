@@ -59,8 +59,8 @@ impl ProjectStore {
 
     async fn create_in(root: &Path, name: &str, actor: Actor) -> Result<Self, StoreError> {
         let lock = FolderLock::acquire(root)?;
-        let pool = connect(root, true).await?;
-        MIGRATOR.run(&pool).await?;
+        migrate(root, true).await?;
+        let pool = connect(root, false).await?;
 
         let store = Self {
             root: root.to_path_buf(),
@@ -131,7 +131,7 @@ impl ProjectStore {
             return Err(StoreError::NotAProject(root.to_path_buf()));
         }
 
-        MIGRATOR.run(&pool).await?;
+        migrate(root, false).await?;
         folder::ensure_subfolders(root)?;
 
         let store = Self {
@@ -201,23 +201,56 @@ impl ProjectStore {
     }
 }
 
-async fn connect(root: &Path, create: bool) -> Result<SqlitePool, StoreError> {
+fn options(root: &Path, create: bool) -> Result<SqliteConnectOptions, StoreError> {
     let db = folder::db_path(root);
     // O caminho entra como `filename`, não em URL, para aceitar acentos e espaços.
-    let options = SqliteConnectOptions::from_str("sqlite:")?
+    Ok(SqliteConnectOptions::from_str("sqlite:")?
         .filename(&db)
         .create_if_missing(create)
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Normal)
         .foreign_keys(true)
-        .busy_timeout(Duration::from_secs(5));
+        .busy_timeout(Duration::from_secs(5)))
+}
+
+/// Aplica as migrations pendentes numa conexão própria com as chaves estrangeiras desligadas:
+/// recriar uma tabela (para mudar um CHECK) exige isso, e o PRAGMA não vale dentro da transação
+/// em que o sqlx roda cada migration. No fim, nenhuma referência pode ter ficado quebrada.
+async fn migrate(root: &Path, create: bool) -> Result<(), StoreError> {
+    // Um pool de uma conexão só (o `Migrator` sobre uma conexão solta não gera um futuro `Send`).
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options(root, create)?.foreign_keys(false))
+        .await?;
+    let result = async {
+        MIGRATOR.run(&pool).await?;
+        let broken = sqlx::query("PRAGMA foreign_key_check")
+            .fetch_optional(&pool)
+            .await?;
+        let broken: Option<String> = broken.map(|r| r.try_get(0)).transpose()?;
+        match broken {
+            Some(table) => Err(StoreError::Corrupt(format!(
+                "referências quebradas em {table} depois de atualizar o banco"
+            ))),
+            None => Ok(()),
+        }
+    }
+    .await;
+    pool.close().await;
+    result
+}
+
+async fn connect(root: &Path, create: bool) -> Result<SqlitePool, StoreError> {
     Ok(SqlitePoolOptions::new()
         .max_connections(4)
-        .connect_with(options)
+        .connect_with(options(root, create)?)
         .await?)
 }
 
-async fn upsert_reviewer(conn: &mut SqliteConnection, actor: &Actor) -> Result<(), StoreError> {
+pub(crate) async fn upsert_reviewer(
+    conn: &mut SqliteConnection,
+    actor: &Actor,
+) -> Result<(), StoreError> {
     let existing: Option<(String, Option<String>, Option<i64>)> =
         sqlx::query_as("SELECT name, initials, server_rev FROM reviewers WHERE uuid = ?")
             .bind(&actor.uuid)

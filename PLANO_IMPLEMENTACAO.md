@@ -296,7 +296,7 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
     - Ollama: modelos instalados, com aviso quando ele não responde;
     - OpenRouter: catálogo com cache de 6 h em memória e em disco, busca, ordenação e filtros;
     - testar modelo com resposta, tokens, custo, tempo e JSON bruto.
-  - A fila foi verificada só por testes (servidor simulado com 429 e `Retry-After`, cancelamento, desligar e retomar). Nada na interface põe tarefas nela ainda: a primeira tela que vai usá-la é a triagem por IA, na Fase 4.
+  - A fila foi verificada por testes (servidor simulado com 429 e `Retry-After`, cancelamento, desligar e retomar). A triagem por IA da Fase 4 é a primeira tela que põe tarefas nela.
   - Sem teste ainda: chamada real ao OpenRouter com chave e Ollama rodando.
 
 ### Fase 4 — Seleção inicial e calibração (3–4 semanas)
@@ -306,6 +306,16 @@ Estimativas para 1 desenvolvedor em tempo integral familiarizado com Rust. Cada 
 - Exportar/importar triagens entre revisores (seção 2).
 - XLS da fase (com a aba "Screening" da configuração e a coluna de origem da decisão).
 - **Entrega:** seleção inicial completa, incluindo kappa entre dois revisores.
+- **Status:** implementada; backend coberto por testes, interface verificada no Windows 11 com um projeto de teste (2026-12-08). Falta a chamada real a um modelo e a conferência do sorteio com vetores do PHP.
+  - Banco (migration `0006`): triagens, respostas por estudo, critérios marcados por triagem, calibração e estudos da amostra; `studies.rowid` preservado, porque o sorteio embaralha os ids como a web. As migrations rodam numa conexão com chaves estrangeiras desligadas e conferem `PRAGMA foreign_key_check` ao final (o sqlx 0.8 não aceita `-- no-transaction` no SQLite).
+  - Triagens Humana, OpenRouter e Ollama, com escopo `all`/`sample`/`rest`; modelo, template, temperatura (0,1 se vazia) e esforço fixos após a criação; esforço validado contra os níveis do modelo.
+  - Triagem por IA na fila da Fase 3 (tipo `initialScreening`, grupo = triagem): prompt do template com os critérios, notas Likert por critério, decisão, tokens, custo, duração e erro; "processar pendentes", "reprocessar tudo" e cancelar.
+  - Aba Estudos: decisão do estudo ou de uma triagem humana, critérios, comentário, anterior/próximo, filtros por decisão, calibração (amostra, resto, divergências, revisão, IA) e por triagem; todas as triagens do estudo, com a resposta da IA (notas, bruto e prompt); "incluir os sem decisão" pede uma segunda confirmação se houver estudos marcados para revisão.
+  - Aba Triagens: progresso, custo, fila, mudar a data, apagar, XLSX da triagem (abas "Studies" e "Screening"), kappa e matriz 2×2 entre duas triagens.
+  - Troca entre revisores: arquivo `.alr-screening.json`; a importação casa estudos por uuid, DOI e título normalizado e critérios pelo código, e reimportar atualiza a mesma triagem.
+  - Calibração nos 6 passos, com limites por projeto: sorteio com semente (Mt19937 e `shuffleArray` do PHP portados), aumentar e apagar a amostra, referência, kappa entre as duas primeiras triagens humanas, métricas com IC de 95% por bootstrap (semente da calibração + número da triagem), selos e motivos, sugestão, aplicar ao resto com 1 a 3 execuções (confirmação para "no limite"), consolidar sem sobrescrever decisões humanas e com o resumo e os motivos de revisão.
+  - XLSX dos incluídos com a coluna "Decision source".
+  - Paridade do sorteio: `scripts/php/random_vectors.php` gera os vetores do PHP; `cargo test -p alr-domain --test php_parity` os confere quando o arquivo `crates/alr-domain/tests/fixtures/php_random.json` existe.
 
 ### Fase 5 — Seleção final e PDFs de acesso aberto (2–3 semanas)
 - Triagem final com `[[fullstudy]]`, abas PDF (pdf.js) e Artigo (Markdown).

@@ -37,6 +37,12 @@ pub enum StoreError {
     #[error(transparent)]
     Study(#[from] alr_domain::studies::StudyError),
 
+    #[error(transparent)]
+    Screening(#[from] alr_domain::screening::ScreeningError),
+
+    #[error(transparent)]
+    Calibration(#[from] alr_domain::calibration::CalibrationError),
+
     #[error("o item não existe ou foi apagado")]
     NotFound,
 

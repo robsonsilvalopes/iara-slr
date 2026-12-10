@@ -121,39 +121,54 @@ pub struct Table<'a> {
 }
 
 pub fn write_xlsx(path: &Path, table: &Table) -> Result<(), IoError> {
+    write_xlsx_sheets(path, std::slice::from_ref(table))
+}
+
+/// Várias abas num arquivo. Uma aba sem cabeçalho é uma lista de "campo, valor", com a primeira
+/// coluna em negrito (como a aba "Screening" da web).
+pub fn write_xlsx_sheets(path: &Path, tables: &[Table]) -> Result<(), IoError> {
     let err = |e: rust_xlsxwriter::XlsxError| IoError::Xlsx(e.to_string());
     let mut workbook = Workbook::new();
-    let sheet = workbook.add_worksheet();
-    sheet.set_name(table.sheet).map_err(err)?;
     let header = Format::new()
         .set_bold()
         .set_font_color(Color::White)
         .set_background_color(Color::RGB(0x4472C4))
         .set_align(FormatAlign::Center);
     let wrap = Format::new().set_text_wrap().set_align(FormatAlign::Top);
+    let bold = Format::new().set_bold();
 
-    for (c, h) in table.headers.iter().enumerate() {
-        let c = u16::try_from(c).map_err(|_| IoError::Xlsx("colunas demais".into()))?;
-        sheet
-            .write_string_with_format(0, c, *h, &header)
-            .map_err(err)?;
-    }
-    for (r, row) in table.rows.iter().enumerate() {
-        let r = u32::try_from(r + 1).map_err(|_| IoError::Xlsx("linhas demais".into()))?;
-        for (c, value) in row.iter().enumerate() {
+    for table in tables {
+        let sheet = workbook.add_worksheet();
+        sheet.set_name(table.sheet).map_err(err)?;
+        for (c, h) in table.headers.iter().enumerate() {
             let c = u16::try_from(c).map_err(|_| IoError::Xlsx("colunas demais".into()))?;
-            if table.wrapped.iter().any(|(w, _)| *w == c) {
-                sheet
-                    .write_string_with_format(r, c, value, &wrap)
-                    .map_err(err)?;
-            } else {
-                sheet.write_string(r, c, value).map_err(err)?;
+            sheet
+                .write_string_with_format(0, c, *h, &header)
+                .map_err(err)?;
+        }
+        let first_row = usize::from(!table.headers.is_empty());
+        for (r, row) in table.rows.iter().enumerate() {
+            let r =
+                u32::try_from(r + first_row).map_err(|_| IoError::Xlsx("linhas demais".into()))?;
+            for (c, value) in row.iter().enumerate() {
+                let c = u16::try_from(c).map_err(|_| IoError::Xlsx("colunas demais".into()))?;
+                if table.wrapped.iter().any(|(w, _)| *w == c) {
+                    sheet
+                        .write_string_with_format(r, c, value, &wrap)
+                        .map_err(err)?;
+                } else if table.headers.is_empty() && c == 0 {
+                    sheet
+                        .write_string_with_format(r, c, value, &bold)
+                        .map_err(err)?;
+                } else {
+                    sheet.write_string(r, c, value).map_err(err)?;
+                }
             }
         }
-    }
-    sheet.autofit();
-    for (c, width) in table.wrapped {
-        sheet.set_column_width(*c, *width).map_err(err)?;
+        sheet.autofit();
+        for (c, width) in table.wrapped {
+            sheet.set_column_width(*c, *width).map_err(err)?;
+        }
     }
     workbook.save(path).map_err(err)
 }
@@ -199,6 +214,32 @@ mod tests {
         let rows = read_sheet(&path).expect("lê");
         assert_eq!(rows[0], vec!["ID", "Title", "Year"]);
         assert_eq!(rows[1], vec!["S1", "Título", "2020"]);
+    }
+
+    #[test]
+    fn several_sheets_and_key_value_sheet() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("s.xlsx");
+        write_xlsx_sheets(
+            &path,
+            &[
+                Table {
+                    sheet: "Studies",
+                    headers: &["Custom ID"],
+                    rows: vec![vec!["S1".into()]],
+                    wrapped: &[],
+                },
+                Table {
+                    sheet: "Screening",
+                    headers: &[],
+                    rows: vec![vec!["Name".into(), "Ana".into()]],
+                    wrapped: &[],
+                },
+            ],
+        )
+        .expect("grava");
+        // A primeira aba é a que se lê.
+        assert_eq!(read_sheet(&path).expect("lê")[1], vec!["S1"]);
     }
 
     #[test]

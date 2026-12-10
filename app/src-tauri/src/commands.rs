@@ -220,13 +220,14 @@ pub(crate) async fn replace_open_project(
 ) -> CommandResult<ProjectView> {
     let view = project_view(&store).await?;
     let tasks = store.tasks();
+    let jobs = store.screening_jobs();
     // O executor usa o banco do projeto anterior: para antes de fechá-lo.
     state.stop_executor().await;
     let previous = state.project.lock().await.replace(store);
     if let Some(previous) = previous {
         previous.close().await;
     }
-    crate::tasks::start_executor(state, tasks).await;
+    crate::tasks::start_executor(state, tasks, jobs).await;
     // PDFs sem Markdown (de outra versão ou de uma conversão interrompida) entram na fila.
     state.markdown.wake();
     if let Err(e) = state

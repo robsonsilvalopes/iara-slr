@@ -4,8 +4,11 @@
 
 use std::sync::Arc;
 
-use alr_jobs::{ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, Runner, CHAT_KIND};
-use alr_store::{TaskGroup, TaskStore};
+use alr_jobs::{
+    ChatRunner, Executor, ExecutorConfig, Failure, KindRouter, Runner, ScreeningRunner, CHAT_KIND,
+    SCREENING_KIND,
+};
+use alr_store::{ScreeningJobs, TaskGroup, TaskStore};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -21,25 +24,32 @@ struct TasksChanged<'a> {
     group_uuid: &'a str,
 }
 
-fn runner(app: &AppHandle, state: &AppState) -> CommandResult<Arc<dyn Runner>> {
+fn runner(
+    app: &AppHandle,
+    state: &AppState,
+    jobs: ScreeningJobs,
+) -> CommandResult<Arc<dyn Runner>> {
     let client = state.llm_client()?.clone();
     let handle = app.clone();
-    let chat = ChatRunner::new(
-        client,
-        Arc::new(move |provider| {
-            endpoint_for(&handle.state::<AppState>(), provider).map_err(Failure::from)
-        }),
-    );
-    Ok(Arc::new(KindRouter::new().with(CHAT_KIND, Arc::new(chat))))
+    let endpoints: alr_jobs::EndpointResolver = Arc::new(move |provider| {
+        endpoint_for(&handle.state::<AppState>(), provider).map_err(Failure::from)
+    });
+    let chat = ChatRunner::new(client.clone(), Arc::clone(&endpoints));
+    let screening = ScreeningRunner::new(client, endpoints, jobs);
+    Ok(Arc::new(
+        KindRouter::new()
+            .with(CHAT_KIND, Arc::new(chat))
+            .with(SCREENING_KIND, Arc::new(screening)),
+    ))
 }
 
 /// Inicia o executor da fila do projeto (as tarefas interrompidas voltam a rodar).
-pub async fn start_executor(state: &AppState, tasks: TaskStore) {
+pub async fn start_executor(state: &AppState, tasks: TaskStore, jobs: ScreeningJobs) {
     let Some(app) = state.handle.get().cloned() else {
         tracing::error!("executor de tarefas sem acesso à janela");
         return;
     };
-    let runner = match runner(&app, state) {
+    let runner = match runner(&app, state, jobs) {
         Ok(r) => r,
         Err(e) => {
             tracing::error!(error = %e.message, "executor de tarefas não iniciado");
@@ -63,7 +73,7 @@ pub async fn start_executor(state: &AppState, tasks: TaskStore) {
     }
 }
 
-async fn with_executor<T>(
+pub(crate) async fn with_executor<T>(
     state: &AppState,
     f: impl AsyncFnOnce(&Executor) -> CommandResult<T>,
 ) -> CommandResult<T> {

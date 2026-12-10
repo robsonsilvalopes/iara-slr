@@ -80,6 +80,16 @@ pub struct StudyRow {
     pub has_pdf: bool,
     /// Compartilha título, DOI ou link com outro estudo (aviso da tela da web).
     pub duplicate: bool,
+    /// Origem da decisão da seleção inicial (`human`, `ai`, `review`...).
+    pub initial_origin: Option<String>,
+    /// Está na amostra da calibração.
+    pub in_sample: bool,
+    /// As duas primeiras triagens humanas da amostra divergem neste estudo.
+    pub divergent: bool,
+    /// Decisão da triagem escolhida na consulta.
+    pub screening_status: Option<bool>,
+    /// A triagem escolhida já respondeu (decisão, resposta da IA ou erro).
+    pub screening_answered: bool,
 }
 
 /// Dados do formulário de estudo e de uma linha de planilha.

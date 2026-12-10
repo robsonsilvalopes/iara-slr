@@ -80,7 +80,21 @@ export type StepDetail =
   | { kind: "count"; count: number }
   | { kind: "templates"; counts: [TemplateType, number][] }
   | { kind: "duplicates"; total: number; unclassified: number; removed: number }
+  | {
+      kind: "initialSelection";
+      total: number;
+      included: number;
+      excluded: number;
+      unclassified: number;
+      calibration: CalibrationStage | null;
+    }
   | { kind: "notYetAvailable" };
+
+export type CalibrationStage =
+  | { stage: "noSample" }
+  | { stage: "sample"; decided: number; size: number }
+  | { stage: "approved" }
+  | { stage: "consolidated"; pending: number };
 
 export interface StepStatus extends ReviewStep {
   done: boolean;
@@ -306,6 +320,11 @@ export interface StudyRow {
   finalStatus: boolean | null;
   hasPdf: boolean;
   duplicate: boolean;
+  initialOrigin: string | null;
+  inSample: boolean;
+  divergent: boolean;
+  screeningStatus: boolean | null;
+  screeningAnswered: boolean;
 }
 
 export interface StudyInput {
@@ -329,7 +348,17 @@ export interface StudyInput {
 }
 
 export type StatusFilter = "include" | "exclude" | "na";
-export type SortKey = "customId" | "name" | "year" | "doi" | "database" | "duplicatesStatus";
+export type SortKey =
+  | "customId"
+  | "name"
+  | "year"
+  | "doi"
+  | "database"
+  | "duplicatesStatus"
+  | "initialStatus"
+  | "screeningStatus";
+
+export type CalibrationFilter = "sample" | "rest" | "divergent" | "review" | "ai";
 
 export interface StudyQuery {
   search: string;
@@ -337,6 +366,11 @@ export interface StudyQuery {
   duplicates: StatusFilter | null;
   hasPdf: boolean | null;
   onlyFlagged: boolean;
+  initialPhase?: boolean;
+  initial?: StatusFilter | null;
+  calibration?: CalibrationFilter | null;
+  screening?: string | null;
+  screeningStatus?: StatusFilter | null;
   sort: SortKey;
   descending: boolean;
   offset: number;
@@ -525,4 +559,211 @@ export interface TaskGroup {
   provider: string;
   counts: TaskCounts;
   lastError: string | null;
+}
+
+// ---------------------------------------------------------------- seleção inicial
+
+export type ScreeningKind = "human" | "openRouter" | "ollama";
+export type Scope = "all" | "sample" | "rest";
+export type Origin = "human" | "ai" | "review" | "reviewed" | "naBulk";
+
+export interface ScreeningInput {
+  name: string;
+  kind: ScreeningKind;
+  scope: Scope;
+  modelId: string | null;
+  templateUuid: string | null;
+  temperature: number | null;
+  reasoningEffort: ReasoningEffort | null;
+  date: string;
+}
+
+export interface Screening {
+  uuid: string;
+  number: number;
+  name: string;
+  kind: ScreeningKind;
+  modelId: string | null;
+  modelName: string | null;
+  templateUuid: string | null;
+  templateName: string | null;
+  temperature: number | null;
+  reasoningEffort: ReasoningEffort | null;
+  scope: Scope;
+  calibrationUuid: string | null;
+  reviewerUuid: string;
+  reviewerName: string | null;
+  date: string;
+  createdAt: string;
+}
+
+export interface ScreeningProgress {
+  total: number;
+  answered: number;
+  included: number;
+  excluded: number;
+  unparsed: number;
+  cost: number;
+  tokens: number;
+}
+
+export interface ScreeningSummary extends Screening {
+  progress: ScreeningProgress;
+}
+
+export interface CriterionScore {
+  id: string;
+  score: number;
+}
+
+export interface StudyScreening {
+  screening: Screening;
+  inScope: boolean;
+  answered: boolean;
+  status: boolean | null;
+  criteria: StudyCriteria;
+  content: string | null;
+  scores: CriterionScore[];
+  error: string | null;
+  inputAi: string | null;
+  outputAi: string | null;
+  durationMs: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  totalTokens: number | null;
+  cost: number | null;
+}
+
+export interface InitialDetail {
+  study: Study;
+  criteria: StudyCriteria;
+  origin: Origin | null;
+  comment: string | null;
+}
+
+export type IncludeNaOutcome =
+  | { outcome: "included"; count: number }
+  | { outcome: "needsConfirmation"; pending: number };
+
+export interface Counts {
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+}
+
+export interface Agreement {
+  kappa: number | null;
+  compared: number;
+  counts: Counts;
+  divergent: string[];
+}
+
+export interface Metrics {
+  recall: number | null;
+  precision: number | null;
+  kappa: number | null;
+  accuracy: number | null;
+}
+
+export interface Interval {
+  low: number | null;
+  high: number | null;
+}
+
+export interface Ci {
+  recall: Interval;
+  precision: Interval;
+  kappa: Interval;
+  accuracy: Interval;
+}
+
+export type Seal =
+  | "approved"
+  | "borderline"
+  | "rejected"
+  | "insufficient"
+  | "waitingReference"
+  | "processing";
+
+export type SealReason =
+  | { kind: "below"; metric: "recall" | "kappa"; value: number | null; threshold: number }
+  | { kind: "ciBelow"; metric: "recall" | "kappa"; low: number; threshold: number }
+  | { kind: "nearThreshold"; metric: "recall" | "kappa"; value: number; margin: number; threshold: number }
+  | { kind: "insufficient"; included: number; min: number };
+
+export interface ConfigEvaluation {
+  processed: number;
+  total: number;
+  unparsed: number;
+  counts: Counts | null;
+  metrics: Metrics | null;
+  ci: Ci | null;
+  seal: Seal;
+  reasons: SealReason[];
+}
+
+export interface ConfigView {
+  screening: Screening;
+  cost: number;
+  tokens: number;
+  evaluation: ConfigEvaluation;
+}
+
+/** Os nomes seguem o JSON da web (snake_case). */
+export interface CalibrationSettings {
+  recall: number;
+  kappa: number;
+  min_included: number;
+  margin: number;
+  fraction: number;
+  require_ci: boolean;
+}
+
+export type CalibrationStep = "draw" | "humans" | "ai" | "evaluate" | "apply" | "consolidate" | "done";
+
+export interface CalibrationView {
+  uuid: string;
+  fraction: number;
+  seed: number;
+  createdAt: string;
+  createdBy: string | null;
+  sampleSize: number;
+  restSize: number;
+  reference: { decided: number; included: number; excluded: number; complete: boolean; minIncluded: number };
+  humans: {
+    screenings: { uuid: string; name: string; reviewer: string | null; decided: number }[];
+    kappa: number | null;
+    compared: number;
+    divergent: number;
+  };
+  configs: ConfigView[];
+  suggested: string | null;
+  approvedScreeningUuid: string | null;
+  approval: Record<string, unknown> | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  restScreenings: { uuid: string; name: string; current: boolean; processed: number; total: number }[];
+  consolidation: Record<string, unknown> | null;
+  consolidatedBy: string | null;
+  consolidatedAt: string | null;
+  hasScreenings: boolean;
+}
+
+export interface CalibrationState {
+  enabled: boolean;
+  settings: CalibrationSettings;
+  eligible: number;
+  pendingReview: number;
+  step: CalibrationStep;
+  calibration: CalibrationView | null;
+}
+
+export interface ScreeningImportResult {
+  screening: Screening;
+  updated: boolean;
+  matched: number;
+  unmatched: string[];
+  missingCriteria: string[];
 }

@@ -5,6 +5,7 @@ mod error;
 mod markdown;
 mod models;
 mod planning;
+mod screening;
 mod search;
 mod state;
 mod studies;
@@ -126,6 +127,29 @@ pub fn run() {
             tasks::task_groups,
             tasks::cancel_task_group,
             tasks::retry_task_group,
+            screening::list_screenings,
+            screening::add_screening,
+            screening::update_screening_date,
+            screening::delete_screening,
+            screening::process_screening,
+            screening::set_screening_decision,
+            screening::study_screenings,
+            screening::compare_screenings,
+            screening::get_initial_study,
+            screening::set_initial_decision,
+            screening::include_initial_na,
+            screening::calibration_state,
+            screening::draw_calibration,
+            screening::enlarge_calibration,
+            screening::delete_calibration,
+            screening::save_calibration_settings,
+            screening::apply_calibration,
+            screening::consolidate_calibration,
+            screening::screening_export_path,
+            screening::export_screening_xlsx,
+            screening::export_initial_included,
+            screening::export_screening_file,
+            screening::import_screening_file,
         ])
         .build(tauri::generate_context!());
 

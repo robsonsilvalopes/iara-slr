@@ -183,6 +183,32 @@ impl TaskStore {
         Ok(added)
     }
 
+    /// Põe tarefas na fila de novo: as que já terminaram (feitas, com falha ou canceladas)
+    /// voltam a pendentes com o payload novo; as pendentes ou rodando ficam como estão.
+    /// Devolve quantas entraram ou voltaram.
+    pub async fn requeue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
+        let now = time::now();
+        let mut tx = self.pool.begin().await?;
+        let mut added = 0;
+        for task in tasks {
+            added += sqlx::query(
+                "INSERT INTO tasks                  (group_uuid, kind, provider, target, payload, state, created_at, updated_at)                  VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)                  ON CONFLICT (group_uuid, target) DO UPDATE SET state = 'pending',                  attempts = 0, not_before = NULL, error = NULL, result = NULL,                  kind = excluded.kind, provider = excluded.provider, payload = excluded.payload,                  updated_at = excluded.updated_at                  WHERE state IN ('done', 'failed', 'cancelled')",
+            )
+            .bind(&task.group_uuid)
+            .bind(&task.kind)
+            .bind(&task.provider)
+            .bind(&task.target)
+            .bind(task.payload.to_string())
+            .bind(&now)
+            .bind(&now)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        }
+        tx.commit().await?;
+        Ok(added)
+    }
+
     /// Tarefas interrompidas (app fechado no meio): voltam para a fila, sem contar a tentativa.
     pub async fn reset_interrupted(&self) -> Result<u64, StoreError> {
         Ok(sqlx::query(

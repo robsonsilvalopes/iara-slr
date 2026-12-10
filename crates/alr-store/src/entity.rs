@@ -53,6 +53,25 @@ pub(crate) const STUDY_INCLUSION_CRITERIA: Entity =
     Entity::new("study_inclusion_criteria", "study_inclusion_criterion");
 pub(crate) const STUDY_EXCLUSION_CRITERIA: Entity =
     Entity::new("study_exclusion_criteria", "study_exclusion_criterion");
+pub(crate) const INITIAL_SCREENINGS: Entity =
+    Entity::new("initial_screenings", "initial_screening");
+pub(crate) const INITIAL_SCREENING_STUDIES: Entity =
+    Entity::new("initial_screening_studies", "initial_screening_study");
+pub(crate) const SCREENING_INCLUSION_CRITERIA: Entity = Entity::new(
+    "screening_inclusion_criteria",
+    "screening_inclusion_criterion",
+);
+pub(crate) const SCREENING_EXCLUSION_CRITERIA: Entity = Entity::new(
+    "screening_exclusion_criteria",
+    "screening_exclusion_criterion",
+);
+pub(crate) const INITIAL_CALIBRATIONS: Entity = Entity {
+    table: "initial_calibrations",
+    name: "initial_calibration",
+    json_columns: &["approval", "consolidation"],
+};
+pub(crate) const INITIAL_CALIBRATION_STUDIES: Entity =
+    Entity::new("initial_calibration_studies", "initial_calibration_study");
 
 /// Colunas e valores, na ordem em que vão para o banco e para a outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;
@@ -90,7 +109,18 @@ pub(crate) async fn insert(
     fields: &[(&'static str, Value)],
     actor: &str,
 ) -> Result<String, StoreError> {
-    let uuid = new_uuid();
+    insert_with_uuid(conn, entity, &new_uuid(), fields, actor).await
+}
+
+/// Insere com um uuid dado (linhas que vêm de outro computador mantêm o seu).
+pub(crate) async fn insert_with_uuid(
+    conn: &mut SqliteConnection,
+    entity: Entity,
+    uuid: &str,
+    fields: &[(&'static str, Value)],
+    actor: &str,
+) -> Result<String, StoreError> {
+    let uuid = uuid.to_string();
     let columns: Vec<&str> = fields.iter().map(|(c, _)| *c).collect();
     let sql = format!(
         "INSERT INTO {} (uuid, {}, created_at, updated_at, updated_by) VALUES (?, {}, ?, ?, ?)",

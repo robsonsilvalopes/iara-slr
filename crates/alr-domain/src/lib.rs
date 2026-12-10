@@ -12,6 +12,8 @@ pub mod php;
 pub mod planning;
 pub mod project;
 pub mod quality;
+pub mod random;
+pub mod screening;
 pub mod steps;
 pub mod studies;
 pub mod templates;

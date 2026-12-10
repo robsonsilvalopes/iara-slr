@@ -9,6 +9,7 @@
 //! - Cada mudança é avisada por `on_change(group)`, para a interface atualizar sem polling.
 
 mod chat;
+mod screening;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -24,6 +25,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 pub use chat::{chat_task, ChatPayload, ChatRunner, EndpointResolver, CHAT_KIND};
+pub use screening::{screening_task, ScreeningPayload, ScreeningRunner, SCREENING_KIND};
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
@@ -59,6 +61,12 @@ impl Failure {
 /// Quem executa as tarefas. O resultado vai para a coluna `result` da tarefa.
 pub trait Runner: Send + Sync + 'static {
     fn run(&self, task: Task) -> BoxFuture<Result<Value, Failure>>;
+
+    /// Chamado quando a tarefa falha de vez (sem mais tentativas), antes de marcá-la como
+    /// falha. As triagens gravam o erro no estudo, como a web.
+    fn failed(&self, _task: Task, _message: String) -> BoxFuture<()> {
+        Box::pin(async {})
+    }
 }
 
 /// Encaminha cada tarefa ao executor do seu tipo (`kind`).
@@ -79,6 +87,13 @@ impl KindRouter {
 }
 
 impl Runner for KindRouter {
+    fn failed(&self, task: Task, message: String) -> BoxFuture<()> {
+        match self.runners.get(&task.kind) {
+            Some(runner) => runner.failed(task, message),
+            None => Box::pin(async {}),
+        }
+    }
+
     fn run(&self, task: Task) -> BoxFuture<Result<Value, Failure>> {
         match self.runners.get(&task.kind) {
             Some(runner) => runner.run(task),
@@ -237,6 +252,20 @@ impl Executor {
         Ok(added)
     }
 
+    /// Como [`Executor::enqueue`], mas devolve à fila as tarefas do mesmo alvo que já
+    /// terminaram ("processar de novo").
+    pub async fn requeue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
+        let added = self.inner.store.requeue(tasks).await?;
+        self.inner.wake_all();
+        let mut groups: Vec<&str> = tasks.iter().map(|t| t.group_uuid.as_str()).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        for group in groups {
+            self.inner.changed(group);
+        }
+        Ok(added)
+    }
+
     /// Cancela o grupo: tira da fila as tarefas que não começaram e interrompe as que estão
     /// rodando. Devolve quantas saíram da fila.
     pub async fn cancel_group(&self, group: &str) -> Result<u64, StoreError> {
@@ -352,6 +381,7 @@ async fn run_one(
 ) {
     let (id, attempts) = (task.id, task.attempts);
     let group = task.group_uuid.clone();
+    let failed_task = task.clone();
     let run = inner.runner.run(task);
     let outcome = tokio::select! {
         biased;
@@ -371,6 +401,10 @@ async fn run_one(
         }
         Some(Err(failure)) => {
             tracing::warn!(id, attempts, error = %failure.message, "tarefa falhou");
+            inner
+                .runner
+                .failed(failed_task, failure.message.clone())
+                .await;
             store.fail(id, &failure.message).await
         }
         None if inner.root.is_cancelled() => store.release(id).await,

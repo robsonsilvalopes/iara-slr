@@ -2,7 +2,7 @@
 
 Versão desktop (Windows e Linux) do [AI LitReview](https://github.com/robsonsilvalopes/AI_LitReview), em Rust com Tauri 2 e Svelte 5. O plano completo está em [PLANO_IMPLEMENTACAO.md](PLANO_IMPLEMENTACAO.md).
 
-**Estado:** Fases 0 a 2 prontas (projetos, configurações, corpus de estudos, busca nas bases e PDF → Markdown). As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
+**Estado:** Fases 0 a 4 prontas (projetos, configurações, corpus de estudos, busca nas bases, PDF → Markdown, modelos de IA e fila de tarefas, seleção inicial com triagens humanas e por IA e calibração por amostra). As demais etapas aparecem no menu, desabilitadas, com a fase em que chegam.
 
 ## Estrutura
 
