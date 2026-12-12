@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/extraction.json",
+  "title": "extraction",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Web: `nome` (triagens) ou `name`.",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "../common.json#/$defs/runKind"
+    },
+    "model_id": {
+      "description": "Id do modelo no provedor (ex.: `openai/gpt-4o-mini`). A web resolve para `available_models`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model_name": {
+      "description": "Nome do modelo como aparecia quando a execução foi criada.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "template_uuid": {
+      "$ref": "../common.json#/$defs/nullableUuid"
+    },
+    "temperature": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "reviewer_uuid": {
+      "description": "Responsável. Web: `responsavel_id`/`responsible_id` via revisor.",
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "date": {
+      "description": "Web: `data`/`date`.",
+      "$ref": "../common.json#/$defs/date"
+    },
+    "executor": {
+      "description": "Quem processa os estudos de uma execução por IA. `null` em execuções humanas.",
+      "$ref": "../common.json#/$defs/executor"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "name",
+        "kind",
+        "reviewer_uuid",
+        "date"
+      ]
+    }
+  }
+}

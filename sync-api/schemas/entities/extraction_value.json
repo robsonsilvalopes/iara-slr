@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/extraction_value.json",
+  "title": "extraction_value",
+  "type": "object",
+  "properties": {
+    "extraction_uuid": {
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "study_uuid": {
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "field_uuid": {
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "value": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "extraction_uuid",
+        "study_uuid",
+        "field_uuid"
+      ]
+    }
+  }
+}

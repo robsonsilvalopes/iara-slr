@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/extraction_field.json",
+  "title": "extraction_field",
+  "type": "object",
+  "properties": {
+    "custom_id": {
+      "description": "Código legível (`ED1`).",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "value": {
+      "description": "O que responder; vai para o prompt.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "custom_id",
+        "name"
+      ]
+    }
+  }
+}

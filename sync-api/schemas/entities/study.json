@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/study.json",
+  "title": "study",
+  "type": "object",
+  "properties": {
+    "custom_id": {
+      "description": "Código legível (`S12`). Provisório até o servidor confirmar.",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "year": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "authors": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "document_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "journal_conference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tags": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "notes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "doi": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "keywords": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "search_string_uuid": {
+      "$ref": "../common.json#/$defs/nullableUuid"
+    },
+    "abstract": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "link": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "registration_method": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duplicates_status": {
+      "description": "Web: `status_duplicados_exclusao`.",
+      "$ref": "../common.json#/$defs/status"
+    },
+    "initial_status": {
+      "description": "Web: `status_selecao_inicial`.",
+      "$ref": "../common.json#/$defs/status"
+    },
+    "initial_origin": {
+      "description": "Web: `origem_selecao_inicial`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "human",
+        "ai",
+        "review",
+        "reviewed",
+        "na_bulk",
+        null
+      ]
+    },
+    "initial_comment": {
+      "description": "Web: `comentario_selecao_inicial`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "final_status": {
+      "description": "Web: `status_selecao_final`.",
+      "$ref": "../common.json#/$defs/status"
+    },
+    "final_comment": {
+      "description": "Web: `comentario_selecao_final`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "extraction_status": {
+      "description": "Web: `status_extracao`.",
+      "$ref": "../common.json#/$defs/status"
+    },
+    "pdf_sha256": {
+      "description": "SHA-256 do PDF (minúsculas). O arquivo é enviado antes por `/files`.",
+      "$ref": "../common.json#/$defs/nullableSha256"
+    },
+    "pdf_size": {
+      "description": "Tamanho do PDF em bytes.",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "custom_id",
+        "name"
+      ]
+    }
+  },
+  "description": "Estudo. O caminho do PDF e o Markdown são de cada computador; o PDF viaja pelo hash."
+}

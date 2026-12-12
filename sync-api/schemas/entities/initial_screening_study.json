@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/initial_screening_study.json",
+  "title": "initial_screening_study",
+  "type": "object",
+  "properties": {
+    "screening_uuid": {
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "study_uuid": {
+      "$ref": "../common.json#/$defs/uuid"
+    },
+    "status": {
+      "description": "1 incluído, 0 excluído, `null` sem decisão.",
+      "$ref": "../common.json#/$defs/status"
+    },
+    "input_ai": {
+      "description": "Prompt enviado ao modelo. Grande: pode ser omitido no pull (`omit=aiIo`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "output_ai": {
+      "description": "Resposta bruta do modelo. Grande: pode ser omitido no pull (`omit=aiIo`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duration_ms": {
+      "description": "Web: `total_duration`.",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "input_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "output_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "reasoning_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "total_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "cost": {
+      "description": "Custo em US$.",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "screening_uuid",
+        "study_uuid"
+      ]
+    }
+  }
+}
