@@ -34,6 +34,12 @@ class ProcessExtractionOpenRouterStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->extraction->processedByClient()) {
+            Log::info('ProcessExtractionOpenRouterStudy: skipped, the run is processed by a desktop', ['run_id' => $this->extraction->id]);
+            return;
+        }
+
         $this->extraction->load(['project', 'template', 'aiModel', 'responsavel']);
 
         if ($this->extraction->tipo !== 'AI OpenRouter') {

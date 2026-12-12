@@ -33,6 +33,12 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->finalScreening->processedByClient()) {
+            Log::info('ProcessFinalOpenRouterStudy: skipped, the run is processed by a desktop', ['run_id' => $this->finalScreening->id]);
+            return;
+        }
+
         // A queued duplicate must not process (or overwrite) a study that already has a decision
         $alreadyDecided = DB::table('final_screening_study')
             ->where('final_screening_id', $this->finalScreening->id)

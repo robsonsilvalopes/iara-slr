@@ -21,6 +21,12 @@ class ProcessQualityAssessment implements ShouldQueue
 
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->assessment->processedByClient()) {
+            Log::info('ProcessQualityAssessment: skipped, the run is processed by a desktop', ['run_id' => $this->assessment->id]);
+            return;
+        }
+
         $assessment = $this->assessment->load(['project', 'template', 'aiModel', 'responsible']);
         if ($problem = ProcessQualityAssessmentStudy::problem($assessment)) {
             Log::error('ProcessQualityAssessment: ' . $problem, ['quality_assessment_id' => $assessment->id]);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Sync\HasExecutor;
 use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 class FinalScreening extends Model
 {
     use Syncable;
+    use HasExecutor;
     use HasFactory;
 
     protected $fillable = [

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Sync\HasExecutor;
 use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,15 @@ use Illuminate\Support\Facades\DB;
 class QualityAssessment extends Model
 {
     use Syncable;
+    use HasExecutor;
+
     public const TYPES = ['Human', 'AI OpenRouter', 'AI Local'];
+
+    /** The run kind is in `type` (HasExecutor). */
+    public function executorKindColumn(): string
+    {
+        return 'type';
+    }
 
     protected $fillable = [
         'project_id',

@@ -32,6 +32,12 @@ class ProcessOllamaStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->initialScreening->processedByClient()) {
+            Log::info('ProcessOllamaStudy: skipped, the run is processed by a desktop', ['run_id' => $this->initialScreening->id]);
+            return;
+        }
+
         // Load relationships
         $this->initialScreening->load(['project', 'template', 'aiModel', 'responsavel']);
 
