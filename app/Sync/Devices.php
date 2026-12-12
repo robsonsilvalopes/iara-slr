@@ -34,8 +34,9 @@ final class Devices
         }
 
         $token = $user->token();
-        if ($token && $token->getKey() && empty($token->alr_client_id)) {
-            DB::table('oauth_access_tokens')->where('id', $token->getKey())->update(['alr_client_id' => $clientId]);
+        $tokenId = $token instanceof \Laravel\Passport\AccessToken ? $token->oauth_access_token_id : $token?->getKey();
+        if ($tokenId) {
+            DB::table('oauth_access_tokens')->where('id', $tokenId)->whereNull('alr_client_id')->update(['alr_client_id' => $clientId]);
         }
     }
 

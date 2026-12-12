@@ -67,6 +67,15 @@ desktop                                         servidor
 
   Só o executor grava os resultados por estudo, e a fila da web ignora execuções de um
   `client:`. Assim ninguém processa (nem paga) duas vezes.
+- **Cliente OAuth:** o desktop faz login com o `client_id` fixo
+  `0193a0f0-a1d0-7000-8000-00000000de5c` (cliente público, sem segredo). A web o cria com
+  `php artisan sync:oauth-client`; uma instalação pode trocá-lo por `SYNC_OAUTH_CLIENT_ID`
+  (decidido em 2026-12-12).
+- **Revisor sem conta:** um registro cujo revisor (`reviewer_uuid` das execuções, `created_by`,
+  `approved_by` e `consolidated_by` da calibração) não está ligado a uma conta da web recebe
+  `invalid` com `missingReference`, até a pessoa entrar no projeto e o revisor ser ligado pela
+  conta dela (`/reviewers/claim`). A web exige uma conta responsável em cada execução (decidido
+  em 2026-12-12).
 
 ## 3. Campos
 
@@ -320,6 +329,11 @@ Decidido (2026-12-10):
 - Só o dono cria execuções (seção 6).
 - Cada pessoa usa a própria chave de API; a execução roda com a chave do responsável (seção 6).
 - Os templates da web sem `project_id` (globais) não sincronizam.
+
+Decidido (2026-12-12):
+- O `client_id` OAuth do desktop é fixo (seção 2).
+- Um revisor sem conta na web não pode ser o responsável nem o autor gravado de um registro
+  enviado: `invalid` com `missingReference` até ser ligado (seção 2).
 
 Em aberto:
 - **Markdown:** fora da v1. Reavaliar se a diferença entre os conversores atrapalhar a comparação

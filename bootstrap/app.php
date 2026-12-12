@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
   ->withSchedule(function (Schedule $schedule) {
     // Laravel Pulse: Process metrics every minute
     $schedule->command('pulse:check')->everyMinute();
+    // Desktop sync: old tombstones, push responses and uploads (does nothing with the sync off)
+    $schedule->command('sync:prune')->dailyAt('03:30');
   })
   ->withExceptions(function (Exceptions $exceptions) {
     // Desktop sync API: every error as application/problem+json with the contract's code

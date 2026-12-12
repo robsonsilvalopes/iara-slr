@@ -82,3 +82,14 @@ Artisan::command('sync:oauth-client', function () {
     $this->info('Desktop OAuth client ready (public, PKCE, redirect to 127.0.0.1 on any port).');
     $this->line('Client id: ' . $client->id);
 })->purpose('Create or update the OAuth client of the AI LitReview desktop app (sync API)');
+
+Artisan::command('sync:prune', function () {
+    /** @var ClosureCommand $this */
+    if (!config('sync.enabled')) {
+        $this->line('The sync API is off (SYNC_API_ENABLED): nothing to prune.');
+
+        return;
+    }
+    $counts = app(\App\Sync\Prune::class)->run();
+    $this->info("Pruned {$counts['tombstones']} tombstones, {$counts['batches']} batch responses and {$counts['uploads']} expired uploads.");
+})->purpose('Remove old tombstones, stored push responses and expired uploads of the desktop sync');
