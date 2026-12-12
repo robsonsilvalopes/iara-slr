@@ -75,3 +75,10 @@ Artisan::command('studies:generate-markdown {--project= : Only this project ID} 
 
     $this->info("Queued Markdown generation for {$count} studies. The queue worker converts them in the background.");
 })->purpose('Queue the PDF to Markdown conversion (pymupdf4llm) for studies whose PDF has no Markdown yet');
+
+Artisan::command('sync:oauth-client', function () {
+    /** @var ClosureCommand $this */
+    $client = \App\Sync\DesktopClient::ensure();
+    $this->info('Desktop OAuth client ready (public, PKCE, redirect to 127.0.0.1 on any port).');
+    $this->line('Client id: ' . $client->id);
+})->purpose('Create or update the OAuth client of the AI LitReview desktop app (sync API)');

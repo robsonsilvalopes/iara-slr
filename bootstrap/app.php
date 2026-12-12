@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
     $schedule->command('pulse:check')->everyMinute();
   })
   ->withExceptions(function (Exceptions $exceptions) {
+    // Desktop sync API: every error as application/problem+json with the contract's code
+    $exceptions->render(fn (Throwable $e, Request $request) => \App\Sync\Http\Problem::renderException($e, $request));
     // Custom 404 error handling
     $exceptions->render(function (NotFoundHttpException $e, Request $request) {
       if ($request->expectsJson()) {

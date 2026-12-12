@@ -7,6 +7,13 @@ return [
     // Off: the /api/sync/v1 routes answer 404 and web changes record no revisions.
     'enabled' => (bool) env('SYNC_API_ENABLED', false),
 
+    // OAuth client of the desktop (public, PKCE). The desktop needs this id to sign in; create
+    // the client with `php artisan sync:oauth-client`.
+    'oauth_client_id' => env('SYNC_OAUTH_CLIENT_ID', '0193a0f0-a1d0-7000-8000-00000000de5c'),
+
+    // Shown in GET /meta → server.version
+    'server_version' => env('SYNC_SERVER_VERSION', '1.0.0'),
+
     // Entity schema versions served (entities.json → schemaVersion)
     'schema_versions' => [1],
 
