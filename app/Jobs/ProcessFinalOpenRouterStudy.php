@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\FinalScreening;
 use App\Models\Study;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -125,9 +126,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
                     'full_study_content_preview' => substr($fullStudyContent, 0, 100),
                 ]);
 
-                DB::table('final_screening_study')
-                    ->updateOrInsert(
-                        [
+                SyncWrites::updateOrInsert('final_screening_study', [
                             'final_screening_id' => $this->finalScreening->id,
                             'study_id' => $study->id,
                         ],
@@ -143,8 +142,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
                             'cost' => 0.0,
                             'updated_at' => now(),
                             'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                        ]
-                    );
+                        ]);
 
                 return;
             }
@@ -286,9 +284,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
             $studyTotalTokens = isset($tokens) ? $tokens : null;
             $studyCost = isset($cost) ? $cost : 0.0;
 
-            $saved = DB::table('final_screening_study')
-                ->updateOrInsert(
-                    [
+            $saved = SyncWrites::updateOrInsert('final_screening_study', [
                         'final_screening_id' => $this->finalScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -304,8 +300,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
                         'cost' => $studyCost,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
 
             // Record the criteria the model scored as clearly applying (same tables as human screening)
             app(\App\Services\AiScreeningCriteria::class)
@@ -337,9 +332,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
                 'trace' => $e->getTraceAsString()
             ]);
 
-            DB::table('final_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('final_screening_study', [
                         'final_screening_id' => $this->finalScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -349,8 +342,7 @@ class ProcessFinalOpenRouterStudy implements ShouldQueue
                         'output_ai' => json_encode(['error' => $e->getMessage(), 'trace' => substr($e->getTraceAsString(), 0, 1000)]),
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
         }
     }
 }

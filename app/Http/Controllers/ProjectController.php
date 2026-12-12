@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Sync\Revisions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
@@ -500,6 +501,8 @@ class ProjectController extends Controller
 
         // Add collaborator
         $project->collaborators()->attach($user->id);
+        // A project synced with the desktop gives the new member a reviewer
+        app(Revisions::class)->memberAdded($project->id, $user->id);
 
         return response()->json([
             'success' => true,

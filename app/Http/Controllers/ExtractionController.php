@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Sync\SyncWrites;
 use App\Jobs\ProcessExtractionOllama;
 use App\Jobs\ProcessExtractionOpenRouter;
 use App\Models\AvailableModel;
@@ -460,18 +461,16 @@ class ExtractionController extends Controller
 
                 if ($existing) {
                     // Update existing record
-                    DB::table('study_extraction_data')
+                    SyncWrites::update(DB::table('study_extraction_data')
                         ->where('study_id', $study->id)
                         ->where('extraction_data_id', $extractionDataId)
-                        ->where('extraction_id', $extraction->id)
-                        ->update([
+                        ->where('extraction_id', $extraction->id), [
                             'value' => $value,
                             'updated_at' => now(),
                         ]);
                 } else {
                     // Insert new record
-                    DB::table('study_extraction_data')
-                        ->insert([
+                    SyncWrites::insert('study_extraction_data', [
                             'study_id' => $study->id,
                             'extraction_data_id' => $extractionDataId,
                             'extraction_id' => $extraction->id,

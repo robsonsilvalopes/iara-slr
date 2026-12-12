@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class QualityAssessment extends Model
 {
+    use Syncable;
     public const TYPES = ['Human', 'AI OpenRouter', 'AI Local'];
 
     protected $fillable = [

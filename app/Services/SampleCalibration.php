@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Sync\SyncWrites;
 use App\Models\InitialCalibration;
 use App\Models\InitialScreening;
 use App\Models\Project;
@@ -196,7 +197,7 @@ class SampleCalibration
     {
         $now = now();
         foreach (array_chunk($studyIds, 500) as $offset => $chunk) {
-            DB::table('initial_calibration_study')->insert(array_map(fn ($id, $i) => [
+            SyncWrites::insert('initial_calibration_study', array_map(fn ($id, $i) => [
                 'initial_calibration_id' => $calibration->id,
                 'study_id' => $id,
                 'position' => $firstPosition + $offset * 500 + $i,
@@ -786,7 +787,7 @@ class SampleCalibration
                     $comment .= "\n" . $previous;
                 }
 
-                DB::table('studies')->where('id', $study->id)->update([
+                SyncWrites::update(DB::table('studies')->where('id', $study->id), [
                     'status_selecao_inicial' => $status,
                     'origem_selecao_inicial' => $newOrigin,
                     'comentario_selecao_inicial' => $comment,
@@ -810,8 +811,8 @@ class SampleCalibration
      */
     private function copyCriteria(int $studyId, int $screeningId, ?bool $status): void
     {
-        DB::table('study_inclusion_criteria')->where('study_id', $studyId)->where('type', 'initial')->delete();
-        DB::table('study_exclusion_criteria')->where('study_id', $studyId)->where('type', 'initial')->delete();
+        SyncWrites::delete(DB::table('study_inclusion_criteria')->where('study_id', $studyId)->where('type', 'initial'));
+        SyncWrites::delete(DB::table('study_exclusion_criteria')->where('study_id', $studyId)->where('type', 'initial'));
         if ($status === null) {
             return;
         }
@@ -820,7 +821,7 @@ class SampleCalibration
         $ids = DB::table("study_{$type}_criteria_screening")->where('study_id', $studyId)
             ->where('initial_screening_id', $screeningId)->pluck("{$type}_criteria_id")->unique();
         if ($ids->isNotEmpty()) {
-            DB::table("study_{$type}_criteria")->insert($ids->map(fn ($id) => [
+            SyncWrites::insert("study_{$type}_criteria", $ids->map(fn ($id) => [
                 'study_id' => $studyId,
                 "{$type}_criteria_id" => $id,
                 'type' => 'initial',

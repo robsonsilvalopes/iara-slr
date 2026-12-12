@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Sync\RecordsDependentDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AvailableModel extends Model
 {
     use HasFactory;
+    use RecordsDependentDeletes;
 
     protected $fillable = [
         'user_id',

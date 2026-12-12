@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\QualityAssessment;
 use App\Models\Study;
 use App\Services\QualityAssessmentAi;
@@ -64,7 +65,7 @@ class ProcessQualityAssessmentStudy implements ShouldQueue
             // Full text: the Markdown generated from the PDF on upload
             $fullText = app(StudyMarkdown::class)->fullTextFor($study);
             if (!$fullText['has_text']) {
-                DB::table('quality_assessment_study')->updateOrInsert($keys, [
+                SyncWrites::updateOrInsert('quality_assessment_study', $keys, [
                     'input_ai' => null, 'output_ai' => null, 'evidence' => null, 'total_duration' => null,
                     'input_tokens' => null, 'output_tokens' => null, 'total_tokens' => null, 'cost' => 0,
                     'updated_at' => now(), 'created_at' => DB::raw('COALESCE(created_at, NOW())'),
@@ -77,7 +78,7 @@ class ProcessQualityAssessmentStudy implements ShouldQueue
             $output = $ai->parseJson($reply['content']);
             $evidence = $ai->evidenceFromOutput($output, $questions);
 
-            DB::table('quality_assessment_study')->updateOrInsert($keys, [
+            SyncWrites::updateOrInsert('quality_assessment_study', $keys, [
                 'input_ai' => $prompt,
                 'output_ai' => $reply['body'],
                 'evidence' => $evidence ? json_encode($evidence, JSON_UNESCAPED_UNICODE) : null,
@@ -91,10 +92,8 @@ class ProcessQualityAssessmentStudy implements ShouldQueue
             ]);
 
             foreach ($ai->scoresFromOutput($output, $questions) as $questionId => $answer) {
-                DB::table('study_quality_scores')->updateOrInsert(
-                    $keys + ['quality_question_id' => $questionId],
-                    $answer + ['updated_at' => now(), 'created_at' => DB::raw('COALESCE(created_at, NOW())')]
-                );
+                SyncWrites::updateOrInsert('study_quality_scores', $keys + ['quality_question_id' => $questionId],
+                    $answer + ['updated_at' => now(), 'created_at' => DB::raw('COALESCE(created_at, NOW())')]);
             }
         } catch (\Exception $e) {
             Log::error('ProcessQualityAssessmentStudy: error processing study', [
@@ -102,7 +101,7 @@ class ProcessQualityAssessmentStudy implements ShouldQueue
                 'study_id' => $study->id,
                 'error' => $e->getMessage(),
             ]);
-            DB::table('quality_assessment_study')->updateOrInsert($keys, [
+            SyncWrites::updateOrInsert('quality_assessment_study', $keys, [
                 'input_ai' => $prompt,
                 'output_ai' => json_encode(['error' => $e->getMessage()]),
                 'updated_at' => now(),

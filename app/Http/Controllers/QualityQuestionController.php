@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Sync\SyncWrites;
 use App\Models\Project;
 use App\Models\QualityQuestion;
 use App\Services\QualityAssessmentAi;
@@ -90,7 +91,7 @@ class QualityQuestionController extends Controller
                 'question' => $validated['question'],
             ]);
             // The scores are replaced; scores already given to studies are kept as they are
-            $qualityQuestion->options()->delete();
+            SyncWrites::delete($qualityQuestion->options()->getQuery());
             $qualityQuestion->options()->createMany($validated['options']);
         });
 

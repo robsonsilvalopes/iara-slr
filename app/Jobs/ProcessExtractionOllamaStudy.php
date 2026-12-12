@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\Extraction;
 use App\Models\Study;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -103,9 +104,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                     'study_id' => $study->id,
                 ]);
 
-                DB::table('extraction_study')
-                    ->updateOrInsert(
-                        [
+                SyncWrites::updateOrInsert('extraction_study', [
                             'extraction_id' => $this->extraction->id,
                             'study_id' => $study->id,
                         ],
@@ -120,8 +119,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                             'cost' => 0.0,
                             'updated_at' => now(),
                             'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                        ]
-                    );
+                        ]);
 
                 return;
             }
@@ -212,9 +210,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
             $inputAi = $prompt;
             $outputAi = $responseBody ?? json_encode(['error' => 'Unable to connect to Ollama']);
 
-            DB::table('extraction_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('extraction_study', [
                         'extraction_id' => $this->extraction->id,
                         'study_id' => $study->id,
                     ],
@@ -229,17 +225,14 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                         'cost' => 0.0,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
 
             if ($outputJson && is_array($outputJson)) {
                 foreach ($extractionData as $data) {
                     // By field name, or by field ID ("ED1") when the model followed the template's example
                     $value = $evidenceService->answerFor($outputJson, $data);
                     if ($value !== null) {
-                        DB::table('study_extraction_data')
-                            ->updateOrInsert(
-                                [
+                        SyncWrites::updateOrInsert('study_extraction_data', [
                                     'study_id' => $study->id,
                                     'extraction_data_id' => $data->id,
                                     'extraction_id' => $this->extraction->id,
@@ -248,8 +241,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                                     'value' => is_array($value) ? json_encode($value) : (string)$value,
                                     'updated_at' => now(),
                                     'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                                ]
-                            );
+                                ]);
                     }
                 }
             }
@@ -267,9 +259,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                 'error' => $e->getMessage(),
             ]);
 
-            DB::table('extraction_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('extraction_study', [
                         'extraction_id' => $this->extraction->id,
                         'study_id' => $study->id,
                     ],
@@ -278,8 +268,7 @@ class ProcessExtractionOllamaStudy implements ShouldQueue
                         'output_ai' => json_encode(['error' => $e->getMessage()]),
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
         }
     }
 }
