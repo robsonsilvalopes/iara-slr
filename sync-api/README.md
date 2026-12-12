@@ -164,7 +164,13 @@ Cada alteração roda na sua própria transação. A ordem das checagens é: per
 schema, regras abaixo.
 
 **insert**
-- Uuid que já existe dá `invalid` com `alreadyExists`.
+- Uuid que já existe dá `invalid` com `alreadyExists`. Exceção: o `insert` do próprio projeto
+  feito pelo dono, e o de um revisor ligado à conta da requisição, são os registros que o
+  `POST /projects` já criou ao vincular. Nesses casos o servidor aplica os valores e responde
+  `accepted` (decidido em 2026-12-12).
+- O projeto não é criado nem apagado pelo push: `insert` e `delete` de `project` dão `invalid`
+  com `schema`. Ele é criado com `POST /projects` e apagado na web.
+- Os registros antigos da web sem `custom_id` recebem um na primeira sincronização do projeto.
 - Chave única já ocupada por outro uuid (por exemplo, o mesmo critério no mesmo estudo e fase)
   dá `duplicate` com `existingUuid`.
 - `custom_id` já usado por outro registro vivo: o servidor atribui o próximo livre e responde
@@ -218,7 +224,7 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
 |---|---|---|
 | `owner` | `project`, perguntas, critérios, strings, templates, questões e opções de qualidade, campos de extração, `study`, critérios do estudo (`study_*_criterion`), calibração, e as execuções em si (`initial_screening`, `final_screening`, `extraction`, `quality_assessment`) | O dono do projeto. |
 | `run` | Os resultados por estudo de uma execução: `*_screening_study`, `screening_*_criterion`, `extraction_study`, `extraction_value`, `quality_assessment_study`, `quality_score` | Numa execução humana, a conta ligada ao `reviewer_uuid` da execução. Numa execução por IA, só o executor: `client:<id>` igual ao `ALR-Client-Id` da requisição, e a conta precisa ser a do responsável (nem o dono grava por ele). Com `server`, nenhum cliente. |
-| `self` | `reviewer` | Qualquer membro insere um revisor. Só a conta ligada a ele altera nome e iniciais. |
+| `self` | `reviewer` | Qualquer membro insere um revisor. Só a conta ligada a ele altera nome e iniciais. Um revisor ainda sem conta é alterado pelo dono. |
 
 - **Colaboradores:** veem tudo e só escrevem nos resultados das execuções de que são
   responsáveis. Por isso a dupla avaliação não gera conflito: cada revisor escreve só nos
@@ -232,6 +238,10 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
   ser o executor; na web (`server`), a fila usa a chave da conta do responsável. O dono nunca
   usa a chave de um colaborador, e o colaborador nunca usa a do dono. Se o responsável não tem
   chave, a execução fica parada até ele cadastrar uma (decidido em 2026-12-10).
+- **Executor no desktop:** o dono só grava `executor: client:<id>` se `<id>` for uma instalação
+  já usada pela conta do responsável. Senão, `forbidden` com `executorMismatch`.
+- **Contas com vários revisores:** se uma conta está ligada a mais de um revisor do projeto, o
+  servidor usa o primeiro como autor quando a alteração não diz qual é.
 - **Códigos:** recusas vêm como `forbidden`, com `notOwner`, `notRunWriter`, `notReviewerOwner`
   ou `executorMismatch`.
 
@@ -253,6 +263,13 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
 - **PDF fora da sincronização:** se a pessoa desligou os PDFs ou o arquivo passa do limite, o
   estudo sobe com `pdf_sha256` mesmo assim. O outro lado mostra que o PDF existe mas não foi
   baixado.
+- **`missingFile`:** o servidor só responde `invalid` com `missingFile` quando existe um upload
+  daquele hash ainda aberto. O cliente termina o upload e reenvia. Um hash que nunca foi enviado
+  é aceito e o estudo fica sem arquivo na web (decidido em 2026-12-12).
+- **Na web:** o arquivo fica guardado uma vez por projeto, e cada estudo recebe uma cópia
+  própria, porque a web apaga o PDF do estudo ao trocá-lo ou ao apagar o estudo. O hash dos PDFs
+  enviados pela web é calculado na primeira vez que são servidos, o que pode deixar lenta a
+  primeira sincronização de um projeto grande.
 
 ## 8. Versões
 
@@ -334,6 +351,17 @@ Decidido (2026-12-12):
 - O `client_id` OAuth do desktop é fixo (seção 2).
 - Um revisor sem conta na web não pode ser o responsável nem o autor gravado de um registro
   enviado: `invalid` com `missingReference` até ser ligado (seção 2).
+- O `insert` do projeto e dos revisores que o `POST /projects` já criou é aceito e aplica os
+  valores, em vez de `alreadyExists` (seção 5.3).
+- `missingFile` só enquanto há um upload daquele hash aberto; um hash nunca enviado é aceito sem
+  arquivo (seção 7).
+- O dono altera os revisores ainda sem conta (seção 6).
+- O projeto não é criado nem apagado pelo push: `invalid` com `schema` (seção 5.3).
+- Um executor `client:<id>` precisa ser uma instalação da conta do responsável; senão,
+  `executorMismatch` (seção 6).
+- Os registros antigos sem `custom_id` recebem um na primeira sincronização (seção 5.3).
+- Os templates da web sem `type` não sincronizam.
+- Uma conta ligada a vários revisores aparece como o primeiro deles (seção 6).
 
 Em aberto:
 - **Markdown:** fora da v1. Reavaliar se a diferença entre os conversores atrapalhar a comparação
