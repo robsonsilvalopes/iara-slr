@@ -157,7 +157,12 @@ impl PdfJobs {
         }
         std::fs::create_dir_all(root.join("pdfs"))?;
         std::fs::write(root.join(&rel), bytes)?;
-        let fields: Fields = vec![("pdf_path", json!(rel)), ("md_path", Value::Null)];
+        let fields: Fields = vec![
+            ("pdf_path", json!(rel)),
+            ("md_path", Value::Null),
+            ("pdf_sha256", json!(crate::files::sha256_hex(bytes))),
+            ("pdf_size", json!(bytes.len())),
+        ];
         if let Err(e) = entity::update(&mut tx, entity::STUDIES, uuid, &fields, &self.actor).await {
             remove_file(root, Some(&rel));
             return Err(e);
@@ -911,15 +916,27 @@ impl ProjectStore {
         source: Option<&Path>,
     ) -> Result<Study, StoreError> {
         let current = get_study(conn, uuid).await?;
-        let new_rel = match source {
+        let (new_rel, hash) = match source {
             Some(src) => {
                 let rel = format!("pdfs/{}.pdf", entity::new_uuid());
                 std::fs::copy(src, root.join(&rel))?;
-                Some(rel)
+                let hash = match crate::files::hash_file(&root.join(&rel)) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        remove_file(root, Some(&rel));
+                        return Err(e.into());
+                    }
+                };
+                (Some(rel), Some(hash))
             }
-            None => None,
+            None => (None, None),
         };
-        let fields: Fields = vec![("pdf_path", json!(new_rel)), ("md_path", Value::Null)];
+        let fields: Fields = vec![
+            ("pdf_path", json!(new_rel)),
+            ("md_path", Value::Null),
+            ("pdf_sha256", json!(hash.as_ref().map(|h| &h.0))),
+            ("pdf_size", json!(hash.as_ref().map(|h| h.1))),
+        ];
         if let Err(e) = entity::update(conn, entity::STUDIES, uuid, &fields, actor).await {
             remove_file(root, new_rel.as_deref());
             return Err(e);

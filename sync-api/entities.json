@@ -95,10 +95,6 @@
       "localOnly": [
         "pdf_path",
         "md_path"
-      ],
-      "notYetInDesktop": [
-        "pdf_sha256",
-        "pdf_size"
       ]
     },
     {
@@ -142,9 +138,6 @@
       "schema": "schemas/entities/initial_screening.json",
       "localOnly": [
         "number"
-      ],
-      "notYetInDesktop": [
-        "executor"
       ]
     },
     {
@@ -180,9 +173,6 @@
       "schema": "schemas/entities/final_screening.json",
       "localOnly": [
         "number"
-      ],
-      "notYetInDesktop": [
-        "executor"
       ]
     },
     {
@@ -202,9 +192,6 @@
       "schema": "schemas/entities/extraction.json",
       "localOnly": [
         "number"
-      ],
-      "notYetInDesktop": [
-        "executor"
       ]
     },
     {
@@ -232,9 +219,6 @@
       "schema": "schemas/entities/quality_assessment.json",
       "localOnly": [
         "number"
-      ],
-      "notYetInDesktop": [
-        "executor"
       ]
     },
     {

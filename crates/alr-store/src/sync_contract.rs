@@ -81,12 +81,10 @@ async fn tables_have_the_contract_columns() {
         let schema = read(&contract().join(m["schema"].as_str().unwrap()));
 
         let renames = m["desktopColumns"].as_object().cloned().unwrap_or_default();
-        let not_yet = strings(&m["notYetInDesktop"]);
         let expected: BTreeSet<String> = schema["properties"]
             .as_object()
             .unwrap()
             .keys()
-            .filter(|k| !not_yet.contains(*k))
             .map(|k| {
                 renames
                     .get(k)
@@ -113,11 +111,21 @@ async fn tables_have_the_contract_columns() {
             actual, expected,
             "{name}: colunas do desktop (esquerda) e do contrato (direita) diferentes"
         );
-        for field in &not_yet {
-            assert!(
-                !actual.contains(field),
-                "{name}: {field} já existe no desktop; tire de notYetInDesktop"
-            );
-        }
+    }
+}
+
+#[test]
+fn sync_entities_follow_the_manifest() {
+    let manifest = manifest();
+    let names: Vec<&str> = manifest
+        .iter()
+        .map(|m| m["name"].as_str().unwrap())
+        .collect();
+    let ours: Vec<&str> = crate::sync::ENTITIES.iter().map(|e| e.name).collect();
+    assert_eq!(ours, names, "ordem das entidades");
+    for (m, e) in manifest.iter().zip(crate::sync::ENTITIES) {
+        assert_eq!(m["desktopTable"], e.table, "{}: tabela", e.name);
+        let local: BTreeSet<String> = e.local_only.iter().map(|s| s.to_string()).collect();
+        assert_eq!(strings(&m["localOnly"]), local, "{}: campos locais", e.name);
     }
 }

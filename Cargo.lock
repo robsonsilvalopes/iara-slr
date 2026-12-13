@@ -54,6 +54,7 @@ dependencies = [
  "alr-pdf",
  "alr-sources",
  "alr-store",
+ "alr-sync",
  "chrono",
  "directories",
  "serde",
@@ -195,6 +196,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",
@@ -207,8 +209,22 @@ dependencies = [
 name = "alr-sync"
 version = "0.1.0"
 dependencies = [
+ "alr-domain",
+ "alr-store",
+ "chrono",
  "jsonschema",
+ "reqwest",
+ "rustls",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]

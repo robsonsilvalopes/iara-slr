@@ -18,6 +18,14 @@ use crate::{time, StoreError};
 /// mudanças no banco usam migrations.
 pub const FORMAT: &str = "alrproj-1";
 
+/// Tabelas das execuções (as que têm `executor`).
+pub(crate) const RUN_TABLES: [&str; 4] = [
+    "initial_screenings",
+    "final_screenings",
+    "extractions",
+    "quality_assessments",
+];
+
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
 /// Quem está fazendo as alterações: o revisor local (perfil das Configurações).
@@ -28,13 +36,17 @@ pub struct Actor {
     pub initials: Option<String>,
 }
 
-/// Projeto aberto. Segura a trava da pasta enquanto existir.
+/// Projeto aberto. Segura a trava da pasta enquanto existir (ou existir uma cópia de
+/// `shared()`, usada pela sincronização em segundo plano).
 #[derive(Debug)]
 pub struct ProjectStore {
     root: PathBuf,
     pub(crate) pool: SqlitePool,
     pub(crate) actor: Actor,
-    _lock: FolderLock,
+    /// Uuid desta instalação do app (`ALR-Client-Id`): executor das execuções por IA criadas
+    /// aqui (`client:<uuid>`).
+    pub(crate) installation: Option<String>,
+    _lock: std::sync::Arc<FolderLock>,
 }
 
 const PROJECT_COLUMNS: &str = "uuid, name, description, objective, research_time_interval, area, \
@@ -66,7 +78,8 @@ impl ProjectStore {
             root: root.to_path_buf(),
             pool,
             actor,
-            _lock: lock,
+            installation: None,
+            _lock: std::sync::Arc::new(lock),
         };
 
         let mut tx = store.pool.begin().await?;
@@ -114,6 +127,51 @@ impl ProjectStore {
         Ok(store)
     }
 
+    /// Cria a pasta de um projeto que vai ser baixado do servidor: o banco fica sem a linha do
+    /// projeto até o primeiro pull trazê-la. Se o pull falhar, quem chamou apaga a pasta.
+    pub async fn create_clone(parent: &Path, name: &str, actor: Actor) -> Result<Self, StoreError> {
+        let name = validate_name(name)?;
+        let root = parent.join(folder::folder_name_for(&name)?);
+        folder::create_layout(&root)?;
+        let result = async {
+            let lock = FolderLock::acquire(&root)?;
+            migrate(&root, true).await?;
+            let pool = connect(&root, false).await?;
+            let store = Self {
+                root: root.clone(),
+                pool,
+                actor,
+                installation: None,
+                _lock: std::sync::Arc::new(lock),
+            };
+            let mut tx = store.pool.begin().await?;
+            sqlx::query(
+                "INSERT INTO schema_info (key, value) VALUES ('format', ?), ('created_with', ?)",
+            )
+            .bind(FORMAT)
+            .bind(env!("CARGO_PKG_VERSION"))
+            .execute(&mut *tx)
+            .await?;
+            upsert_reviewer(&mut tx, &store.actor).await?;
+            tx.commit().await?;
+            Ok::<_, StoreError>(store)
+        }
+        .await;
+        if result.is_err() {
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        result
+    }
+
+    /// Apaga a pasta de um clone que não terminou.
+    pub async fn discard(self) {
+        let root = self.root.clone();
+        self.close().await;
+        if let Err(e) = std::fs::remove_dir_all(&root) {
+            tracing::warn!(path = %root.display(), error = %e, "pasta do clone não apagada");
+        }
+    }
+
     /// Abre uma pasta `.alrproj` existente, aplicando migrations pendentes.
     pub async fn open(root: &Path, actor: Actor) -> Result<Self, StoreError> {
         if !folder::is_project_folder(root) {
@@ -138,14 +196,112 @@ impl ProjectStore {
             root: root.to_path_buf(),
             pool,
             actor,
-            _lock: lock,
+            installation: None,
+            _lock: std::sync::Arc::new(lock),
         };
         let mut tx = store.pool.begin().await?;
         upsert_reviewer(&mut tx, &store.actor).await?;
         tx.commit().await?;
+        store.hash_missing_pdfs().await?;
 
         tracing::info!(path = %root.display(), "projeto aberto");
         Ok(store)
+    }
+
+    /// Informa o uuid desta instalação. As execuções por IA criadas sem vínculo com um
+    /// servidor, e ainda sem executor, passam a ser desta instalação.
+    pub async fn set_installation(&mut self, installation: &str) -> Result<(), StoreError> {
+        self.installation = Some(installation.to_string());
+        let linked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM sync_link)")
+            .fetch_one(&self.pool)
+            .await?;
+        if linked {
+            return Ok(());
+        }
+        let executor = format!("client:{installation}");
+        for table in RUN_TABLES {
+            sqlx::query(&format!(
+                "UPDATE {table} SET executor = ? WHERE executor IS NULL AND kind <> 'human'"
+            ))
+            .bind(&executor)
+            .execute(&self.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// Outra referência ao mesmo projeto aberto (mesmo banco e mesma trava), para trabalhos
+    /// longos que não podem segurar o projeto da janela, como a sincronização.
+    pub fn shared(&self) -> ProjectStore {
+        ProjectStore {
+            root: self.root.clone(),
+            pool: self.pool.clone(),
+            actor: self.actor.clone(),
+            installation: self.installation.clone(),
+            _lock: self._lock.clone(),
+        }
+    }
+
+    pub fn installation(&self) -> Option<&str> {
+        self.installation.as_deref()
+    }
+
+    /// Executor de uma execução nova: esta instalação nas execuções por IA.
+    pub(crate) fn executor_for(&self, ai: bool) -> Option<String> {
+        match (&self.installation, ai) {
+            (Some(id), true) => Some(format!("client:{id}")),
+            _ => None,
+        }
+    }
+
+    /// Só o executor processa uma execução por IA (seção 2 do contrato).
+    pub(crate) async fn ensure_executor(
+        &self,
+        conn: &mut SqliteConnection,
+        table: &str,
+        uuid: &str,
+    ) -> Result<(), StoreError> {
+        let executor: Option<Option<String>> = sqlx::query_scalar(&format!(
+            "SELECT executor FROM {table} WHERE uuid = ? AND deleted_at IS NULL"
+        ))
+        .bind(uuid)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let executor = executor.ok_or(StoreError::NotFound)?;
+        match executor {
+            None => Ok(()),
+            Some(e) if Some(e.as_str()) == self.executor_for(true).as_deref() => Ok(()),
+            Some(e) if e == "server" => Err(StoreError::NotExecutor(
+                "esta execução é processada pela fila da versão web".into(),
+            )),
+            Some(_) => Err(StoreError::NotExecutor(
+                "esta execução é processada no computador do responsável por ela".into(),
+            )),
+        }
+    }
+
+    /// Calcula o hash dos PDFs que ainda não têm (projetos de antes da Fase 8). Não gera
+    /// outbox: o hash só viaja quando o projeto é vinculado, junto com o estudo inteiro.
+    async fn hash_missing_pdfs(&self) -> Result<(), StoreError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT uuid, pdf_path FROM studies WHERE pdf_path IS NOT NULL AND pdf_sha256 IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        for (uuid, rel) in rows {
+            match crate::files::hash_file(&self.root.join(&rel)) {
+                Ok((hash, size)) => {
+                    sqlx::query("UPDATE studies SET pdf_sha256 = ?, pdf_size = ? WHERE uuid = ?")
+                        .bind(hash)
+                        .bind(i64::try_from(size).unwrap_or(i64::MAX))
+                        .bind(&uuid)
+                        .execute(&self.pool)
+                        .await?;
+                }
+                Err(e) => tracing::warn!(study = %uuid, error = %e, "PDF sem hash"),
+            }
+        }
+        Ok(())
     }
 
     pub fn root(&self) -> &Path {
@@ -201,7 +357,7 @@ impl ProjectStore {
     }
 }
 
-fn options(root: &Path, create: bool) -> Result<SqliteConnectOptions, StoreError> {
+pub(crate) fn options(root: &Path, create: bool) -> Result<SqliteConnectOptions, StoreError> {
     let db = folder::db_path(root);
     // O caminho entra como `filename`, não em URL, para aceitar acentos e espaços.
     Ok(SqliteConnectOptions::from_str("sqlite:")?
@@ -285,6 +441,7 @@ pub(crate) async fn upsert_reviewer(
             .await
         }
         Some((name, initials, server_rev)) if name != actor.name || initials != actor.initials => {
+            let base = object(json!({ "name": name, "initials": initials }));
             sqlx::query(
                 "UPDATE reviewers SET name = ?, initials = ?, updated_at = ?, updated_by = ? \
                  WHERE uuid = ?",
@@ -297,12 +454,13 @@ pub(crate) async fn upsert_reviewer(
             .execute(&mut *conn)
             .await?;
             let fields = object(json!({ "name": actor.name, "initials": actor.initials }));
-            outbox::record(
+            outbox::record_with_base(
                 conn,
                 "reviewer",
                 &actor.uuid,
                 OutboxOp::Update,
                 &fields,
+                Some(&base),
                 server_rev,
                 &actor.uuid,
             )

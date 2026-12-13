@@ -5,6 +5,7 @@
   import type { MessageKey } from "../i18n/pt-BR";
   import type { SecretKey, SettingsView } from "../lib/types";
   import SecretField from "../lib/SecretField.svelte";
+  import ServerSettings from "./ServerSettings.svelte";
 
   function formFrom(s: SettingsView) {
     return {
@@ -147,6 +148,8 @@
         <SecretField {key} label={secretLabel(key)} saved={saved_(key)} />
       {/each}
     </section>
+
+    <ServerSettings />
 
     {#if app.info}
       <section class="card">

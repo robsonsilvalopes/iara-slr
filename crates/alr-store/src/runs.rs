@@ -681,6 +681,7 @@ impl ProjectStore {
             ("temperature", json!(input.temperature)),
             ("reviewer_uuid", json!(self.actor.uuid)),
             ("date", json!(date)),
+            ("executor", json!(self.executor_for(input.kind.is_ai()))),
         ];
         let uuid = entity::insert(&mut tx, phase.runs_entity(), &fields, &self.actor.uuid).await?;
         let run = get_run(&mut tx, &uuid).await?;
@@ -724,6 +725,8 @@ impl ProjectStore {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, uuid).await?;
         let p = r.phase;
+        self.ensure_executor(&mut conn, p.runs_table(), uuid)
+            .await?;
         let pending = if only_pending {
             format!(
                 " AND s.uuid NOT IN (SELECT study_uuid FROM {} WHERE {} = ?1 \

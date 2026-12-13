@@ -2,13 +2,15 @@
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
-  import { showError, showProject } from "../lib/app.svelte";
+  import { openSettings, showError, showProject } from "../lib/app.svelte";
   import { formatDate, t } from "../i18n/index.svelte";
   import type { RecentView } from "../lib/types";
   import NewProjectDialog from "../lib/NewProjectDialog.svelte";
+  import CloneDialog from "../lib/CloneDialog.svelte";
 
   let recent = $state<RecentView[]>([]);
   let creating = $state(false);
+  let cloning = $state(false);
   let busy = $state(false);
 
   /** Pasta-mãe do projeto mais recente, sugerida para o próximo. */
@@ -62,6 +64,7 @@
         {t("home.newProject")}
       </button>
       <button class="btn" onclick={chooseAndOpen} disabled={busy}>{t("home.openProject")}</button>
+      <button class="btn" onclick={() => (cloning = true)} disabled={busy}>{t("home.cloneProject")}</button>
     </div>
   </section>
 
@@ -97,6 +100,21 @@
     {/if}
   </section>
 </div>
+
+{#if cloning}
+  <CloneDialog
+    initialParent={suggestedParent}
+    onclose={() => (cloning = false)}
+    onsettings={() => {
+      cloning = false;
+      openSettings();
+    }}
+    oncloned={(project) => {
+      cloning = false;
+      showProject(project);
+    }}
+  />
+{/if}
 
 {#if creating}
   <NewProjectDialog

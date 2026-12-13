@@ -1115,3 +1115,147 @@ export interface PrismaView {
 }
 
 export type ReportExportKind = "flowSvg" | "flowPng" | "checklist" | "report";
+
+// ---------------------------------------------------------------- sincronização (Fase 8)
+
+export type SyncModeName = "manual" | "auto" | "paused";
+
+export interface SyncDefaults {
+  mode: SyncModeName;
+  intervalMinutes: number;
+  syncPdfs: boolean;
+  omitAiIo: boolean;
+}
+
+export interface ServerAccount {
+  userUuid: string;
+  name: string;
+  connectedAt: string;
+}
+
+export interface ServerView {
+  id: string;
+  name: string;
+  url: string;
+  account: ServerAccount | null;
+  connected: boolean;
+}
+
+export interface ServersView {
+  servers: ServerView[];
+  defaults: SyncDefaults;
+  installationId: string;
+}
+
+export interface ServerTest {
+  reachable: boolean;
+  serverName: string | null;
+  serverVersion: string | null;
+  apiVersion: string | null;
+  compatible: boolean | null;
+  account: string | null;
+  message: string | null;
+}
+
+export interface RemoteUser {
+  uuid: string;
+  name: string;
+  initials: string | null;
+}
+
+export interface RemoteProject {
+  uuid: string;
+  name: string;
+  role: "owner" | "collaborator";
+  owner: RemoteUser;
+  rev: number;
+  updatedAt: string;
+}
+
+export interface SyncLink {
+  serverUrl: string;
+  projectUuid: string;
+  cursor: string | null;
+  linkedAt: string;
+  lastSyncAt: string | null;
+  mode: SyncModeName;
+  intervalMinutes: number;
+  syncPdfs: boolean;
+  omitAiIo: boolean;
+  role: string | null;
+}
+
+export interface OutboxError {
+  entity: string;
+  entityUuid: string;
+  error: string;
+}
+
+export interface SyncState {
+  link: SyncLink | null;
+  pending: number;
+  conflicts: number;
+  errors: OutboxError[];
+  missingPdfs: number;
+}
+
+export interface SyncHistoryEntry {
+  id: number;
+  startedAt: string;
+  finishedAt: string;
+  kind: "sync" | "clone" | "link";
+  pushed: number;
+  pulled: number;
+  conflicts: number;
+  uploaded: number;
+  downloaded: number;
+  problems: string[];
+  error: string | null;
+}
+
+export interface SyncStatus {
+  state: SyncState;
+  server: ServerView | null;
+  running: boolean;
+  last: SyncHistoryEntry | null;
+}
+
+export interface SyncReport {
+  pushed: number;
+  pulled: number;
+  conflicts: number;
+  uploaded: number;
+  downloaded: number;
+  problems: string[];
+}
+
+export interface SyncPreferences {
+  mode: SyncModeName;
+  intervalMinutes: number;
+  syncPdfs: boolean;
+  omitAiIo: boolean;
+}
+
+export type SyncStage =
+  | { stage: "connecting" }
+  | { stage: "uploading"; done: number; total: number }
+  | { stage: "pushing"; sent: number }
+  | { stage: "pulling"; received: number }
+  | { stage: "downloading"; done: number; total: number };
+
+export interface SyncConflict {
+  id: number;
+  entity: string;
+  entityUuid: string;
+  kind: "fields" | "deletedRemotely" | "editedRemotely";
+  field: string | null;
+  localValue: unknown;
+  remoteValue: unknown;
+  remoteUpdatedBy: string | null;
+  remoteUpdatedByName: string | null;
+  remoteUpdatedAt: string | null;
+  detectedAt: string;
+  label: string;
+}
+
+export type Resolution = "local" | "remote" | "restore";

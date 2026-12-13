@@ -11,7 +11,7 @@ mesmos arquivos.
 | `schemas/change.json` | Envelope das alterações: `pushChange` (enviada) e `record` (recebida). |
 | `schemas/api.json` | Corpos das requisições e respostas, e o erro (RFC 9457). |
 | `schemas/entities/*.json` | Os campos de cada entidade (27). |
-| `entities.json` | Lista das entidades na ordem de dependência, com a tabela no desktop e na web, quem altera, campos só locais e campos que o desktop ainda não tem. |
+| `entities.json` | Lista das entidades na ordem de dependência, com a tabela no desktop e na web, quem altera e campos só locais. |
 | `examples/` | Exemplos válidos e inválidos. `examples/index.json` diz o schema de cada um. |
 
 Os schemas usam JSON Schema 2020-12 com `$id` em `https://sync-api.alr.invalid/v1/schemas/`.
@@ -67,6 +67,15 @@ desktop                                         servidor
 
   Só o executor grava os resultados por estudo, e a fila da web ignora execuções de um
   `client:`. Assim ninguém processa (nem paga) duas vezes.
+- **Cliente OAuth:** o desktop faz login com o `client_id` fixo
+  `0193a0f0-a1d0-7000-8000-00000000de5c` (cliente público, sem segredo). A web o cria com
+  `php artisan sync:oauth-client`; uma instalação pode trocá-lo por `SYNC_OAUTH_CLIENT_ID`
+  (decidido em 2026-12-12).
+- **Revisor sem conta:** um registro cujo revisor (`reviewer_uuid` das execuções, `created_by`,
+  `approved_by` e `consolidated_by` da calibração) não está ligado a uma conta da web recebe
+  `invalid` com `missingReference`, até a pessoa entrar no projeto e o revisor ser ligado pela
+  conta dela (`/reviewers/claim`). A web exige uma conta responsável em cada execução (decidido
+  em 2026-12-12).
 
 ## 3. Campos
 
@@ -155,7 +164,13 @@ Cada alteração roda na sua própria transação. A ordem das checagens é: per
 schema, regras abaixo.
 
 **insert**
-- Uuid que já existe dá `invalid` com `alreadyExists`.
+- Uuid que já existe dá `invalid` com `alreadyExists`. Exceção: o `insert` do próprio projeto
+  feito pelo dono, e o de um revisor ligado à conta da requisição, são os registros que o
+  `POST /projects` já criou ao vincular. Nesses casos o servidor aplica os valores e responde
+  `accepted` (decidido em 2026-12-12).
+- O projeto não é criado nem apagado pelo push: `insert` e `delete` de `project` dão `invalid`
+  com `schema`. Ele é criado com `POST /projects` e apagado na web.
+- Os registros antigos da web sem `custom_id` recebem um na primeira sincronização do projeto.
 - Chave única já ocupada por outro uuid (por exemplo, o mesmo critério no mesmo estudo e fase)
   dá `duplicate` com `existingUuid`.
 - `custom_id` já usado por outro registro vivo: o servidor atribui o próximo livre e responde
@@ -209,7 +224,7 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
 |---|---|---|
 | `owner` | `project`, perguntas, critérios, strings, templates, questões e opções de qualidade, campos de extração, `study`, critérios do estudo (`study_*_criterion`), calibração, e as execuções em si (`initial_screening`, `final_screening`, `extraction`, `quality_assessment`) | O dono do projeto. |
 | `run` | Os resultados por estudo de uma execução: `*_screening_study`, `screening_*_criterion`, `extraction_study`, `extraction_value`, `quality_assessment_study`, `quality_score` | Numa execução humana, a conta ligada ao `reviewer_uuid` da execução. Numa execução por IA, só o executor: `client:<id>` igual ao `ALR-Client-Id` da requisição, e a conta precisa ser a do responsável (nem o dono grava por ele). Com `server`, nenhum cliente. |
-| `self` | `reviewer` | Qualquer membro insere um revisor. Só a conta ligada a ele altera nome e iniciais. |
+| `self` | `reviewer` | Qualquer membro insere um revisor. Só a conta ligada a ele altera nome e iniciais. Um revisor ainda sem conta é alterado pelo dono. |
 
 - **Colaboradores:** veem tudo e só escrevem nos resultados das execuções de que são
   responsáveis. Por isso a dupla avaliação não gera conflito: cada revisor escreve só nos
@@ -223,6 +238,10 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
   ser o executor; na web (`server`), a fila usa a chave da conta do responsável. O dono nunca
   usa a chave de um colaborador, e o colaborador nunca usa a do dono. Se o responsável não tem
   chave, a execução fica parada até ele cadastrar uma (decidido em 2026-12-10).
+- **Executor no desktop:** o dono só grava `executor: client:<id>` se `<id>` for uma instalação
+  já usada pela conta do responsável. Senão, `forbidden` com `executorMismatch`.
+- **Contas com vários revisores:** se uma conta está ligada a mais de um revisor do projeto, o
+  servidor usa o primeiro como autor quando a alteração não diz qual é.
 - **Códigos:** recusas vêm como `forbidden`, com `notOwner`, `notRunWriter`, `notReviewerOwner`
   ou `executorMismatch`.
 
@@ -244,6 +263,13 @@ telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
 - **PDF fora da sincronização:** se a pessoa desligou os PDFs ou o arquivo passa do limite, o
   estudo sobe com `pdf_sha256` mesmo assim. O outro lado mostra que o PDF existe mas não foi
   baixado.
+- **`missingFile`:** o servidor só responde `invalid` com `missingFile` quando existe um upload
+  daquele hash ainda aberto. O cliente termina o upload e reenvia. Um hash que nunca foi enviado
+  é aceito e o estudo fica sem arquivo na web (decidido em 2026-12-12).
+- **Na web:** o arquivo fica guardado uma vez por projeto, e cada estudo recebe uma cópia
+  própria, porque a web apaga o PDF do estudo ao trocá-lo ou ao apagar o estudo. O hash dos PDFs
+  enviados pela web é calculado na primeira vez que são servidos, o que pode deixar lenta a
+  primeira sincronização de um projeto grande.
 
 ## 8. Versões
 
@@ -282,23 +308,23 @@ Valores que mudam:
 
 ## 10. O que falta em cada lado
 
-**Desktop (Fase 8):**
-- Migration `0009` com estas colunas:
-  - `studies.pdf_sha256` e `pdf_size`, calculados para os PDFs que já existem;
-  - `executor` nas quatro tabelas de execução, `client:<id>` nas execuções por IA criadas aqui;
-  - `sync_outbox.base_fields`.
-
-  Ao criar as colunas, tirar os nomes de `notYetInDesktop`, e o teste do `alr-store` passa a
-  exigi-las.
-- `ALR-Client-Id` nas configurações.
-- Execução por IA de projeto vinculado: só processa se o revisor local for o responsável (a
-  chave usada é sempre a desta instalação); senão a tela mostra quem precisa rodar.
-- O `alr-sync`:
-  - cliente HTTP e OAuth com PKCE;
-  - compactação da outbox, push, pull, uploads e downloads;
-  - a tela de conflitos.
-- Outbox antiga: entradas gravadas antes deste contrato podem trazer `evidence` como texto. O
-  cliente converte para objeto ao enviar.
+**Desktop (Fase 8):** implementado (2026-12-13).
+- Migration `0009`: `studies.pdf_sha256`/`pdf_size` (calculados ao abrir para os PDFs que já
+  existem), `executor` nas quatro tabelas de execução, `sync_outbox.base_fields` e
+  `last_error`, preferências do vínculo em `sync_link`, `sync_conflicts.kind`/`remote_rev` e a
+  tabela `sync_history`. `notYetInDesktop` saiu de `entities.json`.
+- `ALR-Client-Id` gerado uma vez nas configurações (`installation_id`).
+- Execução por IA: só processa se o executor for vazio ou desta instalação; senão o erro
+  `notExecutor` diz que ela pertence a outro lugar.
+- `alr-sync`: OAuth com PKCE e loopback, cliente HTTP com renovação do token, compactação da
+  outbox, push em lotes reenviáveis, pull, uploads em partes e downloads retomáveis, clonar e
+  vincular. Testado contra um servidor simulado (`crates/alr-sync/tests/engine.rs`).
+- Telas: Configurações → Servidor web, Projeto → Sincronização (conflitos, histórico,
+  preferências), indicador na barra do projeto e "Baixar do servidor" na tela inicial.
+- Outbox antiga: o push manda os valores atuais da linha, então `evidence` gravado como texto
+  sai como objeto.
+- **Lacuna:** a API não tem endpoint de revogação. Desconectar apaga só o token local; a
+  revogação no servidor é feita na web (Configurações → Dispositivos).
 
 **Web (seção 3.7.6 do plano, mais o que este contrato pede):**
 - **Tabelas sincronizadas:** precisam de `uuid`, SoftDeletes e `rev`. O projeto precisa do
@@ -320,6 +346,22 @@ Decidido (2026-12-10):
 - Só o dono cria execuções (seção 6).
 - Cada pessoa usa a própria chave de API; a execução roda com a chave do responsável (seção 6).
 - Os templates da web sem `project_id` (globais) não sincronizam.
+
+Decidido (2026-12-12):
+- O `client_id` OAuth do desktop é fixo (seção 2).
+- Um revisor sem conta na web não pode ser o responsável nem o autor gravado de um registro
+  enviado: `invalid` com `missingReference` até ser ligado (seção 2).
+- O `insert` do projeto e dos revisores que o `POST /projects` já criou é aceito e aplica os
+  valores, em vez de `alreadyExists` (seção 5.3).
+- `missingFile` só enquanto há um upload daquele hash aberto; um hash nunca enviado é aceito sem
+  arquivo (seção 7).
+- O dono altera os revisores ainda sem conta (seção 6).
+- O projeto não é criado nem apagado pelo push: `invalid` com `schema` (seção 5.3).
+- Um executor `client:<id>` precisa ser uma instalação da conta do responsável; senão,
+  `executorMismatch` (seção 6).
+- Os registros antigos sem `custom_id` recebem um na primeira sincronização (seção 5.3).
+- Os templates da web sem `type` não sincronizam.
+- Uma conta ligada a vários revisores aparece como o primeiro deles (seção 6).
 
 Em aberto:
 - **Markdown:** fora da v1. Reavaliar se a diferença entre os conversores atrapalhar a comparação

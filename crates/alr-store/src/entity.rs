@@ -271,12 +271,20 @@ pub(crate) async fn update(
         .bind(uuid)
         .execute(&mut *conn)
         .await?;
-    outbox::record(
+    let base: Map<String, Value> = changed
+        .iter()
+        .map(|(c, _)| {
+            let value = current.get(*c).cloned().unwrap_or(Value::Null);
+            ((*c).to_string(), value)
+        })
+        .collect();
+    outbox::record_with_base(
         conn,
         entity.name,
         uuid,
         OutboxOp::Update,
         &as_map(&changed),
+        Some(&base),
         server_rev,
         actor,
     )

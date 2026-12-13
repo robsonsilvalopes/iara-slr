@@ -16,6 +16,7 @@ mod entity;
 mod error;
 mod exchange;
 mod extraction;
+mod files;
 mod folder;
 mod markdown;
 mod outbox;
@@ -27,6 +28,7 @@ mod screening;
 mod screening_exchange;
 mod store;
 mod studies;
+mod sync;
 #[cfg(test)]
 mod sync_contract;
 mod tasks;
@@ -39,6 +41,7 @@ pub use calibration::{
 pub use error::StoreError;
 pub use exchange::{export_file_name, report_file_name, to_pretty_json, ImportedSection};
 pub use extraction::{ExtractionDetail, ExtractionSheet, FieldView, ValueInput};
+pub use files::{hash_file, sha256_hex};
 pub use folder::{folder_name_for, is_project_folder, PROJECT_EXTENSION};
 pub use markdown::{MarkdownCounts, MarkdownFailure, MarkdownJob};
 pub use outbox::{OutboxEntry, OutboxOp};
@@ -66,5 +69,10 @@ pub use studies::{
     AssignedPdf, AutoDuplicatesResult, BulkPdfResult, CalibrationFilter, CriteriaPhase,
     DuplicateMatch, IncludedStudy, OpenAccessCounts, PdfJobs, PdfTargetInfo, SortKey, StatusFilter,
     StudyCriteria, StudyImport, StudyPage, StudyQuery, UnassignedPdf, DUPLICATE_CRITERION,
+};
+pub use sync::{
+    ApplyOutcome, BatchItem, MissingPdf, OutboxError, PullSession, PushBatch, PushOutcome,
+    Resolution, SyncConflict, SyncHistoryEntry, SyncLink, SyncMode, SyncPreferences, SyncState,
+    UploadItem,
 };
 pub use tasks::{now_ms, NewTask, Task, TaskCounts, TaskGroup, TaskState, TaskStore};

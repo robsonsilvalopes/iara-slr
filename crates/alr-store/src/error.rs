@@ -55,6 +55,12 @@ pub enum StoreError {
     #[error("o item não existe ou foi apagado")]
     NotFound,
 
+    #[error("{0}")]
+    NotExecutor(String),
+
+    #[error("{0}")]
+    Sync(String),
+
     #[error("erro de arquivo: {0}")]
     Io(#[from] std::io::Error),
 

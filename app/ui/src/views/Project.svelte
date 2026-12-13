@@ -1,9 +1,18 @@
 <script lang="ts">
+  import { onDestroy, onMount } from "svelte";
+  import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
+  import { api } from "../lib/api";
   import { app, closeProject, showError } from "../lib/app.svelte";
   import { t } from "../i18n/index.svelte";
   import type { MessageKey } from "../i18n/pt-BR";
-  import type { NumberedKind, ProjectView, StepGroup, StepStatus } from "../lib/types";
+  import type {
+    NumberedKind,
+    ProjectView,
+    StepGroup,
+    StepStatus,
+    SyncStatus,
+  } from "../lib/types";
   import ExchangeDialog from "../lib/ExchangeDialog.svelte";
   import Appraisal from "./Appraisal.svelte";
   import Duplicates from "./Duplicates.svelte";
@@ -17,11 +26,12 @@
   import Report from "./Report.svelte";
   import SearchStrings from "./SearchStrings.svelte";
   import Studies from "./Studies.svelte";
+  import Sync from "./Sync.svelte";
 
   let { project }: { project: ProjectView } = $props();
 
   /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
-  const CURRENT_PHASE = 7;
+  const CURRENT_PHASE = 8;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
     researchQuestions: "researchQuestion",
@@ -30,6 +40,46 @@
   };
 
   let exchange = $state(false);
+  let sync = $state<SyncStatus | null>(null);
+  let syncing = $state(false);
+  let unlisten: UnlistenFn[] = [];
+
+  async function loadSync() {
+    try {
+      sync = await api.syncStatus();
+      syncing = sync.running;
+    } catch {
+      sync = null;
+    }
+  }
+
+  onMount(async () => {
+    unlisten.push(
+      await listen("sync-progress", () => (syncing = true)),
+      await listen("sync-changed", () => void loadSync()),
+    );
+  });
+
+  onDestroy(() => unlisten.forEach((u) => u()));
+
+  // Recarrega o estado quando o projeto muda (edições mudam o número de pendências).
+  $effect(() => {
+    void project.pendingChanges;
+    void project.info.uuid;
+    void loadSync();
+  });
+
+  type Indicator = "notLinked" | "syncing" | "conflict" | "error" | "paused" | "pending" | "synced";
+  const indicator = $derived.by((): Indicator => {
+    const link = sync?.state.link;
+    if (!sync || !link) return "notLinked";
+    if (syncing) return "syncing";
+    if (sync.state.conflicts > 0) return "conflict";
+    if (sync.last?.error || sync.state.errors.length > 0) return "error";
+    if (link.mode === "paused") return "paused";
+    if (sync.state.pending > 0) return "pending";
+    return "synced";
+  });
 
   const stepsByGroup = $derived(
     groups.map((group) => ({ group, steps: project.steps.filter((s) => s.group === group) })),
@@ -37,7 +87,9 @@
 
   // Se a etapa aberta sumiu (ex.: a avaliação de qualidade foi desligada), volta ao início.
   $effect(() => {
-    if (!project.steps.some((s) => s.key === app.step)) app.step = "projectInfo";
+    if (app.step !== "sync" && !project.steps.some((s) => s.key === app.step)) {
+      app.step = "projectInfo";
+    }
   });
 
   function detailText(step: StepStatus): string {
@@ -132,7 +184,22 @@
     {/each}
 
     <div class="footer">
-      <p class="hint">{t("project.pendingChanges", { count: project.pendingChanges })}</p>
+      <button
+        class="sync-indicator {indicator}"
+        class:active={app.step === "sync"}
+        onclick={() => (app.step = "sync")}
+        title={t("sync.title")}
+      >
+        <span class="dot" aria-hidden="true"></span>
+        <span>
+          {t(`sync.indicator.${indicator}` as MessageKey, {
+            count: indicator === "conflict" ? (sync?.state.conflicts ?? 0) : (sync?.state.pending ?? 0),
+          })}
+        </span>
+      </button>
+      {#if indicator === "notLinked"}
+        <p class="hint">{t("project.pendingChanges", { count: project.pendingChanges })}</p>
+      {/if}
       <button class="btn link" onclick={() => (exchange = true)}>{t("exchange.open")}</button>
       <button class="btn link" onclick={showFolder}>{t("nav.showFolder")}</button>
       <button class="btn link" onclick={closeProject}>{t("nav.closeProject")}</button>
@@ -167,6 +234,8 @@
         <Report />
       {:else if app.step === "prisma"}
         <Prisma />
+      {:else if app.step === "sync"}
+        <Sync />
       {/if}
     {/key}
   </section>
@@ -268,6 +337,63 @@
   .footer .btn {
     white-space: normal;
     text-align: left;
+  }
+
+  .sync-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.35rem 0.25rem;
+    margin-bottom: 0.25rem;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-size: 0.85rem;
+  }
+
+  .sync-indicator:hover,
+  .sync-indicator.active {
+    background: var(--surface-2);
+  }
+
+  .dot {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+
+  .synced .dot {
+    background: var(--ok);
+  }
+
+  .pending .dot,
+  .syncing .dot {
+    background: var(--accent);
+  }
+
+  .syncing .dot {
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  .conflict .dot,
+  .error .dot {
+    background: var(--danger);
+  }
+
+  .conflict,
+  .error {
+    color: var(--danger);
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.3;
+    }
   }
 
   .content {

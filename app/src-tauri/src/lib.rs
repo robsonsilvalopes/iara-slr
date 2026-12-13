@@ -12,6 +12,7 @@ mod screening;
 mod search;
 mod state;
 mod studies;
+mod sync;
 mod tasks;
 
 use alr_config::{ConfigStore, KeyringStore, ModelsStore};
@@ -61,6 +62,7 @@ pub fn run() {
         .setup(|app| {
             let _ = app.state::<AppState>().handle.set(app.handle().clone());
             markdown::spawn(app.handle().clone());
+            sync::spawn_auto(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -189,6 +191,24 @@ pub fn run() {
             report::export_prisma_svg,
             report::export_prisma_checklist,
             report::write_export_file,
+            sync::list_servers,
+            sync::add_server,
+            sync::remove_server,
+            sync::save_sync_defaults,
+            sync::test_server,
+            sync::connect_server,
+            sync::cancel_connect,
+            sync::disconnect_server,
+            sync::remote_projects,
+            sync::clone_remote_project,
+            sync::sync_status,
+            sync::link_project,
+            sync::sync_now,
+            sync::set_sync_preferences,
+            sync::unlink_project,
+            sync::sync_conflicts,
+            sync::resolve_sync_conflict,
+            sync::sync_history,
         ])
         .build(tauri::generate_context!());
 
@@ -204,7 +224,10 @@ pub fn run() {
         if let RunEvent::Exit = event {
             // Fecha o banco com checkpoint do WAL antes de sair.
             let state = handle.state::<AppState>();
-            tauri::async_runtime::block_on(state.close_project());
+            tauri::async_runtime::block_on(async {
+                sync::sync_before_close(&state).await;
+                state.close_project().await;
+            });
             tracing::info!("AI LitReview encerrado");
         }
     });

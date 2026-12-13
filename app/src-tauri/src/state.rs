@@ -38,6 +38,10 @@ pub struct AppState {
     pub executor: tokio::sync::Mutex<Option<Executor>>,
     /// Para os eventos enviados de fora dos comandos (executor de tarefas).
     pub handle: OnceLock<AppHandle>,
+    /// Uma sincronização por vez (manual, automática ou ao fechar).
+    pub sync_running: tokio::sync::Mutex<()>,
+    /// Cancela o login pelo navegador em andamento.
+    pub login_cancel: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
 }
 
 impl AppState {
@@ -59,6 +63,8 @@ impl AppState {
             catalog: tokio::sync::Mutex::new(None),
             executor: tokio::sync::Mutex::new(None),
             handle: OnceLock::new(),
+            sync_running: tokio::sync::Mutex::new(()),
+            login_cancel: Mutex::new(None),
         }
     }
 

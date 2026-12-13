@@ -58,14 +58,31 @@ pub enum SecretError {
 }
 
 pub trait SecretStore: Send + Sync {
-    fn get(&self, key: SecretKey) -> Result<Option<String>, SecretError>;
-    fn set(&self, key: SecretKey, value: &str) -> Result<(), SecretError>;
+    /// Uma entrada qualquer do cofre, pelo nome (ex.: tokens da sincronização por servidor).
+    fn get_named(&self, account: &str) -> Result<Option<String>, SecretError>;
+    fn set_named(&self, account: &str, value: &str) -> Result<(), SecretError>;
+    /// Apagar uma entrada que não existe não é erro.
+    fn delete_named(&self, account: &str) -> Result<(), SecretError>;
+
+    fn get(&self, key: SecretKey) -> Result<Option<String>, SecretError> {
+        self.get_named(key.account())
+    }
+    fn set(&self, key: SecretKey, value: &str) -> Result<(), SecretError> {
+        self.set_named(key.account(), value)
+    }
     /// Apagar uma chave que não existe não é erro.
-    fn delete(&self, key: SecretKey) -> Result<(), SecretError>;
+    fn delete(&self, key: SecretKey) -> Result<(), SecretError> {
+        self.delete_named(key.account())
+    }
 
     fn has(&self, key: SecretKey) -> Result<bool, SecretError> {
         Ok(self.get(key)?.is_some())
     }
+}
+
+/// Nome da entrada do token de renovação da sincronização de um servidor.
+pub fn sync_token_account(server_id: &str) -> String {
+    format!("sync_refresh_token:{server_id}")
 }
 
 /// Valor aparado; vazio é recusado (na web, campo vazio mantém a chave salva).
@@ -83,28 +100,28 @@ fn clean(value: &str) -> Result<&str, SecretError> {
 pub struct KeyringStore;
 
 impl KeyringStore {
-    fn entry(key: SecretKey) -> Result<keyring::Entry, SecretError> {
-        keyring::Entry::new(SERVICE, key.account()).map_err(map_err)
+    fn entry(account: &str) -> Result<keyring::Entry, SecretError> {
+        keyring::Entry::new(SERVICE, account).map_err(map_err)
     }
 }
 
 impl SecretStore for KeyringStore {
-    fn get(&self, key: SecretKey) -> Result<Option<String>, SecretError> {
-        match Self::entry(key)?.get_password() {
+    fn get_named(&self, account: &str) -> Result<Option<String>, SecretError> {
+        match Self::entry(account)?.get_password() {
             Ok(v) => Ok(Some(v)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(map_err(e)),
         }
     }
 
-    fn set(&self, key: SecretKey, value: &str) -> Result<(), SecretError> {
-        Self::entry(key)?
+    fn set_named(&self, account: &str, value: &str) -> Result<(), SecretError> {
+        Self::entry(account)?
             .set_password(clean(value)?)
             .map_err(map_err)
     }
 
-    fn delete(&self, key: SecretKey) -> Result<(), SecretError> {
-        match Self::entry(key)?.delete_credential() {
+    fn delete_named(&self, account: &str) -> Result<(), SecretError> {
+        match Self::entry(account)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(map_err(e)),
         }
@@ -123,11 +140,11 @@ fn map_err(err: keyring::Error) -> SecretError {
 /// Cofre em memória, para testes e para quando o cofre do sistema não existe.
 #[derive(Debug, Default)]
 pub struct MemoryStore {
-    values: Mutex<HashMap<SecretKey, String>>,
+    values: Mutex<HashMap<String, String>>,
 }
 
 impl MemoryStore {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<SecretKey, String>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
         self.values
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -135,18 +152,18 @@ impl MemoryStore {
 }
 
 impl SecretStore for MemoryStore {
-    fn get(&self, key: SecretKey) -> Result<Option<String>, SecretError> {
-        Ok(self.lock().get(&key).cloned())
+    fn get_named(&self, account: &str) -> Result<Option<String>, SecretError> {
+        Ok(self.lock().get(account).cloned())
     }
 
-    fn set(&self, key: SecretKey, value: &str) -> Result<(), SecretError> {
+    fn set_named(&self, account: &str, value: &str) -> Result<(), SecretError> {
         let value = clean(value)?.to_string();
-        self.lock().insert(key, value);
+        self.lock().insert(account.to_string(), value);
         Ok(())
     }
 
-    fn delete(&self, key: SecretKey) -> Result<(), SecretError> {
-        self.lock().remove(&key);
+    fn delete_named(&self, account: &str) -> Result<(), SecretError> {
+        self.lock().remove(account);
         Ok(())
     }
 }

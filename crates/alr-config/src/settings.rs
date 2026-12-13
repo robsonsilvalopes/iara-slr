@@ -28,6 +28,48 @@ pub struct RecentProject {
     pub last_opened: String,
 }
 
+/// Conta da web conectada a um servidor (o token fica no cofre do sistema).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerAccount {
+    pub user_uuid: String,
+    pub name: String,
+    pub connected_at: String,
+}
+
+/// Um servidor da versão web (Configurações → Servidor web).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerConfig {
+    pub id: String,
+    pub name: String,
+    /// Sem barra no fim.
+    pub url: String,
+    pub account: Option<ServerAccount>,
+}
+
+/// Padrões para novos vínculos de projeto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncDefaults {
+    /// `manual`, `auto` ou `paused`.
+    pub mode: String,
+    pub interval_minutes: i64,
+    pub sync_pdfs: bool,
+    pub omit_ai_io: bool,
+}
+
+impl Default for SyncDefaults {
+    fn default() -> Self {
+        Self {
+            mode: "manual".into(),
+            interval_minutes: 15,
+            sync_pdfs: true,
+            omit_ai_io: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -38,6 +80,10 @@ pub struct Settings {
     /// `None` segue o idioma do sistema.
     pub language: Option<String>,
     pub recent_projects: Vec<RecentProject>,
+    /// Uuid desta instalação (`ALR-Client-Id` da sincronização), gerado uma vez.
+    pub installation_id: Option<String>,
+    pub servers: Vec<ServerConfig>,
+    pub sync_defaults: SyncDefaults,
 }
 
 impl Default for Settings {
@@ -52,6 +98,9 @@ impl Default for Settings {
             contact_email: None,
             language: None,
             recent_projects: Vec::new(),
+            installation_id: Some(uuid::Uuid::now_v7().to_string()),
+            servers: Vec::new(),
+            sync_defaults: SyncDefaults::default(),
         }
     }
 }
@@ -79,6 +128,14 @@ pub enum ConfigError {
     InvalidEmail,
     #[error("idioma não suportado: {0}")]
     UnsupportedLanguage(String),
+    #[error("endereço do servidor inválido: use https:// (http:// só em localhost)")]
+    InvalidServerUrl,
+    #[error("o nome do servidor é obrigatório")]
+    ServerNameRequired,
+    #[error("este servidor já está na lista")]
+    ServerExists,
+    #[error("servidor não encontrado")]
+    ServerNotFound,
     #[error("erro ao ler ou gravar as configurações: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -158,6 +215,11 @@ impl ConfigStore {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Settings::default(), true),
             Err(e) => return Err(e.into()),
         };
+        let mut settings = settings;
+        let write_back = write_back || settings.installation_id.is_none();
+        if settings.installation_id.is_none() {
+            settings.installation_id = Some(uuid::Uuid::now_v7().to_string());
+        }
         let store = Self {
             dir: dir.to_path_buf(),
             settings,
@@ -199,6 +261,76 @@ impl ConfigStore {
         self.replace(next)
     }
 
+    pub fn installation_id(&self) -> String {
+        self.settings.installation_id.clone().unwrap_or_default()
+    }
+
+    pub fn add_server(&mut self, name: &str, url: &str) -> Result<&Settings, ConfigError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(ConfigError::ServerNameRequired);
+        }
+        let url = normalize_server_url(url).ok_or(ConfigError::InvalidServerUrl)?;
+        if self.settings.servers.iter().any(|s| s.url == url) {
+            return Err(ConfigError::ServerExists);
+        }
+        let mut next = self.settings.clone();
+        next.servers.push(ServerConfig {
+            id: uuid::Uuid::now_v7().to_string(),
+            name: name.to_string(),
+            url,
+            account: None,
+        });
+        self.replace(next)
+    }
+
+    pub fn remove_server(&mut self, id: &str) -> Result<&Settings, ConfigError> {
+        let mut next = self.settings.clone();
+        let before = next.servers.len();
+        next.servers.retain(|s| s.id != id);
+        if next.servers.len() == before {
+            return Err(ConfigError::ServerNotFound);
+        }
+        self.replace(next)
+    }
+
+    pub fn set_server_account(
+        &mut self,
+        id: &str,
+        account: Option<ServerAccount>,
+    ) -> Result<&Settings, ConfigError> {
+        let mut next = self.settings.clone();
+        let server = next
+            .servers
+            .iter_mut()
+            .find(|s| s.id == id)
+            .ok_or(ConfigError::ServerNotFound)?;
+        server.account = account;
+        self.replace(next)
+    }
+
+    pub fn server(&self, id: &str) -> Option<&ServerConfig> {
+        self.settings.servers.iter().find(|s| s.id == id)
+    }
+
+    pub fn server_by_url(&self, url: &str) -> Option<&ServerConfig> {
+        let url = normalize_server_url(url)?;
+        self.settings.servers.iter().find(|s| s.url == url)
+    }
+
+    pub fn set_sync_defaults(&mut self, defaults: SyncDefaults) -> Result<&Settings, ConfigError> {
+        let mut next = self.settings.clone();
+        next.sync_defaults = SyncDefaults {
+            mode: match defaults.mode.as_str() {
+                "auto" | "paused" => defaults.mode,
+                _ => "manual".into(),
+            },
+            interval_minutes: defaults.interval_minutes.clamp(1, 1440),
+            ..defaults
+        };
+        self.replace(next)
+    }
+
     pub fn forget_recent(&mut self, path: &Path) -> Result<&Settings, ConfigError> {
         let mut next = self.settings.clone();
         next.recent_projects.retain(|r| !same_path(&r.path, path));
@@ -227,6 +359,19 @@ fn same_path(a: &Path, b: &Path) -> bool {
         norm(a) == norm(b)
     } else {
         a == b
+    }
+}
+
+/// Endereço de servidor sem barra no fim; HTTPS obrigatório, exceto em localhost.
+fn normalize_server_url(url: &str) -> Option<String> {
+    let trimmed = url.trim().trim_end_matches('/');
+    let parsed = url::Url::parse(trimmed).ok()?;
+    let host = parsed.host_str()?;
+    let local = matches!(host, "localhost" | "127.0.0.1" | "[::1]" | "::1");
+    match parsed.scheme() {
+        "https" => Some(trimmed.to_string()),
+        "http" if local => Some(trimmed.to_string()),
+        _ => None,
     }
 }
 
@@ -397,6 +542,32 @@ mod tests {
         let store = ConfigStore::load(dir.path()).expect("carrega");
         assert_eq!(store.settings().ollama_url, DEFAULT_OLLAMA_URL);
         assert!(dir.path().join("settings.json.bak").is_file());
+    }
+
+    #[test]
+    fn servers_and_installation_id() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut store = ConfigStore::load(dir.path()).expect("carrega");
+        let id = store.installation_id();
+        assert_eq!(id.len(), 36);
+        assert!(store.add_server("Web", "http://example.org").is_err());
+        store
+            .add_server("Local", "http://localhost:8081/")
+            .expect("adiciona");
+        assert!(matches!(
+            store.add_server("De novo", "http://localhost:8081"),
+            Err(ConfigError::ServerExists)
+        ));
+        let server = store
+            .server_by_url("http://localhost:8081/")
+            .expect("acha")
+            .clone();
+        assert_eq!(server.url, "http://localhost:8081");
+        let reloaded = ConfigStore::load(dir.path()).expect("recarrega");
+        assert_eq!(reloaded.installation_id(), id);
+        assert_eq!(reloaded.settings().servers.len(), 1);
+        store.remove_server(&server.id).expect("remove");
+        assert!(store.settings().servers.is_empty());
     }
 
     #[test]

@@ -957,6 +957,7 @@ impl ProjectStore {
             ),
             ("reviewer_uuid", json!(self.actor.uuid)),
             ("date", json!(date)),
+            ("executor", json!(self.executor_for(input.kind.is_ai()))),
         ];
         if phase == ScreeningPhase::Initial {
             fields.push(("scope", json!(input.scope.as_str())));
@@ -1054,6 +1055,8 @@ impl ProjectStore {
         if !screening.kind.is_ai() {
             return Ok(Vec::new());
         }
+        let table = screenings_entity(screening.phase).table;
+        self.ensure_executor(&mut conn, table, uuid).await?;
         scoped_studies(&mut conn, &screening, only_pending).await
     }
 

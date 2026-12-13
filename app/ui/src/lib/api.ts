@@ -74,10 +74,43 @@ import type {
   TemplateInput,
   TemplateType,
   TemplateTypeInfo,
+  RemoteProject,
+  Resolution,
+  ServersView,
+  ServerTest,
+  SyncConflict,
+  SyncDefaults,
+  SyncHistoryEntry,
+  SyncPreferences,
+  SyncReport,
+  SyncStatus,
 } from "./types";
 
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
+
+  listServers: () => invoke<ServersView>("list_servers"),
+  addServer: (name: string, url: string) => invoke<ServersView>("add_server", { name, url }),
+  removeServer: (id: string) => invoke<ServersView>("remove_server", { id }),
+  saveSyncDefaults: (defaults: SyncDefaults) =>
+    invoke<ServersView>("save_sync_defaults", { defaults }),
+  testServer: (id: string) => invoke<ServerTest>("test_server", { id }),
+  connectServer: (id: string) => invoke<ServersView>("connect_server", { id }),
+  cancelConnect: () => invoke<void>("cancel_connect"),
+  disconnectServer: (id: string) => invoke<ServersView>("disconnect_server", { id }),
+  remoteProjects: (id: string) => invoke<RemoteProject[]>("remote_projects", { id }),
+  cloneRemoteProject: (id: string, projectUuid: string, parent: string) =>
+    invoke<ProjectView>("clone_remote_project", { id, projectUuid, parent }),
+  syncStatus: () => invoke<SyncStatus>("sync_status"),
+  linkProject: (id: string) => invoke<SyncReport>("link_project", { id }),
+  syncNow: () => invoke<SyncReport | null>("sync_now"),
+  setSyncPreferences: (prefs: SyncPreferences) =>
+    invoke<SyncStatus>("set_sync_preferences", { prefs }),
+  unlinkProject: () => invoke<void>("unlink_project"),
+  syncConflicts: () => invoke<SyncConflict[]>("sync_conflicts"),
+  resolveSyncConflict: (id: number, resolution: Resolution) =>
+    invoke<SyncConflict[]>("resolve_sync_conflict", { input: { id, resolution } }),
+  syncHistory: () => invoke<SyncHistoryEntry[]>("sync_history"),
 
   getSettings: () => invoke<SettingsView>("get_settings"),
   saveSettings: (update: SettingsUpdate) => invoke<SettingsView>("save_settings", { update }),

@@ -24,6 +24,7 @@ alr-llm.workspace = true
 alr-pdf.workspace = true
 alr-sources.workspace = true
 alr-store.workspace = true
+alr-sync.workspace = true
 chrono.workspace = true
 directories.workspace = true
 serde.workspace = true

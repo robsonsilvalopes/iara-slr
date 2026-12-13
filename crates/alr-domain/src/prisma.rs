@@ -17,7 +17,10 @@ use crate::php;
 pub const ADJUSTABLE: &[(&str, &str)] = &[
     ("registers", "Records identified from registers"),
     ("duplicates", "Duplicate records removed"),
-    ("automation", "Records marked as ineligible by automation tools"),
+    (
+        "automation",
+        "Records marked as ineligible by automation tools",
+    ),
     ("other_removed", "Records removed for other reasons"),
     ("screened", "Records screened"),
     ("screening_excluded", "Records excluded (screening)"),
@@ -513,7 +516,10 @@ pub fn svg(flow: &Flow, title: &str) -> String {
         },
         Row {
             phase: "Screening",
-            left: vec!["Records screened".into(), format!("(n = {})", f(n.screened))],
+            left: vec![
+                "Records screened".into(),
+                format!("(n = {})", f(n.screened)),
+            ],
             right: Some(vec![
                 "Records excluded**".into(),
                 format!("(n = {})", f(n.screening_excluded)),
@@ -735,7 +741,10 @@ fn arrow(x1: f64, y1: f64, x2: f64, y2: f64) -> String {
         x2 - len * (angle + spread).cos(),
         y2 - len * (angle + spread).sin(),
     );
-    let shaft = (x2 - (len - 2.0) * angle.cos(), y2 - (len - 2.0) * angle.sin());
+    let shaft = (
+        x2 - (len - 2.0) * angle.cos(),
+        y2 - (len - 2.0) * angle.sin(),
+    );
     format!(
         r##"<line x1="{}" y1="{}" x2="{}" y2="{}" stroke="#333" stroke-width="1.4"/><polygon points="{},{} {},{} {},{}" fill="#333"/>"##,
         f1(x1),
@@ -1349,7 +1358,11 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
     s.insert(
         "16a",
         [
-            format!("Records identified: {} ({})", flow.identified, dbs.join("; ")),
+            format!(
+                "Records identified: {} ({})",
+                flow.identified,
+                dbs.join("; ")
+            ),
             format!("Duplicates removed: {}", n.duplicates),
             format!(
                 "Records screened: {}; excluded: {}",
@@ -1495,9 +1508,15 @@ mod tests {
                 },
             ]
         );
-        assert!(flow.warnings.contains(&FlowWarning::Undeduplicated { count: 1 }));
-        assert!(flow.warnings.contains(&FlowWarning::ScreeningPending { count: 1 }));
-        assert!(flow.warnings.contains(&FlowWarning::NotRetrieved { count: 1 }));
+        assert!(flow
+            .warnings
+            .contains(&FlowWarning::Undeduplicated { count: 1 }));
+        assert!(flow
+            .warnings
+            .contains(&FlowWarning::ScreeningPending { count: 1 }));
+        assert!(flow
+            .warnings
+            .contains(&FlowWarning::NotRetrieved { count: 1 }));
         assert!(flow.warnings.contains(&FlowWarning::MultipleReasons));
     }
 
@@ -1615,7 +1634,8 @@ mod tests {
         assert_eq!(answered(&answers), 1);
         let rows = rows(&answers, &HashMap::new());
         assert!(rows[0].show_topic);
-        let items_10: Vec<&ChecklistRow> = rows.iter().filter(|r| r.topic == "Data items").collect();
+        let items_10: Vec<&ChecklistRow> =
+            rows.iter().filter(|r| r.topic == "Data items").collect();
         assert!(items_10[0].show_topic && !items_10[1].show_topic);
     }
 
@@ -1647,13 +1667,15 @@ mod tests {
         let s = suggestions(&ctx, &flow);
         assert_eq!(s["4"], "Objective: Map LLM use\nRQ1: What?");
         assert_eq!(s["5"], "Inclusion IC1: Empirical");
-        assert!(s["6"].starts_with("Scopus (searched through its API): 4 records imported on 2026-12-01\n"));
+        assert!(s["6"]
+            .starts_with("Scopus (searched through its API): 4 records imported on 2026-12-01\n"));
         assert_eq!(s["7"], "Scopus:\nllm AND screening");
         assert_eq!(
             s["8"],
             "Title and abstract screening \"GPT\" (2026-12-02): automation: large language model openai/gpt via OpenRouter, prompt template \"T1\", reasoning effort low"
         );
-        assert!(s["16a"].starts_with("Records identified: 7 (Scopus 4; IEEE 2; Source not specified 1)"));
+        assert!(s["16a"]
+            .starts_with("Records identified: 7 (Scopus 4; IEEE 2; Source not specified 1)"));
         assert!(!s.contains_key("9"));
     }
 }

@@ -229,7 +229,9 @@ pub fn write_checklist_xlsx(
         "Recorded in the tool",
     ];
     for (c, h) in (0u16..).zip(headers) {
-        sheet.write_string_with_format(2, c, h, &header).map_err(err)?;
+        sheet
+            .write_string_with_format(2, c, h, &header)
+            .map_err(err)?;
     }
     let mut r: u32 = 3;
     let mut current = None;
@@ -250,7 +252,9 @@ pub fn write_checklist_xlsx(
             line.notes,
             line.suggestion,
         ]) {
-            sheet.write_string_with_format(r, c, v, &wrap).map_err(err)?;
+            sheet
+                .write_string_with_format(r, c, v, &wrap)
+                .map_err(err)?;
         }
         r += 1;
     }

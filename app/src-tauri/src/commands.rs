@@ -216,8 +216,10 @@ pub async fn open_project(state: State<'_, AppState>, path: String) -> CommandRe
 /// Põe o projeto recém-aberto no lugar do atual (fechando-o) e o registra nos recentes.
 pub(crate) async fn replace_open_project(
     state: &AppState,
-    store: ProjectStore,
+    mut store: ProjectStore,
 ) -> CommandResult<ProjectView> {
+    let installation = state.config().installation_id();
+    store.set_installation(&installation).await?;
     let view = project_view(&store).await?;
     let tasks = store.tasks();
     let jobs = store.screening_jobs();
@@ -243,6 +245,7 @@ pub(crate) async fn replace_open_project(
 
 #[tauri::command]
 pub async fn close_project(state: State<'_, AppState>) -> CommandResult<()> {
+    crate::sync::sync_before_close(&state).await;
     state.close_project().await;
     Ok(())
 }

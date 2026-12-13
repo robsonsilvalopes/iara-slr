@@ -29,12 +29,14 @@ alr-sources = { path = "crates/alr-sources" }
 alr-pdf = { path = "crates/alr-pdf" }
 alr-llm = { path = "crates/alr-llm" }
 alr-jobs = { path = "crates/alr-jobs" }
+alr-sync = { path = "crates/alr-sync" }
 
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 directories = "6"
 regex = "1"
 keyring = { version = "3", default-features = false }
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
 serde_json = { version = "1", features = ["preserve_order"] }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 tempfile = "3"

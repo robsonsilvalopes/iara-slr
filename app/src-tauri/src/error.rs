@@ -135,6 +135,8 @@ impl From<StoreError> for CommandError {
                 PrismaError::ReasonsTooLong => "prismaReasonsTooLong",
             },
             StoreError::NotFound => "notFound",
+            StoreError::NotExecutor(_) => "notExecutor",
+            StoreError::Sync(_) => "sync",
             StoreError::Io(_) => "io",
             StoreError::Database(_) | StoreError::Migration(_) | StoreError::Corrupt(_) => {
                 tracing::error!(error = %err, "erro no banco do projeto");
@@ -153,6 +155,10 @@ impl From<ConfigError> for CommandError {
             ConfigError::InvalidOllamaUrl => "invalidOllamaUrl",
             ConfigError::InvalidEmail => "invalidEmail",
             ConfigError::UnsupportedLanguage(_) => "unsupportedLanguage",
+            ConfigError::InvalidServerUrl => "invalidServerUrl",
+            ConfigError::ServerNameRequired => "serverNameRequired",
+            ConfigError::ServerExists => "serverExists",
+            ConfigError::ServerNotFound => "serverNotFound",
             ConfigError::Io(_) => {
                 tracing::error!(error = %err, "erro nas configurações");
                 "io"
@@ -170,6 +176,25 @@ impl From<SecretError> for CommandError {
             SecretError::Other(_) => "secretStore",
         };
         tracing::warn!(error = %err, "erro no cofre de senhas");
+        Self::new(code, err.to_string())
+    }
+}
+
+impl From<alr_sync::SyncError> for CommandError {
+    fn from(err: alr_sync::SyncError) -> Self {
+        use alr_sync::SyncError;
+        let code = match &err {
+            SyncError::Network(_) => "syncNetwork",
+            SyncError::Unauthorized => "syncUnauthorized",
+            SyncError::Incompatible(..) => "syncIncompatible",
+            SyncError::Problem { .. } => "syncProblem",
+            SyncError::OAuth(_) => "syncLogin",
+            SyncError::BadResponse(_) => "syncBadResponse",
+            SyncError::Store(e) => return CommandError::from(StoreError::Sync(e.to_string())),
+            SyncError::Io(_) => "io",
+            SyncError::Other(_) => "sync",
+        };
+        tracing::warn!(error = %err, "sincronização");
         Self::new(code, err.to_string())
     }
 }
