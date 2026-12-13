@@ -54,6 +54,15 @@ dbg_macro = "warn"
 todo = "warn"
 unwrap_used = "warn"
 
+# Reduz o tamanho de target/ em builds de debug:
+# código do projeto mantém números de linha nos backtraces;
+# dependências ficam sem informação de depuração.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true
