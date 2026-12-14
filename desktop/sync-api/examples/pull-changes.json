@@ -1,0 +1,65 @@
+{
+  "changes": [
+    {
+      "entity": "screening_exclusion_criterion",
+      "uuid": "0193a0c3-0001-7000-8000-000000000001",
+      "rev": 18450,
+      "createdAt": "2026-12-08T08:01:04Z",
+      "updatedAt": "2026-12-10T14:01:00Z",
+      "updatedBy": "0193a0b1-7c2e-7000-8000-00000000b002",
+      "deleted": true,
+      "deletedAt": "2026-12-10T14:01:00Z"
+    },
+    {
+      "entity": "extraction_study",
+      "uuid": "0193a0c4-0001-7000-8000-000000000001",
+      "rev": 18451,
+      "createdAt": "2026-12-10T13:00:00Z",
+      "updatedAt": "2026-12-10T14:01:30Z",
+      "updatedBy": "0193a0b1-7c2e-7000-8000-00000000b002",
+      "deleted": false,
+      "fields": {
+        "extraction_uuid": "0193a0c5-0001-7000-8000-000000000001",
+        "study_uuid": "0193a0c0-0001-7000-8000-000000000001",
+        "input_ai": "Extract the following fields ...",
+        "output_ai": "{\"ED1\": \"GPT-4\", \"_evidence\": {\"ED1\": [\"we used GPT-4\"]}}",
+        "evidence": { "0193a0c6-0001-7000-8000-000000000001": ["we used GPT-4"] },
+        "duration_ms": 9050,
+        "input_tokens": 15000,
+        "output_tokens": 400,
+        "reasoning_tokens": 0,
+        "total_tokens": 15400,
+        "cost": 0.0024
+      }
+    },
+    {
+      "entity": "project",
+      "uuid": "0193a0b2-1111-7000-8000-000000000001",
+      "rev": 18452,
+      "createdAt": "2026-12-07T10:00:00Z",
+      "updatedAt": "2026-12-10T14:02:11.204Z",
+      "updatedBy": "0190f0c2-0000-7000-8000-000000000001",
+      "deleted": false,
+      "fields": {
+        "name": "RSL: triagem com LLMs",
+        "description": null,
+        "objective": "Mapear o uso de LLMs na triagem de revisões sistemáticas.",
+        "research_time_interval": "2020-2026",
+        "area": "Computação",
+        "type_of_publication": null,
+        "quality_assessment": true,
+        "sample_calibration": true,
+        "calibration_settings": { "sampleFraction": 0.1 },
+        "question_framework": "PICOC",
+        "question_framework_elements": [{ "key": "P", "value": "Revisões sistemáticas" }],
+        "search_date_limit": false,
+        "search_date_from": null,
+        "search_date_to": null,
+        "prisma_flow": { "numbers": { "registers": 5 }, "reasons_text": "" },
+        "prisma_checklist": { "1": { "status": "reported", "location": "Title page", "notes": "" } }
+      }
+    }
+  ],
+  "cursor": "r18452",
+  "hasMore": false
+}

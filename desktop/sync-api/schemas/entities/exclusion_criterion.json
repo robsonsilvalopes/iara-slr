@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/exclusion_criterion.json",
+  "title": "exclusion_criterion",
+  "type": "object",
+  "properties": {
+    "custom_id": {
+      "description": "Código legível (`EC1`).",
+      "type": "string"
+    },
+    "exclusion_criteria": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "custom_id",
+        "exclusion_criteria"
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{"search-results": {"opensearch:totalResults": "57", "opensearch:startIndex": "0",
+ "entry": [
+  {"dc:title": "Generative AI in feedback", "dc:creator": "Souza B.", "prism:publicationName": "Computers & Education",
+   "prism:coverDate": "2023-05-01", "prism:doi": "10.1016/j.compedu.2023.1", "subtypeDescription": "Article",
+   "dc:description": "Abstract text.", "authkeywords": "feedback | LLM |chatbots",
+   "author": [{"authname": "Souza B."}, {"authname": "Lima C."}, {"authname": "Souza B."}],
+   "link": [{"@ref": "self", "@href": "https://api.elsevier.com/x"}, {"@ref": "scopus", "@href": "https://www.scopus.com/inward/record.uri?eid=2-s2.0-1"}]},
+  {"dc:title": "Standard view entry", "dc:creator": "Only Creator", "prism:coverDate": "2021-01-01"}
+ ]}}

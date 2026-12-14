@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/api.json",
+  "title": "Corpos de requisição e resposta da API de sincronização",
+  "$defs": {
+    "meta": {
+      "description": "GET /meta: versão, limites e a conta do token.",
+      "type": "object",
+      "required": ["apiVersion", "schemaVersions", "server", "limits", "user"],
+      "properties": {
+        "apiVersion": { "type": "string", "pattern": "^1\\.\\d+$" },
+        "schemaVersions": {
+          "description": "Versões do esquema de entidades que o servidor aceita (`entities.json` → schemaVersion).",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "minItems": 1
+        },
+        "server": {
+          "type": "object",
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "required": ["maxBatchChanges", "maxBatchBytes", "maxPageSize", "maxFileBytes", "chunkBytes"],
+          "properties": {
+            "maxBatchChanges": { "type": "integer", "minimum": 1 },
+            "maxBatchBytes": { "type": "integer", "minimum": 1 },
+            "maxPageSize": { "type": "integer", "minimum": 1 },
+            "maxFileBytes": { "type": "integer", "minimum": 1 },
+            "chunkBytes": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "user": { "$ref": "common.json#/$defs/user" }
+      },
+      "additionalProperties": false
+    },
+
+    "projectSummary": {
+      "type": "object",
+      "required": ["uuid", "name", "role", "owner", "rev", "updatedAt"],
+      "properties": {
+        "uuid": { "$ref": "common.json#/$defs/uuid" },
+        "name": { "type": "string" },
+        "role": { "$ref": "common.json#/$defs/role" },
+        "owner": { "$ref": "common.json#/$defs/user" },
+        "rev": { "description": "Última revisão do projeto no servidor.", "type": "integer", "minimum": 0 },
+        "updatedAt": { "$ref": "common.json#/$defs/timestamp" }
+      },
+      "additionalProperties": false
+    },
+    "projectList": {
+      "description": "GET /projects: projetos em que a conta é dona ou colaboradora.",
+      "type": "object",
+      "required": ["projects"],
+      "properties": {
+        "projects": { "type": "array", "items": { "$ref": "#/$defs/projectSummary" } }
+      },
+      "additionalProperties": false
+    },
+    "createProject": {
+      "description": "POST /projects: envia um projeto local ao servidor. Depois, o resto sobe por push.",
+      "type": "object",
+      "required": ["uuid", "fields", "reviewers"],
+      "properties": {
+        "uuid": { "$ref": "common.json#/$defs/uuid" },
+        "fields": { "$ref": "entities/project.json#/$defs/full" },
+        "reviewers": {
+          "description": "Revisores locais que são a conta do token (ver /reviewers/claim).",
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/uuid" },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "createdProject": {
+      "type": "object",
+      "required": ["project", "cursor"],
+      "properties": {
+        "project": { "$ref": "#/$defs/projectSummary" },
+        "cursor": { "$ref": "common.json#/$defs/cursor" }
+      },
+      "additionalProperties": false
+    },
+
+    "member": {
+      "type": "object",
+      "required": ["user", "role", "reviewers"],
+      "properties": {
+        "user": { "$ref": "common.json#/$defs/user" },
+        "role": { "$ref": "common.json#/$defs/role" },
+        "reviewers": {
+          "description": "Revisores do projeto ligados a esta conta.",
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/uuid" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "memberList": {
+      "type": "object",
+      "required": ["members"],
+      "properties": { "members": { "type": "array", "items": { "$ref": "#/$defs/member" } } },
+      "additionalProperties": false
+    },
+    "claimReviewers": {
+      "description": "POST /projects/{uuid}/reviewers/claim: liga revisores locais à conta do token.",
+      "type": "object",
+      "required": ["reviewers"],
+      "properties": {
+        "reviewers": {
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/uuid" },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "claimedReviewers": {
+      "type": "object",
+      "required": ["reviewers"],
+      "properties": {
+        "reviewers": { "type": "array", "items": { "$ref": "change.json#/$defs/record" } }
+      },
+      "additionalProperties": false
+    },
+
+    "changesPage": {
+      "description": "GET /projects/{uuid}/changes: registros alterados depois do cursor, em ordem de revisão.",
+      "type": "object",
+      "required": ["changes", "cursor", "hasMore"],
+      "properties": {
+        "changes": { "type": "array", "items": { "$ref": "change.json#/$defs/record" } },
+        "cursor": { "$ref": "common.json#/$defs/cursor" },
+        "hasMore": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+
+    "pushRequest": {
+      "description": "POST /projects/{uuid}/changes: um lote da sync_outbox, já compactado.",
+      "type": "object",
+      "required": ["batchId", "changes"],
+      "properties": {
+        "batchId": {
+          "description": "Id do lote. Repetir o mesmo lote devolve a mesma resposta sem aplicar de novo.",
+          "$ref": "common.json#/$defs/uuid"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "change.json#/$defs/pushChange" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "pushResult": {
+      "description": "Resultado de uma alteração do lote, na mesma ordem.",
+      "type": "object",
+      "required": ["entity", "uuid", "status"],
+      "properties": {
+        "entity": { "$ref": "change.json#/$defs/entityName" },
+        "uuid": { "$ref": "common.json#/$defs/uuid" },
+        "status": { "enum": ["accepted", "conflict", "duplicate", "forbidden", "invalid"] },
+        "rev": {
+          "description": "Nova revisão do registro (accepted; conflict quando parte dos campos foi aplicada).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "applied": {
+          "description": "conflict: campos aplicados mesmo assim (fusão por campo).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "normalized": {
+          "description": "accepted: campos que o servidor gravou com outro valor (ex.: custom_id provisório).",
+          "type": "object"
+        },
+        "conflict": {
+          "type": "object",
+          "required": ["kind", "server"],
+          "properties": {
+            "kind": {
+              "description": "fields: mesmo campo alterado nos dois lados; deletedRemotely: alterado aqui e apagado no servidor; editedRemotely: apagado aqui e alterado no servidor.",
+              "enum": ["fields", "deletedRemotely", "editedRemotely"]
+            },
+            "fields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "server": { "$ref": "change.json#/$defs/record" }
+          },
+          "additionalProperties": false
+        },
+        "existingUuid": {
+          "description": "duplicate: o registro equivalente que já existe no servidor (mesma chave única).",
+          "$ref": "common.json#/$defs/uuid"
+        },
+        "code": {
+          "description": "forbidden/invalid: motivo.",
+          "enum": [
+            "notOwner",
+            "notRunWriter",
+            "notReviewerOwner",
+            "executorMismatch",
+            "schema",
+            "missingReference",
+            "missingFile",
+            "unknownRecord",
+            "alreadyExists"
+          ]
+        },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "accepted" } } }, "then": { "required": ["rev"] } },
+        { "if": { "properties": { "status": { "const": "conflict" } } }, "then": { "required": ["conflict"] } },
+        { "if": { "properties": { "status": { "const": "duplicate" } } }, "then": { "required": ["existingUuid"] } },
+        {
+          "if": { "properties": { "status": { "enum": ["forbidden", "invalid"] } } },
+          "then": { "required": ["code"] }
+        }
+      ]
+    },
+    "pushResponse": {
+      "type": "object",
+      "required": ["batchId", "results"],
+      "properties": {
+        "batchId": { "$ref": "common.json#/$defs/uuid" },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/pushResult" } }
+      },
+      "additionalProperties": false
+    },
+
+    "startUpload": {
+      "description": "POST /projects/{uuid}/uploads",
+      "type": "object",
+      "required": ["sha256", "size", "contentType"],
+      "properties": {
+        "sha256": { "$ref": "common.json#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 1 },
+        "contentType": { "enum": ["application/pdf"] }
+      },
+      "additionalProperties": false
+    },
+    "upload": {
+      "description": "Estado de um upload. `complete` true: o arquivo já está no servidor (nada a enviar).",
+      "type": "object",
+      "required": ["sha256", "size", "received", "complete"],
+      "properties": {
+        "uploadId": { "$ref": "common.json#/$defs/uuid" },
+        "sha256": { "$ref": "common.json#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 1 },
+        "received": { "description": "Bytes recebidos em sequência a partir do início.", "type": "integer", "minimum": 0 },
+        "chunkBytes": { "type": "integer", "minimum": 1 },
+        "complete": { "type": "boolean" },
+        "expiresAt": { "$ref": "common.json#/$defs/timestamp" }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "complete": { "const": false } } },
+      "then": { "required": ["uploadId", "chunkBytes", "expiresAt"] }
+    },
+
+    "problem": {
+      "description": "Erro no formato RFC 9457 (application/problem+json), com `code` estável.",
+      "type": "object",
+      "required": ["type", "title", "status", "code"],
+      "properties": {
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+        "detail": { "type": "string" },
+        "code": {
+          "enum": [
+            "unauthorized",
+            "forbidden",
+            "notFound",
+            "invalidRequest",
+            "incompatibleVersion",
+            "cursorExpired",
+            "batchTooLarge",
+            "batchIdReused",
+            "projectExists",
+            "reviewerClaimed",
+            "uploadExpired",
+            "uploadOffset",
+            "hashMismatch",
+            "fileTooLarge",
+            "rateLimited",
+            "serverError"
+          ]
+        },
+        "schemaVersions": {
+          "description": "incompatibleVersion: versões aceitas pelo servidor.",
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "received": { "description": "uploadOffset: bytes que o servidor já tem.", "type": "integer" }
+      }
+    }
+  }
+}

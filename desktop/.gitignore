@@ -1,0 +1,9 @@
+/target/
+node_modules/
+/app/ui/dist/
+/app/src-tauri/gen/schemas/
+*.alrproj/
+.env
+.DS_Store
+Thumbs.db
+/app/src-tauri/pdfium/

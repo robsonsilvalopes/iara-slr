@@ -1,0 +1,95 @@
+{
+  "batchId": "0193a0d0-0001-7000-8000-000000000001",
+  "results": [
+    {
+      "entity": "research_question",
+      "uuid": "0193a0d1-0001-7000-8000-000000000001",
+      "status": "accepted",
+      "rev": 18453,
+      "normalized": { "custom_id": "RQ4" }
+    },
+    {
+      "entity": "study",
+      "uuid": "0193a0c0-0001-7000-8000-000000000001",
+      "status": "conflict",
+      "rev": 18454,
+      "applied": ["final_status"],
+      "conflict": {
+        "kind": "fields",
+        "fields": ["final_comment"],
+        "server": {
+          "entity": "study",
+          "uuid": "0193a0c0-0001-7000-8000-000000000001",
+          "rev": 18454,
+          "createdAt": "2026-12-07T10:05:12.331Z",
+          "updatedAt": "2026-12-10T15:05:00Z",
+          "updatedBy": "0190f0c2-0000-7000-8000-000000000001",
+          "deleted": false,
+          "fields": {
+            "custom_id": "S1",
+            "name": "Large language models for title and abstract screening",
+            "year": 2024,
+            "authors": "Doe, J.; Roe, R.",
+            "document_type": "Article",
+            "journal_conference": "Research Synthesis Methods",
+            "tags": null,
+            "notes": null,
+            "doi": "10.1000/xyz123",
+            "keywords": "LLM; screening",
+            "source": "Scopus",
+            "search_string_uuid": null,
+            "abstract": "We evaluate ...",
+            "link": null,
+            "registration_method": "import",
+            "duplicates_status": null,
+            "initial_status": 1,
+            "initial_origin": "human",
+            "initial_comment": null,
+            "final_status": 1,
+            "final_comment": "Included after discussion (web).",
+            "extraction_status": null,
+            "pdf_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "pdf_size": 1048576
+          }
+        }
+      }
+    },
+    {
+      "entity": "study_exclusion_criterion",
+      "uuid": "0193a0d2-0001-7000-8000-000000000001",
+      "status": "accepted",
+      "rev": 18455
+    },
+    {
+      "entity": "final_screening_study",
+      "uuid": "0193a0d3-0001-7000-8000-000000000001",
+      "status": "forbidden",
+      "code": "notRunWriter",
+      "message": "Only the reviewer of this screening can record its decisions."
+    },
+    {
+      "entity": "study_inclusion_criterion",
+      "uuid": "0193a0d5-0001-7000-8000-000000000001",
+      "status": "duplicate",
+      "existingUuid": "0193a0d8-0001-7000-8000-000000000001"
+    },
+    {
+      "entity": "quality_score",
+      "uuid": "0193a0d7-0001-7000-8000-000000000001",
+      "status": "conflict",
+      "conflict": {
+        "kind": "deletedRemotely",
+        "server": {
+          "entity": "quality_score",
+          "uuid": "0193a0d7-0001-7000-8000-000000000001",
+          "rev": 18300,
+          "createdAt": "2026-12-09T10:00:00Z",
+          "updatedAt": "2026-12-10T12:00:00Z",
+          "updatedBy": "0193a0b1-7c2e-7000-8000-00000000a001",
+          "deleted": true,
+          "deletedAt": "2026-12-10T12:00:00Z"
+        }
+      }
+    }
+  ]
+}

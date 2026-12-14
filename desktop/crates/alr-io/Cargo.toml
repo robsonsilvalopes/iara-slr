@@ -1,0 +1,19 @@
+[package]
+name = "alr-io"
+description = "Leitura e escrita de arquivos do AI LitReview: planilhas, BibTeX/RIS e exportações XLSX."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+calamine = "0.40.0"
+csv = "1.4.0"
+rust_xlsxwriter = "0.105.0"
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

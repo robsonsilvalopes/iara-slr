@@ -1,0 +1,10 @@
+{"meta": {"count": 4321, "page": 1, "per_page": 100}, "results": [
+ {"id": "https://openalex.org/W1", "doi": "https://doi.org/10.48550/arxiv.2401.1", "title": null, "display_name": "Screening with LLMs",
+  "publication_year": 2024, "type": "preprint",
+  "primary_location": {"landing_page_url": null, "source": {"display_name": "arXiv"}},
+  "authorships": [{"author": {"display_name": "Carla Dias"}}, {"author": {"display_name": null}}],
+  "keywords": [{"display_name": "Screening"}, {"display_name": "LLM"}],
+  "abstract_inverted_index": {"models": [2], "Large": [0], "language": [1], "help.": [3]}},
+ {"id": "https://openalex.org/W2", "doi": null, "title": "Plain", "publication_year": 2020, "type": "article",
+  "primary_location": {"landing_page_url": "https://example.org/w2", "source": null}, "authorships": [], "keywords": [], "abstract_inverted_index": null}
+]}

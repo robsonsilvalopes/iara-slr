@@ -1,0 +1,13 @@
+{
+  "apiVersion": "1.0",
+  "schemaVersions": [1],
+  "server": { "name": "AI LitReview", "version": "3.8.0" },
+  "limits": {
+    "maxBatchChanges": 500,
+    "maxBatchBytes": 8388608,
+    "maxPageSize": 1000,
+    "maxFileBytes": 52428800,
+    "chunkBytes": 4194304
+  },
+  "user": { "uuid": "0193a0b1-7c2e-7000-8000-00000000a001", "name": "Revisora A", "initials": "RA" }
+}

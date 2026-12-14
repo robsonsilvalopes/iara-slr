@@ -1,0 +1,31 @@
+[package]
+name = "alr-sync"
+description = "Sincronização com a versão web do AI LitReview (contrato em sync-api/)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+alr-store.workspace = true
+chrono.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "http2", "charset", "system-proxy", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "time", "fs"] }
+tracing.workspace = true
+url = "2"
+uuid = { workspace = true, features = ["v4"] }
+
+[dev-dependencies]
+alr-domain.workspace = true
+jsonschema = { version = "0.65", default-features = false }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+wiremock = "0.6"
+
+[lints]
+workspace = true

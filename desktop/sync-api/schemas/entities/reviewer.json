@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/reviewer.json",
+  "title": "reviewer",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "initials": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "user_uuid": {
+      "description": "Conta da web a que o revisor está ligado. Só o servidor preenche; o cliente nunca envia.",
+      "$ref": "../common.json#/$defs/nullableUuid"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "name"
+      ]
+    }
+  },
+  "description": "Pessoa que registrou algo no projeto. O uuid nasce onde o revisor aparece pela primeira vez."
+}
