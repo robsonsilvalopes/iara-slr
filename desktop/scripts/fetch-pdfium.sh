@@ -29,7 +29,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 url="https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$VERSION/pdfium-$platform.tgz"
 echo "downloading $url"
-curl -fsSL -o "$tmp/pdfium.tgz" "$url"
+# GitHub sometimes answers with a passing 5xx or 404: try again before giving up.
+curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o "$tmp/pdfium.tgz" "$url"
 actual="$(sha256sum "$tmp/pdfium.tgz" | cut -d' ' -f1)"
 if [ "$actual" != "$expected" ]; then
   echo "SHA-256 does not match the expected one ($actual)" >&2
