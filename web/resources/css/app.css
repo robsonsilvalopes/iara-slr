@@ -1,0 +1,76 @@
+/*
+ * Responsive adjustments for tablets and phones.
+ * Loaded after the theme, so these rules refine it on narrow screens without touching the desktop layout.
+ */
+
+/* Page titles: the theme's fixed heading line-height (3.5rem for h2) spreads long project names over the screen */
+.card-title:is(h1, h2, h3) {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Tabs scroll sideways instead of pushing the page wider than the screen */
+@media screen and (max-width: 991.98px) {
+  .nav-tabs,
+  .nav-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+  .nav-tabs .nav-link,
+  .nav-pills .nav-link {
+    white-space: nowrap;
+  }
+
+  /* Wide report tables scroll inside their own box */
+  .report-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  h2.card-title {
+    font-size: 1.375rem;
+  }
+
+  /* Header rows (title on one side, actions on the other) and button rows wrap onto new lines */
+  .d-flex.justify-content-between,
+  .d-flex:has(> .btn, > .btn-group, > a.btn, > form > .btn) {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+  .flex-shrink-0:has(> .btn) {
+    flex-shrink: 1 !important;
+    flex-wrap: wrap;
+  }
+
+  /* Form controls and pagination never exceed the screen */
+  .form-select,
+  .form-control {
+    max-width: 100%;
+  }
+  .pagination {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  /* Modals use (almost) the whole screen */
+  .modal-dialog:not(.modal-fullscreen) {
+    margin: 0.5rem;
+  }
+
+  /* DataTables controls stack and fit */
+  div.dataTables_wrapper div.dataTables_length,
+  div.dataTables_wrapper div.dataTables_filter,
+  div.dt-container div.dt-length,
+  div.dt-container div.dt-search {
+    text-align: left;
+  }
+  div.dataTables_wrapper div.dataTables_filter input,
+  div.dt-container div.dt-search input {
+    max-width: 100%;
+    margin-left: 0.5rem;
+  }
+}
