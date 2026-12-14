@@ -1,0 +1,36 @@
+{
+  "folders": [
+    { "name": "IAra-slr", "path": "." },
+    { "name": "web", "path": "web" },
+    { "name": "desktop", "path": "desktop" },
+    { "name": "sync-api", "path": "sync-api" }
+  ],
+  "settings": {
+    // These are folders of their own above: do not list them again inside the root one
+    "files.exclude": {
+      "web": true,
+      "desktop": true,
+      "sync-api": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/vendor": true,
+      "**/target": true,
+      "**/public/build": true
+    },
+    "files.watcherExclude": {
+      "**/node_modules/**": true,
+      "**/vendor/**": true,
+      "**/target/**": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "rust-lang.rust-analyzer",
+      "tauri-apps.tauri-vscode",
+      "svelte.svelte-vscode",
+      "bmewburn.vscode-intelephense-client",
+      "redhat.vscode-yaml"
+    ]
+  }
+}

@@ -1,0 +1,98 @@
+name: Desktop release
+
+# Uma tag `desktop-vX.Y.Z` gera os instaladores e uma Release em rascunho com o `latest.json` do updater.
+# Publicar o rascunho (na página de Releases) é o que entrega a versão aos apps instalados.
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag já existente, ex.: desktop-v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+defaults:
+  run:
+    working-directory: desktop
+
+jobs:
+  build:
+    name: Instaladores (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win-x64
+          # Ubuntu 22.04: glibc antigo o bastante para as distribuições suportadas (seção 9 do plano).
+          - os: ubuntu-22.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Versão da tag confere com o app
+        shell: bash
+        run: |
+          want="${TAG#desktop-v}"
+          conf=$(node -p "require('./app/src-tauri/tauri.conf.json').version")
+          pkg=$(node -p "require('./app/package.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "tag=$want tauri.conf=$conf package.json=$pkg Cargo.toml=$cargo"
+          [ "$conf" = "$want" ] && [ "$pkg" = "$want" ] && [ "$cargo" = "$want" ] || {
+            echo "::error::a tag $TAG não bate com as versões do app"; exit 1; }
+
+      - name: Dependências do sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/app/package-lock.json
+
+      - name: Dependências do frontend
+        working-directory: desktop/app
+        run: npm ci
+
+      - name: PDFium
+        shell: bash
+        run: bash scripts/fetch-pdfium.sh ${{ matrix.platform }}
+
+      # Assinatura de código (Authenticode) ainda não configurada: o SmartScreen avisa na instalação.
+      # Quando houver certificado, ele entra aqui por secrets e por `bundle.windows` no tauri.conf.json.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop/app
+          tagName: ${{ env.TAG }}
+          releaseName: IAra-slr ${{ env.TAG }}
+          releaseBody: |
+            Instaladores do IAra-slr Desktop.
+
+            - Windows: `.exe` (recomendado) ou `.msi`. O instalador ainda não é assinado; o SmartScreen pode pedir "Mais informações → Executar assim mesmo".
+            - Linux: `.AppImage` (atualiza sozinho), `.deb` ou `.rpm`.
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true

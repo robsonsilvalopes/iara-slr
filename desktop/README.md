@@ -1,10 +1,10 @@
-# AI LitReview Desktop
+# IAra-slr Desktop
 
-O **AI LitReview Desktop** é um aplicativo para Windows e Linux que apoia **revisões sistemáticas da literatura (RSL) assistidas por IA**, em Engenharia de Software e áreas afins. Ele cobre o processo inteiro: **protocolo**, **importação e busca de estudos**, **remoção de duplicados**, **seleção inicial e final**, **extração de dados**, **avaliação de qualidade** e **relatório com PRISMA 2020**. Os modelos de linguagem (LLMs) são opcionais e vêm do [OpenRouter](https://openrouter.ai) (centenas de modelos na nuvem) ou do [Ollama](https://ollama.com) (modelos locais, sem enviar dados para fora).
+O **IAra-slr Desktop** é um aplicativo para Windows e Linux que apoia **revisões sistemáticas da literatura (RSL) assistidas por IA**, em Engenharia de Software e áreas afins. Ele cobre o processo inteiro: **protocolo**, **importação e busca de estudos**, **remoção de duplicados**, **seleção inicial e final**, **extração de dados**, **avaliação de qualidade** e **relatório com PRISMA 2020**. Os modelos de linguagem (LLMs) são opcionais e vêm do [OpenRouter](https://openrouter.ai) (centenas de modelos na nuvem) ou do [Ollama](https://ollama.com) (modelos locais, sem enviar dados para fora).
 
-É a versão desktop do [AI LitReview](https://github.com/robsonsilvalopes/AI_LitReview), a ferramenta web, e as duas trocam dados. O desktop funciona **sem servidor e sem conta**. Cada revisão fica numa pasta do seu computador, e dá para sincronizar com a web para revisar em dupla.
+É a versão desktop do [IAra-slr](../README.md), derivado do [AI LitReview](https://github.com/Deizepe/AI_LitReview), e troca dados com a [versão web](../web/README.md). O desktop funciona **sem servidor e sem conta**. Cada revisão fica numa pasta do seu computador, e dá para sincronizar com a web para revisar em dupla.
 
-**Download:** instaladores para Windows (`.exe`, `.msi`) e Linux (`.AppImage`, `.deb`, `.rpm`) na página de [Releases](https://github.com/robsonsilvalopes/ai_litreview_desktop/releases). O app avisa quando sai uma versão nova.
+**Download:** instaladores para Windows (`.exe`, `.msi`) e Linux (`.AppImage`, `.deb`, `.rpm`) na página de [Releases](https://github.com/robsonsilvalopes/iara-slr/releases). O app avisa quando sai uma versão nova.
 
 ## Sumário
 
@@ -23,7 +23,7 @@ O **AI LitReview Desktop** é um aplicativo para Windows e Linux que apoia **rev
 
 ## Fluxo da revisão
 
-O AI LitReview segue o processo clássico de RSL (planejamento → condução → relato). Cada revisão é um **projeto**, e a barra lateral do projeto mostra as etapas na ordem, com ✓ nas que estão concluídas e um resumo do que falta ao passar o mouse.
+O IAra-slr segue o processo clássico de RSL (planejamento → condução → relato). Cada revisão é um **projeto**, e a barra lateral do projeto mostra as etapas na ordem, com ✓ nas que estão concluídas e um resumo do que falta ao passar o mouse.
 
 | Fase | Etapas no aplicativo |
 |------|----------------------|
@@ -71,8 +71,8 @@ Os formatos de exportação do planejamento são os mesmos, e "Baixar do servido
 
 ## Instalação
 
-1. Baixe o instalador da sua plataforma em [Releases](https://github.com/robsonsilvalopes/ai_litreview_desktop/releases):
-   - **Windows 10/11:** `AI LitReview_x.y.z_x64-setup.exe` (recomendado) ou o `.msi`. O instalador ainda não tem assinatura de código, então o SmartScreen pode avisar: clique em **Mais informações → Executar assim mesmo**. O WebView2 é instalado se faltar.
+1. Baixe o instalador da sua plataforma em [Releases](https://github.com/robsonsilvalopes/iara-slr/releases):
+   - **Windows 10/11:** `IAra-slr_x.y.z_x64-setup.exe` (recomendado) ou o `.msi`. O instalador ainda não tem assinatura de código, então o SmartScreen pode avisar: clique em **Mais informações → Executar assim mesmo**. O WebView2 é instalado se faltar.
    - **Linux:** `.AppImage` (roda direto e se atualiza sozinho), `.deb` (Debian/Ubuntu) ou `.rpm` (Fedora). Para salvar chaves de API, é preciso um cofre de senhas (GNOME Keyring ou KWallet).
 2. Abra o app e, em **Configurações**, informe seu nome de revisor.
 3. Para usar IA: cadastre a chave do **OpenRouter** ou o endereço do **Ollama** (padrão `http://localhost:11434`) e escolha os modelos em **Modelos de IA**.
@@ -174,7 +174,7 @@ Para revisar em dupla com quem usa a web ou outro desktop:
 3. A sincronização pode ser manual, automática (a cada N minutos) ou pausada, e roda também ao fechar o projeto. Os PDFs vão e voltam por hash, com transferência retomável.
 4. Quando os dois lados alteram o mesmo dado, a tela de **conflitos** mostra as duas versões para você escolher.
 
-Cada pessoa usa a própria chave de API, que nunca é enviada ao servidor. Uma execução por IA só roda onde foi criada: neste computador ou na web. O contrato da API está em [sync-api/](sync-api/README.md).
+Cada pessoa usa a própria chave de API, que nunca é enviada ao servidor. Uma execução por IA só roda onde foi criada: neste computador ou na web. O contrato da API está em [sync-api/](../sync-api/README.md).
 
 ## Onde ficam os dados
 
@@ -231,7 +231,7 @@ npm install
 npm run tauri dev       # app em modo de desenvolvimento
 npm run tauri build     # instaladores (NSIS/MSI no Windows; AppImage, deb e rpm no Linux)
 
-# na raiz
+# em desktop/
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
@@ -239,12 +239,12 @@ cargo fmt --all
 
 ## Versões e atualizações
 
-Os instaladores saem do workflow [release.yml](.github/workflows/release.yml), não de máquinas de
+Os instaladores saem do workflow [desktop-release.yml](../.github/workflows/desktop-release.yml), não de máquinas de
 desenvolvimento:
 
 1. Suba a versão nos três lugares: `version` em `Cargo.toml` (workspace), `app/package.json` e
    `app/src-tauri/tauri.conf.json`. O workflow recusa a tag se algum não bater.
-2. Faça o commit, crie a tag e envie: `git tag v0.2.0 && git push origin main v0.2.0`.
+2. Faça o commit, crie a tag e envie: `git tag desktop-v0.2.0 && git push origin main desktop-v0.2.0`.
 3. O workflow compila no Windows e no Ubuntu 22.04, baixa o PDFium de cada plataforma e cria uma
    Release **em rascunho** com os instaladores (NSIS, MSI, AppImage, deb, rpm) e o `latest.json`.
 4. Teste os instaladores e publique o rascunho. Só então os apps instalados veem a versão nova:
@@ -267,7 +267,7 @@ SmartScreen avisa na primeira instalação.
 
 ## Citação
 
-Se usar o AI LitReview em pesquisa, cite o artigo da ferramenta no SBES 2026:
+O IAra-slr é derivado do [AI LitReview](https://github.com/Deizepe/AI_LitReview). Se usar em pesquisa, cite o artigo da ferramenta no SBES 2026:
 
 > Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. *AI LitReview: A Web-Based Tool for AI-Assisted Systematic Literature Reviews.* 40th Brazilian Symposium on Software Engineering (SBES 2026).
 

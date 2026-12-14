@@ -1,8 +1,10 @@
-# AI LitReview
+# IAra-slr Web
 
-**AI LitReview** is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, and **RAG-based report generation**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
+> Web app of [IAra-slr](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). The desktop app is in [desktop/](../desktop/README.md) and the sync contract in [sync-api/](../sync-api/README.md).
 
-**Live demo:** [https://ailitreview.dzp.net.br](https://ailitreview.dzp.net.br)
+**IAra-slr** is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, and **RAG-based report generation**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
+
+**Live demo of the original AI LitReview:** [https://ailitreview.dzp.net.br](https://ailitreview.dzp.net.br)
 
 ## Table of contents
 
@@ -24,9 +26,9 @@
 
 ## SLR workflow and phases
 
-AI LitReview follows the established SLR process (planning → execution → reporting). In the tool, work is organized into **projects** (one SLR per project) with **multi-user collaboration** and per-project data isolation.
+IAra-slr follows the established SLR process (planning → execution → reporting). In the tool, work is organized into **projects** (one SLR per project) with **multi-user collaboration** and per-project data isolation.
 
-| Phase | Activities in AI LitReview |
+| Phase | Activities in IAra-slr |
 |-------|---------------------------|
 | **Planning** | Protocol definition: research questions (RQs), search strings, inclusion criteria (ICs), exclusion criteria (ECs), and the data extraction form (extraction fields). |
 | **Execution** | Study import (Excel/CSV, BibTeX/RIS, manual entry, bulk PDF upload), duplicate removal, **initial selection** (title/abstract), **final selection** (full-text PDF), **data extraction**, and an optional **quality assessment** of the included studies. |
@@ -268,8 +270,8 @@ Long-running AI tasks (initial/final selection, extraction) run **asynchronously
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/robsonsilvalopes/AI_LitReview.git
-cd AI_LitReview
+git clone https://github.com/robsonsilvalopes/iara-slr.git
+cd iara-slr/web
 ```
 
 2. Create the environment file (see [Configuration](#configuration)):
@@ -303,7 +305,7 @@ docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate
 ```
 
-5. Open the application at [http://localhost:8080](http://localhost:8080) (nginx, port **8080**).
+5. Open the application at [http://localhost:8081](http://localhost:8081) (nginx, port **8081**).
 
 6. Register at `/register` or sign in at `/login`.
 
@@ -484,7 +486,7 @@ docker compose exec app php artisan queue:restart
 
 ## Production deployment (Coolify)
 
-Use **`docker-compose.coolify.yml`**.
+Use **`web/docker-compose.coolify.yml`**. The images are built from the repository root (`context: ..`), because they include the sync contract in `sync-api/`.
 
 | Service | Role |
 |---------|------|
@@ -514,7 +516,7 @@ docker compose down
 
 ## Citation
 
-If you use AI LitReview in research, please cite the SBES 2026 tool paper:
+IAra-slr is derived from AI LitReview. If you use it in research, please cite the SBES 2026 tool paper:
 
 > Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. *AI LitReview: A Web-Based Tool for AI-Assisted Systematic Literature Reviews.* 40th Brazilian Symposium on Software Engineering (SBES 2026).
 
