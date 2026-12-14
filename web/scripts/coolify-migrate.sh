@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Coolify: corre no contentor one-shot "migrate" antes de app/queue.
+# Coolify: runs in the one-shot "migrate" container before app/queue.
 set -u
 cd /var/www/html
 
-# Garantir que DB_URL e restantes vêm do ambiente do deploy, não de caches do build.
+# Make sure DB_URL and the others come from the deploy environment, not from build caches.
 php artisan optimize:clear --no-interaction 2>/dev/null || true
 
 max_attempts=30

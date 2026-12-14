@@ -1,6 +1,6 @@
 [package]
 name = "alr-store"
-description = "Pasta .alrproj e banco SQLite de um projeto do AI LitReview."
+description = ".alrproj folder and SQLite database of an IAra-slr project."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

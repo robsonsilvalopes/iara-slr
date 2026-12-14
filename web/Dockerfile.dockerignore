@@ -14,9 +14,9 @@ web/.gitattributes
 web/docker-compose*.yml
 web/Dockerfile
 web/Dockerfile.dockerignore
-# web/docker/php e web/docker/nginx são necessários no contexto de build (COPY no Dockerfile).
+# web/docker/php and web/docker/nginx are needed in the build context (COPY in the Dockerfile).
 
-# Node (package-lock.json é necessário para npm ci na imagem de produção)
+# Node (package-lock.json is needed by npm ci in the production image)
 web/node_modules
 web/npm-debug.log
 web/yarn-error.log

@@ -1,6 +1,6 @@
 [package]
 name = "alr-config"
-description = "Configurações do AI LitReview: perfil do revisor, provedores, projetos recentes e chaves no cofre do sistema."
+description = "IAra-slr settings: reviewer profile, providers, recent projects, and keys in the system vault."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

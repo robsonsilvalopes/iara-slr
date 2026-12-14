@@ -20,14 +20,14 @@ defaults:
 
 jobs:
   tests:
-    name: Testes (PHP e MySQL)
+    name: Tests (PHP and MySQL)
     runs-on: ubuntu-latest
     services:
       mysql:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
-          # O phpunit.xml fixa este nome, e o TestCase recusa bancos que não terminem em _test
+          # phpunit.xml sets this name, and TestCase refuses databases that do not end in _test
           MYSQL_DATABASE: ailitreview_test
         ports: ["3306:3306"]
         options: >-
@@ -55,20 +55,20 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Dependências do PHP
+      - name: PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      # As páginas usam o manifesto do Vite
+      # The pages use the Vite manifest
       - name: Frontend
         run: |
           npm ci --legacy-peer-deps
           npm run build
 
-      - name: Chaves do ambiente de teste
+      - name: Test environment keys
         run: |
           cp .env.example .env
           php artisan key:generate
           php artisan passport:keys
 
-      - name: Testes
+      - name: Tests
         run: php artisan test

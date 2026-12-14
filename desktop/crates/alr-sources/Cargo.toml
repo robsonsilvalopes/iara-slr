@@ -1,6 +1,6 @@
 [package]
 name = "alr-sources"
-description = "Busca do AI LitReview nas APIs das bases (IEEE Xplore, Scopus, OpenAlex, PubMed)."
+description = "IAra-slr search on the database APIs (IEEE Xplore, Scopus, OpenAlex, PubMed)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish = false
 alr-domain.workspace = true
 html-escape = "0.2"
 regex.workspace = true
-# rustls com o provedor ring (ISC/Apache): o aws-lc-rs padrão traz a licença OpenSSL.
+# rustls with the ring provider (ISC/Apache): the default aws-lc-rs brings the OpenSSL license.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "query", "form", "http2", "charset", "system-proxy", "gzip"] }
 roxmltree = "0.20"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

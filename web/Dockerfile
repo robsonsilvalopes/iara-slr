@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------
-# php-base: PHP-FPM + extensões (reutilizado pelo estágio da aplicação)
-# laravel-app: código + composer + Vite (imagem usada por app e queue no Coolify)
-# web: nginx + mesma árvore /var/www/html (sem bind mount no host Coolify)
-# O contexto de build é a raiz do monorepo (precisa de sync-api/): docker build -f web/Dockerfile .
-# Em desenvolvimento local, docker-compose.yml usa build.target: laravel-app
+# php-base: PHP-FPM + extensions (reused by the application stage)
+# laravel-app: code + composer + Vite (image used by app and queue on Coolify)
+# web: nginx + the same /var/www/html tree (no bind mount on the Coolify host)
+# The build context is the monorepo root (it needs sync-api/): docker build -f web/Dockerfile .
+# In local development, docker-compose.yml uses build.target: laravel-app
 # -----------------------------------------------------------------------------
 
 FROM php:8.4-fpm AS php-base
@@ -78,11 +78,11 @@ COPY web/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=laravel-app /var/www/html /var/www/html
 
 EXPOSE 80
-# Coolify / Docker: health do contentor HTTP (Laravel `bootstrap/app.php` health: '/up')
+# Coolify / Docker: HTTP container health (Laravel `bootstrap/app.php` health: '/up')
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 \
   CMD curl -fsS http://127.0.0.1/up >/dev/null || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
 
-# Estágio final sem nome: `docker build` sem --target continua a produzir PHP-FPM (dev/local).
+# Unnamed final stage: `docker build` without --target still produces PHP-FPM (dev/local).
 FROM laravel-app

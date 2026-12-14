@@ -15,7 +15,7 @@ services:
             - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
         environment:
             - PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
-            # Sobrepõe o APP_KEY placeholder definido no Dockerfile (ENV) pelo do .env
+            # Overrides the placeholder APP_KEY set in the Dockerfile (ENV) with the one from .env
             - APP_KEY=${APP_KEY}
         extra_hosts:
             - "host.docker.internal:host-gateway"
@@ -37,9 +37,9 @@ services:
         volumes:
             - ollama_data:/root/.ollama
         environment:
-            # As requisições do app não enviam num_ctx; sem isso PDFs completos (~30k tokens) são truncados
+            # The app does not send num_ctx; without this, full PDFs (~30k tokens) are truncated
             - OLLAMA_CONTEXT_LENGTH=32768
-        # Requer nvidia-container-toolkit no host
+        # Requires nvidia-container-toolkit on the host
         deploy:
             resources:
                 reservations:
@@ -75,9 +75,9 @@ services:
             - "host.docker.internal:host-gateway"
         environment:
             - APP_KEY=${APP_KEY}
-        # O entrypoint roda como root (cria pastas e corrige o dono de storage/); o worker roda
-        # como www-data, o mesmo usuário do PHP-FPM, para que os arquivos que ele grava (como os
-        # .md dos estudos e as views compiladas) possam ser alterados pelo site
+        # The entrypoint runs as root (creates folders and fixes the owner of storage/); the worker
+        # runs as www-data, the same user as PHP-FPM, so that the site can change the files it
+        # writes (such as the .md files of the studies and the compiled views)
         command: ["setpriv", "--reuid=www-data", "--regid=www-data", "--init-groups", "php", "artisan", "queue:work", "--tries=3", "--timeout=600"]
         networks:
             - ailitreview-network

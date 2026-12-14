@@ -1,14 +1,14 @@
-# Deploy no Coolify: recurso Docker Compose a partir deste ficheiro.
-# O contexto de build é a raiz do monorepo (context: ..), porque a imagem inclui sync-api/.
-# Atribua um domínio HTTPS ao serviço "web" (porta interna 80) na UI do Coolify.
-# MySQL: use o serviço MySQL do Coolify e defina DB_URL (hostname tem de resolver a partir dos contentores).
-# Ollama no host: em Settings use p.ex. http://host.docker.internal:11434/ (extra_hosts já definido).
-# PHP local.ini e nginx default.conf vêm da imagem (bind de ficheiro no host Coolify falha se o path não existir).
-# Armazenamento: S3 na AWS (defina AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET e região no Coolify).
-# Código Laravel vem da imagem (bind ./ no Coolify não replica o repo; sem isso artisan falha).
-# O serviço "migrate" corre scripts/coolify-migrate.sh (optimize:clear + migrate com retries).
-# exclude_from_hc: extensão Coolify (removida antes do `docker compose` no deploy). Não correr
-# `docker compose -f docker-compose.coolify.yml config` localmente sem remover essas chaves.
+# Coolify deployment: Docker Compose resource from this file.
+# The build context is the monorepo root (context: ..), because the image includes sync-api/.
+# Assign an HTTPS domain to the "web" service (internal port 80) in the Coolify UI.
+# MySQL: use the Coolify MySQL service and set DB_URL (the hostname must resolve from the containers).
+# Ollama on the host: in Settings use e.g. http://host.docker.internal:11434/ (extra_hosts is already set).
+# PHP local.ini and nginx default.conf come from the image (a file bind on the Coolify host fails if the path does not exist).
+# Storage: AWS S3 (set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET, and the region in Coolify).
+# The Laravel code comes from the image (a ./ bind on Coolify does not replicate the repo, and artisan would fail).
+# The "migrate" service runs scripts/coolify-migrate.sh (optimize:clear + migrate with retries).
+# exclude_from_hc: Coolify extension (removed before `docker compose` on deploy). Do not run
+# `docker compose -f docker-compose.coolify.yml config` locally without removing those keys.
 # https://coolify.io/docs/knowledge-base/docker/compose#exclude-from-healthchecks
 
 x-laravel-env: &laravel-env
@@ -28,7 +28,7 @@ x-laravel-env: &laravel-env
   AWS_BUCKET: ${AWS_BUCKET:?}
   AWS_URL: ${AWS_URL:-}
 
-# Dois processos queue:work fixos (evita escalar um único serviço a N no Coolify).
+# Two fixed queue:work processes (avoids scaling a single service to N on Coolify).
 x-queue-worker: &queue-worker
   build:
     context: ..
@@ -80,7 +80,7 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      # php:fpm não inclui procps/pgrep; verifica TCP na porta do pool (www.conf listen = 9000).
+      # php:fpm does not include procps/pgrep; checks TCP on the pool port (www.conf listen = 9000).
       test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
       interval: 10s
       timeout: 5s

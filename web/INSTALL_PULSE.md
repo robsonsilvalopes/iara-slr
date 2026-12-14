@@ -1,53 +1,51 @@
-# Instalação do Laravel Pulse
+# Installing Laravel Pulse
 
-O pacote `laravel/pulse` já foi adicionado ao `composer.json`. Siga os passos abaixo para completar a instalação:
+The `laravel/pulse` package is already in `composer.json`. Follow these steps to finish the installation:
 
-## Passo 1: Instalar o pacote
-
-Execute o comando abaixo quando tiver conectividade de rede:
+## Step 1: Install the package
 
 ```bash
 docker compose exec app composer install
-# ou
+# or
 docker compose exec app composer update laravel/pulse
 ```
 
-## Passo 2: Publicar migrações e configurações
+## Step 2: Publish the migrations and configuration
 
 ```bash
-# Publicar migrações
+# Publish the migrations
 docker compose exec app php artisan vendor:publish --tag=pulse-migrations
 
-# Publicar configuração (opcional)
+# Publish the configuration (optional)
 docker compose exec app php artisan vendor:publish --tag=pulse-config
 ```
 
-## Passo 3: Executar migrações
+## Step 3: Run the migrations
 
 ```bash
 docker compose exec app php artisan migrate
 ```
 
-## Passo 4: Configurar o agendamento
+## Step 4: Set up the scheduler
 
-O agendamento do Pulse já foi configurado no `bootstrap/app.php`. O comando `pulse:check` será executado automaticamente a cada minuto quando o agendador do Laravel estiver rodando.
+The Pulse schedule is already configured in `bootstrap/app.php`. The `pulse:check` command runs every minute while the Laravel scheduler is running.
 
-**Importante:** Certifique-se de que o agendador do Laravel está rodando. Adicione ao crontab do servidor:
+**Important:** make sure the Laravel scheduler is running. Add this to the server's crontab:
 
 ```bash
 * * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Ou, se estiver usando Docker, configure um container separado para o agendador.
+If you use Docker, set up a separate container for the scheduler.
 
-## Passo 5: Acessar o dashboard
+## Step 5: Open the dashboard
 
-Após a instalação, o dashboard do Pulse estará disponível em:
+After the installation, the Pulse dashboard is available at:
 - URL: `http://localhost:8000/pulse`
-- Por padrão, requer autenticação (middleware `auth`)
+- It requires authentication by default (`auth` middleware)
 
-## Configuração adicional
+## Further configuration
 
-O Pulse pode ser configurado através do arquivo `config/pulse.php` (publicado no Passo 2).
+Pulse can be configured in `config/pulse.php` (published in Step 2).
 
-Para mais informações, consulte a [documentação oficial do Laravel Pulse](https://laravel.com/docs/pulse).
+For more information, see the [official Laravel Pulse documentation](https://laravel.com/docs/pulse).

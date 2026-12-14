@@ -91,7 +91,6 @@ export const ptBR = {
   "settings.pubmedApiKey": "Chave da API do NCBI (PubMed)",
   "settings.coreApiKey": "Chave da API do CORE",
   "settings.language": "Idioma",
-  "settings.languageSystem": "Igual ao sistema",
   "settings.about": "Sobre",
   "settings.version": "Versão",
   "settings.configDir": "Configurações em",

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { app, applySettings, goBack } from "../lib/app.svelte";
-  import { errorText, t } from "../i18n/index.svelte";
+  import { DEFAULT_LANGUAGE, errorText, t } from "../i18n/index.svelte";
   import type { MessageKey } from "../i18n/pt-BR";
   import type { SecretKey, SettingsView } from "../lib/types";
   import SecretField from "../lib/SecretField.svelte";
@@ -14,7 +14,7 @@
       reviewerInitials: s.reviewer.initials ?? "",
       ollamaUrl: s.ollamaUrl,
       contactEmail: s.contactEmail ?? "",
-      language: s.language ?? "",
+      language: s.language ?? DEFAULT_LANGUAGE,
     };
   }
 
@@ -116,9 +116,8 @@
       <section class="card">
         <h2>{t("settings.language")}</h2>
         <select bind:value={form.language} aria-label={t("settings.language")}>
-          <option value="">{t("settings.languageSystem")}</option>
-          <option value="pt-BR">Português (Brasil)</option>
           <option value="en">English</option>
+          <option value="pt-BR">Português (Brasil)</option>
         </select>
       </section>
 

@@ -77,7 +77,7 @@ pub struct Settings {
     pub ollama_url: String,
     /// Usado pelo Unpaywall e pelo Crossref (Fase 5).
     pub contact_email: Option<String>,
-    /// `None` segue o idioma do sistema.
+    /// `None` is the default, English.
     pub language: Option<String>,
     pub recent_projects: Vec<RecentProject>,
     /// Uuid desta instalação (`ALR-Client-Id` da sincronização), gerado uma vez.

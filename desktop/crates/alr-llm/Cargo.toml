@@ -1,6 +1,6 @@
 [package]
 name = "alr-llm"
-description = "Clientes de IA do AI LitReview: OpenRouter e Ollama (catálogo de modelos, chamadas, tokens e custo)."
+description = "IAra-slr AI clients: OpenRouter and Ollama (model catalog, calls, tokens, and cost)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 alr-domain.workspace = true
-# rustls com o provedor ring (ISC/Apache): o aws-lc-rs padrão traz a licença OpenSSL.
+# rustls with the ring provider (ISC/Apache): the default aws-lc-rs brings the OpenSSL license.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "http2", "charset", "system-proxy", "gzip"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde.workspace = true

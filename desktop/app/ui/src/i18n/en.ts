@@ -93,7 +93,6 @@ export const en: Record<MessageKey, string> = {
   "settings.pubmedApiKey": "NCBI (PubMed) API key",
   "settings.coreApiKey": "CORE API key",
   "settings.language": "Language",
-  "settings.languageSystem": "Same as the system",
   "settings.about": "About",
   "settings.version": "Version",
   "settings.configDir": "Settings in",

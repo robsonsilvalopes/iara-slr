@@ -28,13 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-22.04: glibc mais antigo suportado pelos pacotes Linux (seção 9 do plano)
+        # ubuntu-22.04: oldest glibc supported by the Linux packages (section 9 of the plan)
         os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Dependências do sistema (Linux)
+      - name: System dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -54,14 +54,14 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/app/package-lock.json
 
-      - name: Frontend (instalar, checar tipos, compilar)
+      - name: Frontend (install, type check, build)
         working-directory: desktop/app
         run: |
           npm ci
           npm run check
           npm run build
 
-      # O tauri.conf.json inclui o PDFium nos recursos: sem ele, o app não compila
+      # tauri.conf.json bundles PDFium as a resource: the app does not compile without it
       - name: PDFium
         shell: bash
         run: bash scripts/fetch-pdfium.sh
@@ -72,11 +72,11 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets
 
-      - name: testes
+      - name: tests
         run: cargo test --workspace
 
   licenses:
-    name: Licenças e avisos de segurança
+    name: Licenses and security advisories
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

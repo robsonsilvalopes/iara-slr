@@ -1,31 +1,31 @@
 # IAra-slr
 
-O **IAra-slr** apoia **revisões sistemáticas da literatura (RSL) assistidas por IA**: protocolo, importação de estudos, remoção de duplicados, seleção inicial e final, extração de dados, avaliação de qualidade e relatório. Os modelos de linguagem são opcionais e vêm do [OpenRouter](https://openrouter.ai) ou do [Ollama](https://ollama.com).
+**IAra-slr** supports **AI-assisted Systematic Literature Reviews (SLRs)**: protocol, study import, duplicate removal, initial and final selection, data extraction, quality assessment, and reporting. Language models are optional and come from [OpenRouter](https://openrouter.ai) or [Ollama](https://ollama.com).
 
-> Projeto derivado do [AI LitReview](https://github.com/Deizepe/AI_LitReview), de Anderson Deizepe, Katia Romero Felizardo e Roberto Pereira. Não é uma versão oficial dos autores originais.
+> Derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview), by Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. This is not an official version by the original authors.
 
-## O que há neste repositório
+## What is in this repository
 
-| Pasta | Conteúdo |
-|-------|----------|
-| [web/](web/README.md) | Aplicação web colaborativa (Laravel e MySQL) |
-| [desktop/](desktop/README.md) | Aplicativo para Windows e Linux (Rust, Tauri e Svelte), que funciona sem servidor e sem conta |
-| [sync-api/](sync-api/README.md) | Contrato da sincronização entre os dois: OpenAPI, JSON Schemas e exemplos |
+| Folder | Contents |
+|--------|----------|
+| [web/](web/README.md) | Collaborative web app (Laravel and MySQL) |
+| [desktop/](desktop/README.md) | App for Windows and Linux (Rust, Tauri, and Svelte) that works with no server and no account |
+| [sync-api/](sync-api/README.md) | Contract for syncing the two: OpenAPI, JSON Schemas, and examples |
 
-A web e o desktop testam seus dados contra o mesmo contrato. Uma mudança em `sync-api/` roda o CI dos dois.
+The web and desktop apps test their data against the same contract. A change in `sync-api/` runs the CI of both.
 
-## Como começar
+## Getting started
 
-- **Usar no computador:** baixe o instalador em [Releases](https://github.com/robsonsilvalopes/iara-slr/releases) e siga o [guia do desktop](desktop/README.md#instalação).
-- **Subir a versão web:** siga a [instalação com Docker](web/README.md#installation-with-docker-recommended).
-- **Desenvolver:** no VS Code, abra `iara-slr.code-workspace`, que reúne as três pastas numa janela.
+- **Use it on your computer:** download the installer from [Releases](https://github.com/robsonsilvalopes/iara-slr/releases) and follow the [desktop guide](desktop/README.md#installation).
+- **Run the web version:** follow the [Docker installation](web/README.md#installation-with-docker-recommended).
+- **Develop:** in VS Code, open `iara-slr.code-workspace`, which shows the three folders in one window.
 
-## Citação
+## Citation
 
-Se usar em pesquisa, cite o artigo da ferramenta original:
+If you use it in research, please cite the paper of the original tool:
 
 > Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. *AI LitReview: A Web-Based Tool for AI-Assisted Systematic Literature Reviews.* 40th Brazilian Symposium on Software Engineering (SBES 2026).
 
-## Licença
+## License
 
-[MIT](LICENSE), com o copyright dos autores originais mantido.
+[MIT](LICENSE), keeping the copyright of the original authors.

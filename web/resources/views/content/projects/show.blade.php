@@ -4401,42 +4401,42 @@ document.addEventListener('DOMContentLoaded', function() {
         const sankeyData = statistics.sankey;
         
         // Define nodes (levels) - estrutura conforme solicitado
-        // Ordem: included sempre antes de excluded em cada nível (para ficarem acima)
-        // Nó 1: Total Studies
-        // Nó 2: Duplicates (included) + Excluded (Duplicates) (excluded, termina no Nó 2)
-        // Nó 3: Initial Selection (included) + Excluded (Initial) (excluded, termina no Nó 3)
-        // Nó 4: Final Selection (included) + Excluded (Final) (excluded, termina no Nó 4)
-        // Nó 5: Extraction (included) + Excluded (Final) (excluded, termina no Nó 5)
+        // Order: included always before excluded at each level (so they stay on top)
+        // Node 1: Total Studies
+        // Node 2: Duplicates (included) + Excluded (Duplicates) (excluded, ends at Node 2)
+        // Node 3: Initial Selection (included) + Excluded (Initial) (excluded, ends at Node 3)
+        // Node 4: Final Selection (included) + Excluded (Final) (excluded, ends at Node 4)
+        // Node 5: Extraction (included) + Excluded (Final) (excluded, ends at Node 5)
         const nodes = [
-            { label: 'Total Studies' }, // Nó 1 - índice 0
-            { label: 'Duplicates' }, // Nó 2 - included - índice 1
-            { label: 'Excluded (Duplicates)' }, // Excluded do Nó 1 - índice 2 (termina no Nó 2)
-            { label: 'Initial Selection' }, // Nó 3 - included - índice 3
-            { label: 'Excluded (Initial)' }, // Excluded do Nó 2 - índice 4 (termina no Nó 3)
-            { label: 'Final Selection' }, // Nó 4 - included - índice 5
-            { label: 'Excluded (Final)' }, // Excluded do Nó 3 - índice 6 (termina no Nó 4 e Nó 5)
-            { label: 'Extraction' } // Nó 5 - included - índice 7
+            { label: 'Total Studies' }, // Node 1 - index 0
+            { label: 'Duplicates' }, // Node 2 - included - index 1
+            { label: 'Excluded (Duplicates)' }, // Excluded from Node 1 - index 2 (ends at Node 2)
+            { label: 'Initial Selection' }, // Node 3 - included - index 3
+            { label: 'Excluded (Initial)' }, // Excluded from Node 2 - index 4 (ends at Node 3)
+            { label: 'Final Selection' }, // Node 4 - included - index 5
+            { label: 'Excluded (Final)' }, // Excluded from Node 3 - index 6 (ends at Node 4 and Node 5)
+            { label: 'Extraction' } // Node 5 - included - index 7
         ];
         
         // Define links (flows) - estrutura conforme solicitado
-        // Included sempre acima, excluded sempre abaixo e param no nó imediatamente seguinte
-        // Excluded (Duplicates) termina no Nó 2 (Duplicates) - não continua
+        // Included always on top, excluded always below and stopping at the next node
+        // Excluded (Duplicates) ends at Node 2 (Duplicates) - does not continue
         const links = [
-            // From Nó 1 (Total Studies)
-            { source: 0, target: 1, value: sankeyData.passed_to_initial }, // Included acima → Nó 2 (Duplicates)
-            { source: 0, target: 2, value: sankeyData.duplicates_excluded }, // Excluded (Duplicates) abaixo → termina no Nó 2 (índice 2, nó final)
+            // From Node 1 (Total Studies)
+            { source: 0, target: 1, value: sankeyData.passed_to_initial }, // Included on top → Node 2 (Duplicates)
+            { source: 0, target: 2, value: sankeyData.duplicates_excluded }, // Excluded (Duplicates) below → ends at Node 2 (index 2, end node)
             
-            // From Nó 2 (Duplicates) - apenas included continua
-            { source: 1, target: 3, value: sankeyData.passed_to_final }, // Included acima → Nó 3 (Initial Selection)
-            { source: 1, target: 4, value: sankeyData.initial_excluded }, // Excluded (Initial) abaixo → termina no Nó 3 (índice 4, nó final)
+            // From Node 2 (Duplicates) - only included continues
+            { source: 1, target: 3, value: sankeyData.passed_to_final }, // Included on top → Node 3 (Initial Selection)
+            { source: 1, target: 4, value: sankeyData.initial_excluded }, // Excluded (Initial) below → ends at Node 3 (index 4, end node)
             
-            // From Nó 3 (Initial Selection)
-            { source: 3, target: 5, value: sankeyData.passed_to_extraction }, // Included acima → Nó 4 (Final Selection)
-            { source: 3, target: 6, value: sankeyData.final_excluded }, // Excluded (Final) abaixo → termina no Nó 4 (índice 6, nó final)
+            // From Node 3 (Initial Selection)
+            { source: 3, target: 5, value: sankeyData.passed_to_extraction }, // Included on top → Node 4 (Final Selection)
+            { source: 3, target: 6, value: sankeyData.final_excluded }, // Excluded (Final) below → ends at Node 4 (index 6, end node)
             
-            // From Nó 4 (Final Selection)
-            { source: 5, target: 7, value: sankeyData.passed_to_extraction }, // Included acima → Nó 5 (Extraction)
-            { source: 5, target: 6, value: sankeyData.final_excluded } // Excluded (Final) abaixo → termina no Nó 5 (índice 6, mesmo nó)
+            // From Node 4 (Final Selection)
+            { source: 5, target: 7, value: sankeyData.passed_to_extraction }, // Included on top → Node 5 (Extraction)
+            { source: 5, target: 6, value: sankeyData.final_excluded } // Excluded (Final) below → ends at Node 5 (index 6, same node)
         ];
         
         // Prepare data for Plotly
@@ -4452,17 +4452,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 },
                 label: nodes.map(n => n.label),
                 color: [
-                    '#6366f1', // Nó 1: Total Studies - indigo
-                    '#10b981', // Nó 2: Duplicates (included) - green
+                    '#6366f1', // Node 1: Total Studies - indigo
+                    '#10b981', // Node 2: Duplicates (included) - green
                     '#ef4444', // Excluded (Duplicates) - red
-                    '#10b981', // Nó 3: Initial Selection (included) - green
+                    '#10b981', // Node 3: Initial Selection (included) - green
                     '#ef4444', // Excluded (Initial) - red
-                    '#10b981', // Nó 4: Final Selection (included) - green
+                    '#10b981', // Node 4: Final Selection (included) - green
                     '#ef4444', // Excluded (Final) - red
-                    '#8b5cf6'  // Nó 5: Extraction (included) - purple
+                    '#8b5cf6'  // Node 5: Extraction (included) - purple
                 ],
-                // Usar arrangement 'snap' para manter ordem e garantir que excluded fiquem abaixo
-                // Nós finais (excluded) devem ficar abaixo automaticamente
+                // Usar arrangement 'snap' para manter ordem e garantir que excluded fiquem below
+                // End nodes (excluded) should be placed below automatically
                 arrangement: 'snap'
             },
             link: {

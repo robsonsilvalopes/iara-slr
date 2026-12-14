@@ -1,6 +1,6 @@
 [package]
 name = "alr-jobs"
-description = "Executor de tarefas em segundo plano do AI LitReview: fila persistida, limites por provedor, novas tentativas, cancelamento e retomada."
+description = "IAra-slr background task runner: persisted queue, limits per provider, retries, cancellation, and resuming."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

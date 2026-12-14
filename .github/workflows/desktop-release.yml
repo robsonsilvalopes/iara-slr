@@ -1,14 +1,14 @@
 name: Desktop release
 
-# Uma tag `desktop-vX.Y.Z` gera os instaladores e uma Release em rascunho com o `latest.json` do updater.
-# Publicar o rascunho (na página de Releases) é o que entrega a versão aos apps instalados.
+# A `desktop-vX.Y.Z` tag builds the installers and a draft Release with the updater's `latest.json`.
+# Publishing the draft (on the Releases page) is what delivers the version to installed apps.
 on:
   push:
     tags: ["desktop-v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag já existente, ex.: desktop-v0.2.0"
+        description: "Existing tag, e.g. desktop-v0.2.0"
         required: true
 
 permissions:
@@ -24,14 +24,14 @@ defaults:
 
 jobs:
   build:
-    name: Instaladores (${{ matrix.platform }})
+    name: Installers (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             platform: win-x64
-          # Ubuntu 22.04: glibc antigo o bastante para as distribuições suportadas (seção 9 do plano).
+          # Ubuntu 22.04: glibc old enough for the supported distributions (section 9 of the plan).
           - os: ubuntu-22.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
@@ -40,7 +40,7 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Versão da tag confere com o app
+      - name: Tag version matches the app
         shell: bash
         run: |
           want="${TAG#desktop-v}"
@@ -49,9 +49,9 @@ jobs:
           cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           echo "tag=$want tauri.conf=$conf package.json=$pkg Cargo.toml=$cargo"
           [ "$conf" = "$want" ] && [ "$pkg" = "$want" ] && [ "$cargo" = "$want" ] || {
-            echo "::error::a tag $TAG não bate com as versões do app"; exit 1; }
+            echo "::error::tag $TAG does not match the app versions"; exit 1; }
 
-      - name: Dependências do sistema (Linux)
+      - name: System dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -69,7 +69,7 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/app/package-lock.json
 
-      - name: Dependências do frontend
+      - name: Frontend dependencies
         working-directory: desktop/app
         run: npm ci
 
@@ -77,8 +77,8 @@ jobs:
         shell: bash
         run: bash scripts/fetch-pdfium.sh ${{ matrix.platform }}
 
-      # Assinatura de código (Authenticode) ainda não configurada: o SmartScreen avisa na instalação.
-      # Quando houver certificado, ele entra aqui por secrets e por `bundle.windows` no tauri.conf.json.
+      # Code signing (Authenticode) is not set up yet: SmartScreen warns during installation.
+      # Once there is a certificate, it goes here through secrets and `bundle.windows` in tauri.conf.json.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -89,10 +89,10 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseName: IAra-slr ${{ env.TAG }}
           releaseBody: |
-            Instaladores do IAra-slr Desktop.
+            IAra-slr Desktop installers.
 
-            - Windows: `.exe` (recomendado) ou `.msi`. O instalador ainda não é assinado; o SmartScreen pode pedir "Mais informações → Executar assim mesmo".
-            - Linux: `.AppImage` (atualiza sozinho), `.deb` ou `.rpm`.
+            - Windows: `.exe` (recommended) or `.msi`. The installer is not signed yet; SmartScreen may ask for "More info → Run anyway".
+            - Linux: `.AppImage` (updates itself), `.deb`, or `.rpm`.
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

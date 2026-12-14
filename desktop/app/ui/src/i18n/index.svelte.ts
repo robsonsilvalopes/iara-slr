@@ -6,15 +6,13 @@ export type Language = "pt-BR" | "en";
 
 const dictionaries: Record<Language, Record<MessageKey, string>> = { "pt-BR": ptBR, en };
 
-function systemLanguage(): Language {
-  return navigator.language.toLowerCase().startsWith("pt") ? "pt-BR" : "en";
-}
+export const DEFAULT_LANGUAGE: Language = "en";
 
-const locale = $state<{ current: Language }>({ current: systemLanguage() });
+const locale = $state<{ current: Language }>({ current: DEFAULT_LANGUAGE });
 
-/** `null` segue o idioma do sistema. */
+/** `null` (nothing chosen in Settings) is English. */
 export function setLanguage(language: string | null): void {
-  locale.current = language === "pt-BR" || language === "en" ? language : systemLanguage();
+  locale.current = language === "pt-BR" ? "pt-BR" : DEFAULT_LANGUAGE;
   document.documentElement.lang = locale.current;
 }
 
@@ -27,7 +25,7 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
 }
 
-/** Mensagem traduzida de um erro vindo de um comando. */
+/** Translated message of an error returned by a command. */
 export function errorText(err: unknown): string {
   if (isCommandError(err)) {
     const key = `error.${err.code}` as MessageKey;

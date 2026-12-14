@@ -1,5 +1,5 @@
-# cargo-deny: licenças compatíveis com MIT e avisos de segurança.
-# Nenhuma licença copyleft forte (GPL/AGPL/LGPL) entra no app distribuído.
+# cargo-deny: MIT-compatible licenses and security advisories.
+# No strong copyleft license (GPL/AGPL/LGPL) goes into the distributed app.
 
 [graph]
 all-features = false
@@ -7,7 +7,7 @@ all-features = false
 [advisories]
 version = 2
 yanked = "warn"
-# Avisos de crates sem manutenção que vêm do Tauri/GTK no Linux e não têm substituto.
+# For advisories of unmaintained crates that come from Tauri/GTK on Linux and have no replacement.
 ignore = []
 
 [licenses]

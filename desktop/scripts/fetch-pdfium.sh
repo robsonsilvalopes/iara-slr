@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Baixa o PDFium usado pelo alr-pdf (bblanchon/pdfium-binaries) para app/src-tauri/pdfium/.
-# A versão casa com a feature `pdfium_8179` do pdfium-render; o SHA-256 fica fixo aqui.
+# Downloads the PDFium used by alr-pdf (bblanchon/pdfium-binaries) to app/src-tauri/pdfium/.
+# The version matches the `pdfium_8179` feature of pdfium-render; the SHA-256 is pinned here.
 #
-# Uso: scripts/fetch-pdfium.sh [win-x64|linux-x64]   (sem argumento: o sistema atual)
+# Usage: scripts/fetch-pdfium.sh [win-x64|linux-x64]   (no argument: the current system)
 set -euo pipefail
 
 VERSION=8179
@@ -16,11 +16,11 @@ if [ -z "$platform" ]; then
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) platform=win-x64 ;;
     Linux) platform=linux-x64 ;;
-    *) echo "sistema não suportado: $(uname -s)" >&2; exit 1 ;;
+    *) echo "unsupported system: $(uname -s)" >&2; exit 1 ;;
   esac
 fi
 expected="${SHA256[$platform]:-}"
-[ -n "$expected" ] || { echo "plataforma desconhecida: $platform" >&2; exit 1; }
+[ -n "$expected" ] || { echo "unknown platform: $platform" >&2; exit 1; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$root/app/src-tauri/pdfium"
@@ -28,11 +28,11 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 url="https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$VERSION/pdfium-$platform.tgz"
-echo "baixando $url"
+echo "downloading $url"
 curl -fsSL -o "$tmp/pdfium.tgz" "$url"
 actual="$(sha256sum "$tmp/pdfium.tgz" | cut -d' ' -f1)"
 if [ "$actual" != "$expected" ]; then
-  echo "SHA-256 diferente do esperado ($actual)" >&2
+  echo "SHA-256 does not match the expected one ($actual)" >&2
   exit 1
 fi
 tar -xzf "$tmp/pdfium.tgz" -C "$tmp"
@@ -43,8 +43,8 @@ case "$platform" in
   win-*) cp "$tmp/bin/pdfium.dll" "$dest/" ;;
   *) cp "$tmp/lib/libpdfium.so" "$dest/" ;;
 esac
-# Licenças do PDFium e das bibliotecas que ele embute, para o instalador.
+# Licenses of PDFium and the libraries it embeds, for the installer.
 cp "$tmp/LICENSE" "$dest/LICENSE" 2>/dev/null || true
 cp -r "$tmp/licenses" "$dest/licenses"
 echo "chromium/$VERSION ($platform)" > "$dest/VERSION"
-echo "PDFium em $dest"
+echo "PDFium in $dest"

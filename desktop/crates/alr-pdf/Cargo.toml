@@ -1,6 +1,6 @@
 [package]
 name = "alr-pdf"
-description = "PDF → Markdown do AI LitReview, com PDFium (sem Python)."
+description = "IAra-slr PDF → Markdown, with PDFium (no Python)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-# Sem as features de imagem: só o texto interessa. A API 8179 casa com o binário empacotado.
+# Without the image features: only the text matters. API 8179 matches the bundled binary.
 pdfium-render = { version = "0.9.7", default-features = false, features = ["pdfium_8179", "thread_safe"] }
 thiserror.workspace = true
 
