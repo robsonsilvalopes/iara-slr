@@ -1,0 +1,64 @@
+# The build context is the monorepo root, so every path here is relative to it.
+# Docker reads this file (and not a .dockerignore) because it is named after the Dockerfile.
+
+# Only the web app and the sync contract go into the image
+*
+!web
+!sync-api
+
+# Git
+web/.gitignore
+web/.gitattributes
+
+# Docker
+web/docker-compose*.yml
+web/Dockerfile
+web/Dockerfile.dockerignore
+# web/docker/php e web/docker/nginx são necessários no contexto de build (COPY no Dockerfile).
+
+# Node (package-lock.json é necessário para npm ci na imagem de produção)
+web/node_modules
+web/npm-debug.log
+web/yarn-error.log
+web/yarn.lock
+
+# IDE
+**/.idea
+**/.vscode
+**/*.swp
+**/*.swo
+**/*~
+
+# OS
+**/.DS_Store
+**/Thumbs.db
+
+# Laravel
+web/vendor
+web/.env
+web/.env.*
+!web/.env.example
+web/Homestead.json
+web/Homestead.yaml
+web/auth.json
+
+# Build
+web/public/hot
+web/public/storage
+web/storage/*.key
+web/storage/app/*
+!web/storage/app/.gitignore
+web/storage/framework/cache/*
+!web/storage/framework/cache/.gitignore
+web/storage/framework/sessions/*
+!web/storage/framework/sessions/.gitignore
+web/storage/framework/testing/*
+!web/storage/framework/testing/.gitignore
+web/storage/framework/views/*
+!web/storage/framework/views/.gitignore
+web/storage/logs/*
+!web/storage/logs/.gitignore
+
+# Testing
+web/coverage
+web/.phpunit.result.cache

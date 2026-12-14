@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ContractExamplesTest extends TestCase
 {
-    private const CONTRACT = __DIR__ . '/../../../sync-api';
+    private const CONTRACT = __DIR__ . '/../../../../sync-api';
 
     private static function index(): array
     {

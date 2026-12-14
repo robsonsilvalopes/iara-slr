@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 class EntityRegistryTest extends TestCase
 {
-    private const CONTRACT = __DIR__ . '/../../../sync-api';
+    private const CONTRACT = __DIR__ . '/../../../../sync-api';
 
     private static function manifest(): array
     {

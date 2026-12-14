@@ -19,7 +19,10 @@ class SchemaValidator
 
     public function __construct(?string $schemaDir = null)
     {
-        $schemaDir ??= base_path('sync-api/schemas');
+        // The contract is at the monorepo root, next to web/; the Docker image has it inside the app.
+        $schemaDir ??= is_dir(base_path('../sync-api'))
+            ? base_path('../sync-api/schemas')
+            : base_path('sync-api/schemas');
 
         $this->validator = new Validator();
         $this->validator->setMaxErrors(10);

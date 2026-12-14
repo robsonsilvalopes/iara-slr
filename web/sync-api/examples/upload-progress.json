@@ -1,9 +1,0 @@
-{
-  "uploadId": "0193a0e0-0001-7000-8000-000000000001",
-  "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-  "size": 1048576,
-  "received": 524288,
-  "chunkBytes": 4194304,
-  "complete": false,
-  "expiresAt": "2026-12-11T15:00:00Z"
-}

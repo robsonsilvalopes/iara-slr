@@ -2,6 +2,7 @@
 # php-base: PHP-FPM + extensões (reutilizado pelo estágio da aplicação)
 # laravel-app: código + composer + Vite (imagem usada por app e queue no Coolify)
 # web: nginx + mesma árvore /var/www/html (sem bind mount no host Coolify)
+# O contexto de build é a raiz do monorepo (precisa de sync-api/): docker build -f web/Dockerfile .
 # Em desenvolvimento local, docker-compose.yml usa build.target: laravel-app
 # -----------------------------------------------------------------------------
 
@@ -40,10 +41,10 @@ RUN docker-php-ext-install gd
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-COPY ./docker/php/www.conf /usr/local/etc/php-fpm.d/www.conf
-COPY ./docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
+COPY web/docker/php/www.conf /usr/local/etc/php-fpm.d/www.conf
+COPY web/docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
 
-COPY docker-entrypoint.sh /usr/local/bin/
+COPY web/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 FROM php-base AS laravel-app
@@ -55,7 +56,8 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
     NPM_CONFIG_FETCH_RETRIES=5 \
     NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000
 
-COPY . .
+COPY web/ .
+COPY sync-api/ ./sync-api/
 
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
   && npm ci --legacy-peer-deps \
@@ -72,7 +74,7 @@ FROM nginx:alpine AS web
 
 RUN apk add --no-cache curl
 
-COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY web/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=laravel-app /var/www/html /var/www/html
 
 EXPOSE 80

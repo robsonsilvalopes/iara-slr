@@ -1,4 +1,5 @@
 # Deploy no Coolify: recurso Docker Compose a partir deste ficheiro.
+# O contexto de build é a raiz do monorepo (context: ..), porque a imagem inclui sync-api/.
 # Atribua um domínio HTTPS ao serviço "web" (porta interna 80) na UI do Coolify.
 # MySQL: use o serviço MySQL do Coolify e defina DB_URL (hostname tem de resolver a partir dos contentores).
 # Ollama no host: em Settings use p.ex. http://host.docker.internal:11434/ (extra_hosts já definido).
@@ -30,8 +31,8 @@ x-laravel-env: &laravel-env
 # Dois processos queue:work fixos (evita escalar um único serviço a N no Coolify).
 x-queue-worker: &queue-worker
   build:
-    context: .
-    dockerfile: Dockerfile
+    context: ..
+    dockerfile: web/Dockerfile
     target: laravel-app
   restart: unless-stopped
   working_dir: /var/www/html
@@ -53,8 +54,8 @@ services:
   migrate:
     exclude_from_hc: true
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
       target: laravel-app
     restart: "no"
     working_dir: /var/www/html
@@ -66,8 +67,8 @@ services:
 
   app:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
       target: laravel-app
     restart: unless-stopped
     working_dir: /var/www/html
@@ -88,8 +89,8 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
       target: web
     restart: unless-stopped
     depends_on:

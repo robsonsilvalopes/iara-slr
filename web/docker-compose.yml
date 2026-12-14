@@ -1,8 +1,8 @@
 services:
     app:
         build:
-            context: .
-            dockerfile: Dockerfile
+            context: ..
+            dockerfile: web/Dockerfile
             target: laravel-app
         container_name: ailitreview_app
         restart: unless-stopped
@@ -10,6 +10,8 @@ services:
         volumes:
             # Use delegated for better write performance in WSL (cached is slow for file operations)
             - ./:/var/www/html:delegated
+            # The sync contract, at the monorepo root (the bind mount above hides the image's copy)
+            - ../sync-api:/var/www/sync-api:ro
             - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
         environment:
             - PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
@@ -58,14 +60,16 @@ services:
 
     queue:
         build:
-            context: .
-            dockerfile: Dockerfile
+            context: ..
+            dockerfile: web/Dockerfile
             target: laravel-app
         #    container_name: ailitreview_queue
         restart: unless-stopped
         working_dir: /var/www/html
         volumes:
             - ./:/var/www/html:delegated
+            # The sync contract, at the monorepo root (the bind mount above hides the image's copy)
+            - ../sync-api:/var/www/sync-api:ro
             - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
         extra_hosts:
             - "host.docker.internal:host-gateway"

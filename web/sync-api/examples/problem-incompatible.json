@@ -1,8 +1,0 @@
-{
-  "type": "https://sync-api.alr.invalid/v1/problems/incompatibleVersion",
-  "title": "Incompatible schema version",
-  "status": 409,
-  "detail": "This server accepts schema versions 2 and 3; the client sent 1. Update the desktop app.",
-  "code": "incompatibleVersion",
-  "schemaVersions": [2, 3]
-}
