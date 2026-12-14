@@ -115,7 +115,7 @@ pub struct TaskStore {
 
 /// Agora em milissegundos desde 1970 (UTC).
 pub fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    jiff::Timestamp::now().as_millisecond()
 }
 
 const COLUMNS: &str = "id, group_uuid, kind, provider, target, payload, state, attempts, \
@@ -160,7 +160,7 @@ impl TaskStore {
     /// ignorada. Devolve quantas entraram.
     pub async fn enqueue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let now = time::now();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let mut added = 0;
         for task in tasks {
             added += sqlx::query(
@@ -188,7 +188,7 @@ impl TaskStore {
     /// Devolve quantas entraram ou voltaram.
     pub async fn requeue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let now = time::now();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let mut added = 0;
         for task in tasks {
             added += sqlx::query(
@@ -223,12 +223,12 @@ impl TaskStore {
 
     /// Pega a próxima tarefa do provedor que já pode rodar e a marca como `running`.
     pub async fn claim(&self, provider: &str) -> Result<Option<Task>, StoreError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE tasks SET state = 'running', attempts = attempts + 1, updated_at = ? \
              WHERE id = (SELECT id FROM tasks WHERE provider = ? AND state = 'pending' \
                  AND (not_before IS NULL OR not_before <= ?) ORDER BY id LIMIT 1) \
              RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(time::now())
         .bind(provider)
         .bind(now_ms())
@@ -359,19 +359,21 @@ impl TaskStore {
     }
 
     pub async fn task(&self, id: i64) -> Result<Task, StoreError> {
-        let row = sqlx::query(&format!("SELECT {COLUMNS} FROM tasks WHERE id = ?"))
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await?
-            .ok_or(StoreError::NotFound)?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM tasks WHERE id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or(StoreError::NotFound)?;
         read_task(&row)
     }
 
     /// As tarefas do grupo, na ordem da fila.
     pub async fn group_tasks(&self, group_uuid: &str) -> Result<Vec<Task>, StoreError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM tasks WHERE group_uuid = ? ORDER BY id"
-        ))
+        )))
         .bind(group_uuid)
         .fetch_all(&self.pool)
         .await?;

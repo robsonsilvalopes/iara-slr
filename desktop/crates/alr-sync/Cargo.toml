@@ -5,10 +5,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+publish = false
 
 [dependencies]
 alr-store.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "http2", "charset", "system-proxy", "gzip"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde.workspace = true

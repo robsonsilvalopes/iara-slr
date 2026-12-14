@@ -677,7 +677,7 @@ async fn projects_from_before_phase_4_are_migrated() {
         format!("INSERT INTO studies (uuid, custom_id, name, duplicates_status, created_at, updated_at) VALUES ('s2', 'S2', 'Dois', 1, '{t}', '{t}')"),
         format!("INSERT INTO study_inclusion_criteria (uuid, study_uuid, criterion_uuid, type, created_at, updated_at) VALUES ('pv', 's1', 'ic', 'initial', '{t}', '{t}')"),
     ] {
-        sqlx::query(&sql).execute(&mut conn).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&mut conn).await.unwrap();
     }
     let rowid: i64 = sqlx::query_scalar("SELECT rowid FROM studies WHERE uuid = 's2'")
         .fetch_one(&mut conn)

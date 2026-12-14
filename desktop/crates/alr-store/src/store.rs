@@ -82,7 +82,7 @@ impl ProjectStore {
             _lock: std::sync::Arc::new(lock),
         };
 
-        let mut tx = store.pool.begin().await?;
+        let mut tx = store.pool.begin_with("BEGIN IMMEDIATE").await?;
         let now = time::now();
         sqlx::query(
             "INSERT INTO schema_info (key, value) VALUES ('format', ?), ('created_with', ?)",
@@ -144,7 +144,7 @@ impl ProjectStore {
                 installation: None,
                 _lock: std::sync::Arc::new(lock),
             };
-            let mut tx = store.pool.begin().await?;
+            let mut tx = store.pool.begin_with("BEGIN IMMEDIATE").await?;
             sqlx::query(
                 "INSERT INTO schema_info (key, value) VALUES ('format', ?), ('created_with', ?)",
             )
@@ -199,7 +199,7 @@ impl ProjectStore {
             installation: None,
             _lock: std::sync::Arc::new(lock),
         };
-        let mut tx = store.pool.begin().await?;
+        let mut tx = store.pool.begin_with("BEGIN IMMEDIATE").await?;
         upsert_reviewer(&mut tx, &store.actor).await?;
         tx.commit().await?;
         store.hash_missing_pdfs().await?;
@@ -220,9 +220,9 @@ impl ProjectStore {
         }
         let executor = format!("client:{installation}");
         for table in RUN_TABLES {
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "UPDATE {table} SET executor = ? WHERE executor IS NULL AND kind <> 'human'"
-            ))
+            )))
             .bind(&executor)
             .execute(&self.pool)
             .await?;
@@ -261,9 +261,9 @@ impl ProjectStore {
         table: &str,
         uuid: &str,
     ) -> Result<(), StoreError> {
-        let executor: Option<Option<String>> = sqlx::query_scalar(&format!(
+        let executor: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT executor FROM {table} WHERE uuid = ? AND deleted_at IS NULL"
-        ))
+        )))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?;
@@ -326,7 +326,7 @@ impl ProjectStore {
     /// Altera as informações gerais. Só os campos que mudaram vão para a `sync_outbox`.
     pub async fn update_info(&self, update: ProjectInfoUpdate) -> Result<ProjectInfo, StoreError> {
         let u = update.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid = read_info(&mut tx).await?.uuid;
         let fields: Fields = vec![
             ("name", json!(u.name)),
@@ -471,9 +471,9 @@ pub(crate) async fn upsert_reviewer(
 }
 
 pub(crate) async fn read_info(conn: &mut SqliteConnection) -> Result<ProjectInfo, StoreError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PROJECT_COLUMNS} FROM project WHERE id = 1 AND deleted_at IS NULL"
-    ))
+    )))
     .fetch_optional(conn)
     .await?
     .ok_or_else(|| StoreError::Corrupt("a linha do projeto não existe".into()))?;

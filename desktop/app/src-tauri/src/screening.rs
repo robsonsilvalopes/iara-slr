@@ -369,7 +369,9 @@ pub async fn consolidate_calibration(
 // ---------------------------------------------------------------- arquivos
 
 fn stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d_%H%M%S").to_string()
+    jiff::ZonedDateTime::now()
+        .strftime("%Y-%m-%d_%H%M%S")
+        .to_string()
 }
 
 /// Caminho sugerido para um arquivo na pasta `exports/` do projeto.

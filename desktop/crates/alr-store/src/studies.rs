@@ -150,7 +150,7 @@ impl PdfJobs {
     pub async fn attach(&self, uuid: &str, bytes: &[u8]) -> Result<Option<Study>, StoreError> {
         let root = self.root.as_path();
         let rel = format!("pdfs/{}.pdf", entity::new_uuid());
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let current = get_study(&mut tx, uuid).await?;
         if current.pdf_path.is_some() {
             return Ok(None);
@@ -329,7 +329,7 @@ pub(crate) async fn get_study(
     let sql = format!(
         "SELECT {STUDY_COLUMNS} FROM {STUDY_FROM} WHERE s.uuid = ? AND s.deleted_at IS NULL"
     );
-    let row = sqlx::query(&sql)
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?
@@ -480,11 +480,11 @@ async fn criteria_rows(
     } else {
         ("study_exclusion_criteria", "exclusion_criteria")
     };
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT p.uuid, p.criterion_uuid FROM {table} p \
          JOIN {criteria} c ON c.uuid = p.criterion_uuid AND c.deleted_at IS NULL \
          WHERE p.study_uuid = ? AND p.type = ? AND p.deleted_at IS NULL ORDER BY c.rowid"
-    ))
+    )))
     .bind(study)
     .bind(phase.as_str())
     .fetch_all(conn)
@@ -516,9 +516,9 @@ pub(crate) async fn set_criteria(
         if current.iter().any(|(_, c)| c == criterion) {
             continue;
         }
-        let exists: Option<String> = sqlx::query_scalar(&format!(
+        let exists: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT uuid FROM {table} WHERE uuid = ? AND deleted_at IS NULL"
-        ))
+        )))
         .bind(criterion)
         .fetch_optional(&mut *conn)
         .await?;
@@ -667,7 +667,7 @@ impl ProjectStore {
                 .await?;
 
         let count_sql = format!("SELECT COUNT(*) FROM {from} WHERE {where_sql}");
-        let mut count_query = sqlx::query_scalar::<_, i64>(&count_sql);
+        let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
         for b in &binds {
             count_query = count_query.bind(b.as_str().unwrap_or_default().to_string());
         }
@@ -682,7 +682,7 @@ impl ProjectStore {
              FROM {from} WHERE {where_sql} ORDER BY {} LIMIT ? OFFSET ?",
             order_by(q.sort, q.descending)
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
         for b in &binds {
             query = query.bind(b.as_str().unwrap_or_default().to_string());
         }
@@ -732,10 +732,10 @@ impl ProjectStore {
     pub async fn study_databases(&self) -> Result<Vec<String>, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let strings = list_search_strings(&mut conn).await?;
-        let sources: Vec<String> = sqlx::query_scalar(&format!(
+        let sources: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT DISTINCT s.source FROM {STUDY_FROM} \
              WHERE s.deleted_at IS NULL AND ss.uuid IS NULL AND COALESCE(s.source, '') <> ''"
-        ))
+        )))
         .fetch_all(&mut *conn)
         .await?;
         Ok(study_databases(
@@ -779,7 +779,7 @@ impl ProjectStore {
 
     pub async fn add_study(&self, input: StudyInput) -> Result<Study, StoreError> {
         let mut input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if input.custom_id.is_none() {
             input.custom_id = Some(IdCounter::load(&mut tx).await?.take());
         }
@@ -800,7 +800,7 @@ impl ProjectStore {
     /// Código apagado ganha o próximo livre.
     pub async fn update_study(&self, uuid: &str, input: StudyInput) -> Result<Study, StoreError> {
         let mut input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let current = get_study(&mut tx, uuid).await?;
         if input.custom_id.is_none() {
             input.custom_id = Some(IdCounter::load(&mut tx).await?.take());
@@ -825,13 +825,13 @@ impl ProjectStore {
 
     /// Apaga o estudo (com tombstone), os critérios marcados nele e os arquivos.
     pub async fn delete_study(&self, uuid: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let study = get_study(&mut tx, uuid).await?;
         for inclusion in [true, false] {
             let table = criteria_entity(inclusion).table;
-            let pivots: Vec<String> = sqlx::query_scalar(&format!(
+            let pivots: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid FROM {table} WHERE study_uuid = ? AND deleted_at IS NULL"
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *tx)
             .await?;
@@ -855,7 +855,7 @@ impl ProjectStore {
     /// Importa estudos de um arquivo ou de uma busca, numa transação. Estudos sem código
     /// ganham o próximo `S<n>`; a base é a da string de busca escolhida.
     pub async fn import_studies(&self, import: StudyImport) -> Result<u32, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let database = match &import.search_string_uuid {
             Some(ss) => Some(
                 list_search_strings(&mut tx)
@@ -992,10 +992,10 @@ impl ProjectStore {
 
     /// Estudos a procurar: na seleção final, sem PDF e com um DOI válido, em ordem natural.
     pub async fn open_access_targets(&self) -> Result<Vec<String>, StoreError> {
-        let rows: Vec<(String, Option<String>)> = sqlx::query_as(&format!(
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.doi FROM studies s WHERE s.deleted_at IS NULL              AND s.initial_status = 1 AND s.pdf_path IS NULL ORDER BY {}",
             order_by(crate::SortKey::CustomId, false)
-        ))
+        )))
         .fetch_all(&self.pool)
         .await?;
         Ok(rows
@@ -1096,7 +1096,7 @@ impl ProjectStore {
         status: Option<bool>,
         criteria: &[String],
     ) -> Result<Study, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         get_study(&mut tx, uuid).await?;
         entity::update(
             &mut tx,
@@ -1125,7 +1125,7 @@ impl ProjectStore {
     /// título, DOI ou link de um anterior, com o critério de exclusão "Duplicate Study" (criado
     /// se não existir).
     pub async fn auto_remove_duplicates(&self) -> Result<AutoDuplicatesResult, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let actor = self.actor.uuid.clone();
         let criterion: Option<String> = sqlx::query_scalar(
             "SELECT uuid FROM exclusion_criteria \
@@ -1196,7 +1196,7 @@ impl ProjectStore {
 
     /// "Incluir N/A" (`includeNa`): os estudos sem decisão viram incluídos.
     pub async fn include_unclassified(&self) -> Result<u32, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuids: Vec<String> = sqlx::query_scalar(
             "SELECT uuid FROM studies WHERE deleted_at IS NULL AND duplicates_status IS NULL",
         )
@@ -1257,7 +1257,9 @@ impl ProjectStore {
              WHERE s.deleted_at IS NULL AND s.duplicates_status = 1 ORDER BY {}",
             order_by(SortKey::CustomId, false)
         );
-        let rows: Vec<Included> = sqlx::query_as(&sql).fetch_all(&self.pool).await?;
+        let rows: Vec<Included> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .fetch_all(&self.pool)
+            .await?;
         Ok(rows
             .into_iter()
             .map(

@@ -196,10 +196,10 @@ fn read_run(phase: RunPhase, row: &SqliteRow) -> Result<Run, StoreError> {
 /// A execução com esse uuid, de qualquer das duas fases.
 pub(crate) async fn get_run(conn: &mut SqliteConnection, uuid: &str) -> Result<Run, StoreError> {
     for phase in [RunPhase::Extraction, RunPhase::Quality] {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{} WHERE r.uuid = ? AND r.deleted_at IS NULL",
             select(phase)
-        ))
+        )))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?;
@@ -211,10 +211,10 @@ pub(crate) async fn get_run(conn: &mut SqliteConnection, uuid: &str) -> Result<R
 }
 
 async fn list_runs(conn: &mut SqliteConnection, phase: RunPhase) -> Result<Vec<Run>, StoreError> {
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE r.deleted_at IS NULL ORDER BY r.number DESC",
         select(phase)
-    ))
+    )))
     .fetch_all(conn)
     .await?;
     rows.iter().map(|r| read_run(phase, r)).collect()
@@ -249,7 +249,10 @@ async fn progress(conn: &mut SqliteConnection, run: &Run) -> Result<RunProgress,
         p.run_column()
     );
     let (total, done, cost, tokens): (i64, Option<i64>, f64, f64) =
-        sqlx::query_as(&sql).bind(&run.uuid).fetch_one(conn).await?;
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(&run.uuid)
+            .fetch_one(conn)
+            .await?;
     let n = |v: i64| u32::try_from(v).unwrap_or(0);
     Ok(RunProgress {
         total: n(total),
@@ -260,10 +263,12 @@ async fn progress(conn: &mut SqliteConnection, run: &Run) -> Result<RunProgress,
 }
 
 async fn next_number(conn: &mut SqliteConnection, phase: RunPhase) -> Result<i64, StoreError> {
-    let max: Option<i64> =
-        sqlx::query_scalar(&format!("SELECT MAX(number) FROM {}", phase.runs_table()))
-            .fetch_one(conn)
-            .await?;
+    let max: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT MAX(number) FROM {}",
+        phase.runs_table()
+    )))
+    .fetch_one(conn)
+    .await?;
     Ok(max.unwrap_or(0) + 1)
 }
 
@@ -280,11 +285,11 @@ pub(crate) async fn row_uuid(
     run: &str,
     study: &str,
 ) -> Result<Option<String>, StoreError> {
-    Ok(sqlx::query_scalar(&format!(
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT uuid FROM {} WHERE {} = ? AND study_uuid = ? AND deleted_at IS NULL",
         phase.rows_table(),
         phase.run_column()
-    ))
+    )))
     .bind(run)
     .bind(study)
     .fetch_optional(conn)
@@ -341,12 +346,12 @@ pub(crate) async fn read_reply(
     run: &str,
     study: &str,
 ) -> Result<RunReply, StoreError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT input_ai, output_ai, evidence, duration_ms, input_tokens, output_tokens, \
          total_tokens, cost FROM {} WHERE {} = ? AND study_uuid = ? AND deleted_at IS NULL",
         phase.rows_table(),
         phase.run_column()
-    ))
+    )))
     .bind(run)
     .bind(study)
     .fetch_optional(conn)
@@ -508,7 +513,7 @@ impl RunJobs {
 
     /// Grava a linha vazia de um estudo sem texto (custo 0, sem resposta).
     pub async fn save_no_text(&self, run: &str, study: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = get_run(&mut tx, run).await?;
         crate::studies::get_study(&mut tx, study).await?;
         let fields: Fields = vec![
@@ -535,7 +540,7 @@ impl RunJobs {
         study: &str,
         outcome: &RunOutcome,
     ) -> Result<usize, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         // A execução ou o estudo podem ter sido apagados enquanto a IA respondia.
         let r = get_run(&mut tx, run).await?;
         crate::studies::get_study(&mut tx, study).await?;
@@ -586,7 +591,7 @@ impl RunJobs {
         study: &str,
         outcome: &RunOutcome,
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = get_run(&mut tx, run).await?;
         crate::studies::get_study(&mut tx, study).await?;
         let fields: Fields = vec![
@@ -632,7 +637,7 @@ impl ProjectStore {
         let mut input = new.input.normalized(None)?;
         input.reasoning_effort = None;
         let date = crate::screening::valid_date(&input.date)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if phase == RunPhase::Quality {
             crate::quality::ensure_enabled(&mut tx).await?;
             let n: i64 = sqlx::query_scalar(
@@ -692,17 +697,17 @@ impl ProjectStore {
     /// Apaga a execução com as respostas, os valores e as notas dela.
     pub async fn delete_run(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = get_run(&mut tx, uuid).await?;
         let p = r.phase;
         for (e, table) in [
             (p.rows_entity(), p.rows_table()),
             (p.answers_entity(), p.answers_table()),
         ] {
-            let rows: Vec<String> = sqlx::query_scalar(&format!(
+            let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid FROM {table} WHERE {} = ? AND deleted_at IS NULL",
                 p.run_column()
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *tx)
             .await?;
@@ -741,7 +746,7 @@ impl ProjectStore {
             "SELECT s.uuid FROM studies s WHERE {ELIGIBLE}{pending} ORDER BY {}",
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        Ok(sqlx::query_scalar(&sql)
+        Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
             .bind(uuid)
             .fetch_all(&mut *conn)
             .await?)
@@ -763,7 +768,10 @@ impl ProjectStore {
             done_clause(&r),
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        let rows = sqlx::query(&sql).bind(uuid).fetch_all(&mut *conn).await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(uuid)
+            .fetch_all(&mut *conn)
+            .await?;
         rows.iter()
             .map(|row| {
                 let done: bool = row.try_get(5)?;
@@ -800,10 +808,11 @@ impl ProjectStore {
     ) -> Result<(usize, usize, usize, usize), StoreError> {
         let mut conn = self.pool.acquire().await?;
         let n = |v: i64| usize::try_from(v).unwrap_or(0);
-        let total: i64 =
-            sqlx::query_scalar(&format!("SELECT COUNT(*) FROM studies s WHERE {ELIGIBLE}"))
-                .fetch_one(&mut *conn)
-                .await?;
+        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM studies s WHERE {ELIGIBLE}"
+        )))
+        .fetch_one(&mut *conn)
+        .await?;
         let extractions: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM extractions WHERE deleted_at IS NULL")
                 .fetch_one(&mut *conn)
@@ -818,12 +827,12 @@ impl ProjectStore {
             )
             .fetch_one(&mut *conn)
             .await?;
-            let assessed: i64 = sqlx::query_scalar(&format!(
+            let assessed: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT COUNT(DISTINCT q.study_uuid) FROM quality_scores q \
                  JOIN quality_assessments a ON a.uuid = q.assessment_uuid AND a.deleted_at IS NULL \
                  JOIN studies s ON s.uuid = q.study_uuid \
                  WHERE q.deleted_at IS NULL AND {ELIGIBLE}"
-            ))
+            )))
             .fetch_one(&mut *conn)
             .await?;
             (runs, assessed)
@@ -836,7 +845,7 @@ impl ProjectStore {
 
 /// O nome do arquivo da planilha de uma execução (`extraction_data_<n>_<data>.xlsx`).
 pub fn run_export_name(run: &Run) -> String {
-    let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M%S");
+    let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H%M%S");
     match run.phase {
         RunPhase::Extraction => format!("extraction_data_{}_{stamp}.xlsx", run.number),
         RunPhase::Quality => format!("quality_assessment_{}_{stamp}.xlsx", run.number),

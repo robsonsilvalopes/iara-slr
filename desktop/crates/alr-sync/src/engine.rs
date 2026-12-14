@@ -35,7 +35,7 @@ pub struct SyncReport {
 }
 
 fn now() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    format!("{:.3}", jiff::Timestamp::now())
 }
 
 async fn checked_meta(client: &SyncClient) -> Result<Limits, SyncError> {

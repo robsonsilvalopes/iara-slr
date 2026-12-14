@@ -136,10 +136,10 @@ async fn data_columns(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
 ) -> Result<Vec<String>, StoreError> {
-    let columns: Vec<String> = sqlx::query_scalar(&format!(
+    let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT name FROM pragma_table_info('{}') ORDER BY cid",
         entity.table
-    ))
+    )))
     .fetch_all(&mut *conn)
     .await?;
     Ok(columns
@@ -193,7 +193,7 @@ fn same_value(a: &Value, b: &Value) -> bool {
     }
 }
 
-type Query<'q> = sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>;
+type Query<'q> = sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>;
 
 fn bind_value<'q>(query: Query<'q>, entity: &SyncEntity, column: &str, value: &Value) -> Query<'q> {
     match value {
@@ -583,7 +583,7 @@ async fn read_row(
     uuid: &str,
 ) -> Result<Option<Map<String, Value>>, StoreError> {
     let sql = format!("{} WHERE uuid = ?", row_json_sql(entity, columns, &[]));
-    let row: Option<String> = sqlx::query_scalar(&sql)
+    let row: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?;
@@ -696,7 +696,7 @@ impl ProjectStore {
 
     /// Desvincula: a cópia local continua como projeto independente.
     pub async fn unlink(&self) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("DELETE FROM sync_link")
             .execute(&mut *tx)
             .await?;
@@ -713,11 +713,14 @@ impl ProjectStore {
     /// Prepara um projeto local para ser enviado a um servidor: todo registro volta a ser
     /// "nunca enviado" (sobe como `insert`) e a outbox antiga sai.
     pub async fn prepare_link(&self) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for e in ENTITIES {
-            sqlx::query(&format!("UPDATE {} SET server_rev = NULL", e.table))
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {} SET server_rev = NULL",
+                e.table
+            )))
+            .execute(&mut *tx)
+            .await?;
         }
         sqlx::query("DELETE FROM sync_outbox")
             .execute(&mut *tx)
@@ -735,7 +738,9 @@ impl ProjectStore {
         let entity = sync_entity("project").ok_or(StoreError::NotFound)?;
         let columns = data_columns(&mut conn, entity).await?;
         let sql = format!("{} WHERE id = 1", row_json_sql(entity, &columns, &[]));
-        let row: String = sqlx::query_scalar(&sql).fetch_one(&mut *conn).await?;
+        let row: String = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_one(&mut *conn)
+            .await?;
         let row: Map<String, Value> = serde_json::from_str(&row)?;
         let uuid = str_of(&row, "uuid").ok_or(StoreError::NotFound)?;
         Ok((uuid, contract_fields(entity, &columns, &row)))
@@ -743,7 +748,7 @@ impl ProjectStore {
 
     /// Depois do `POST /projects`: o projeto já está no servidor com essa revisão.
     pub async fn project_created(&self, rev: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid: String = sqlx::query_scalar("SELECT uuid FROM project WHERE id = 1")
             .fetch_one(&mut *tx)
             .await?;
@@ -778,11 +783,11 @@ impl ProjectStore {
             .fetch_one(&mut *conn)
             .await?;
             for e in ENTITIES {
-                let n: i64 = sqlx::query_scalar(&format!(
+                let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                     "SELECT COUNT(*) FROM {} WHERE server_rev IS NULL AND deleted_at IS NULL \
                      AND uuid NOT IN (SELECT entity_uuid FROM sync_outbox WHERE entity = ?)",
                     e.table
-                ))
+                )))
                 .bind(e.name)
                 .fetch_one(&mut *conn)
                 .await?;
@@ -909,7 +914,9 @@ impl ProjectStore {
             "{} WHERE server_rev IS NULL AND deleted_at IS NULL ORDER BY rowid",
             row_json_sql(entity, &columns, &[])
         );
-        let rows: Vec<String> = sqlx::query_scalar(&sql).fetch_all(&mut *conn).await?;
+        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_all(&mut *conn)
+            .await?;
         for row in rows {
             let row: Map<String, Value> = serde_json::from_str(&row)?;
             let Some(uuid) = str_of(&row, "uuid") else {
@@ -1090,7 +1097,7 @@ impl ProjectStore {
         results: &[Value],
     ) -> Result<PushOutcome, StoreError> {
         let mut outcome = PushOutcome::default();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for (i, item) in batch.items.iter().enumerate() {
             let Some(result) = results.get(i) else {
                 break;
@@ -1114,10 +1121,10 @@ impl ProjectStore {
                     outcome.accepted += 1;
                     let rev = result["rev"].as_i64();
                     if item.op == OutboxOp::Delete {
-                        sqlx::query(&format!(
+                        sqlx::query(sqlx::AssertSqlSafe(format!(
                             "UPDATE {} SET server_rev = COALESCE(?, server_rev) WHERE uuid = ?",
                             entity.table
-                        ))
+                        )))
                         .bind(rev)
                         .bind(&item.uuid)
                         .execute(&mut *tx)
@@ -1140,7 +1147,7 @@ impl ProjectStore {
                             entity.table,
                             sets.join(", ")
                         );
-                        let mut q = sqlx::query(&sql).bind(rev);
+                        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(rev);
                         for (column, value) in &values {
                             q = bind_value(q, entity, column, value);
                         }
@@ -1185,10 +1192,10 @@ impl ProjectStore {
                     delete_outbox_of(&mut tx, &item.entity, &item.uuid).await?;
                     if item.op == OutboxOp::Insert {
                         // O servidor nunca teve o registro: ele sai daqui também, sem outbox.
-                        sqlx::query(&format!(
+                        sqlx::query(sqlx::AssertSqlSafe(format!(
                             "UPDATE {} SET deleted_at = ?, server_rev = NULL WHERE uuid = ?",
                             entity.table
-                        ))
+                        )))
                         .bind(time::now())
                         .bind(&item.uuid)
                         .execute(&mut *tx)
@@ -1464,7 +1471,7 @@ impl ProjectStore {
         id: i64,
         resolution: Resolution,
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         type Row = (
             String,
             String,
@@ -1516,13 +1523,23 @@ impl ProjectStore {
             }
             ("fields", _) => {
                 let column = field.clone().ok_or(StoreError::NotFound)?;
+                // The name came from the server and goes into the SQL below: only real columns.
+                let columns = data_columns(&mut tx, entity).await?;
+                if !columns.contains(&column) {
+                    return Err(StoreError::NotFound);
+                }
                 drop_outbox_fields(&mut tx, &entity_name, &uuid, std::slice::from_ref(&column))
                     .await?;
                 let sql = format!("UPDATE {} SET {column} = ? WHERE uuid = ?", entity.table);
-                bind_value(sqlx::query(&sql), entity, &column, &remote)
-                    .bind(&uuid)
-                    .execute(&mut *tx)
-                    .await?;
+                bind_value(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    entity,
+                    &column,
+                    &remote,
+                )
+                .bind(&uuid)
+                .execute(&mut *tx)
+                .await?;
                 "remote"
             }
             ("deletedRemotely", Resolution::Restore) | ("deletedRemotely", Resolution::Local) => {
@@ -1531,10 +1548,10 @@ impl ProjectStore {
             }
             ("deletedRemotely", Resolution::Remote) => {
                 delete_outbox_of(&mut tx, &entity_name, &uuid).await?;
-                sqlx::query(&format!(
+                sqlx::query(sqlx::AssertSqlSafe(format!(
                     "UPDATE {} SET deleted_at = COALESCE(deleted_at, ?) WHERE uuid = ?",
                     entity.table
-                ))
+                )))
                 .bind(&now)
                 .bind(&uuid)
                 .execute(&mut *tx)
@@ -1543,10 +1560,10 @@ impl ProjectStore {
             }
             ("editedRemotely", Resolution::Remote) => {
                 delete_outbox_of(&mut tx, &entity_name, &uuid).await?;
-                sqlx::query(&format!(
+                sqlx::query(sqlx::AssertSqlSafe(format!(
                     "UPDATE {} SET deleted_at = NULL WHERE uuid = ?",
                     entity.table
-                ))
+                )))
                 .bind(&uuid)
                 .execute(&mut *tx)
                 .await?;
@@ -1566,10 +1583,10 @@ impl ProjectStore {
             }
             ("editedRemotely", _) => {
                 // Manter a exclusão: o delete sobe com a revisão vista no conflito.
-                sqlx::query(&format!(
+                sqlx::query(sqlx::AssertSqlSafe(format!(
                     "UPDATE {} SET server_rev = COALESCE(?, server_rev) WHERE uuid = ?",
                     entity.table
-                ))
+                )))
                 .bind(remote_rev)
                 .bind(&uuid)
                 .execute(&mut *tx)
@@ -1670,9 +1687,9 @@ impl ProjectStore {
         let mine = self.executor_for(true);
         let mut out = Vec::new();
         for table in RUN_TABLES {
-            let rows: Vec<(String, String)> = sqlx::query_as(&format!(
+            let rows: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid, executor FROM {table} WHERE deleted_at IS NULL AND executor IS NOT NULL"
-            ))
+            )))
             .fetch_all(&self.pool)
             .await?;
             out.extend(
@@ -1759,10 +1776,10 @@ async fn record_label(
         .map(|c| format!("COALESCE({c}, '')"))
         .collect::<Vec<_>>()
         .join(" || ' ' || ");
-    let label: Option<String> = sqlx::query_scalar(&format!(
+    let label: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT TRIM({expr}) FROM {} WHERE uuid = ?",
         e.table
-    ))
+    )))
     .bind(uuid)
     .fetch_optional(&mut *conn)
     .await?;
@@ -1781,10 +1798,10 @@ async fn replace_uuid(
     existing: &str,
 ) -> Result<(), StoreError> {
     for other in ENTITIES {
-        let fks: Vec<(String, String)> = sqlx::query_as(&format!(
+        let fks: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT \"from\", \"table\" FROM pragma_foreign_key_list('{}')",
             other.table
-        ))
+        )))
         .fetch_all(&mut *conn)
         .await?;
         let mut columns: Vec<String> = fks
@@ -1799,10 +1816,10 @@ async fn replace_uuid(
             columns.push("screening_uuid".into());
         }
         for column in columns {
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "UPDATE {} SET {column} = ? WHERE {column} = ?",
                 other.table
-            ))
+            )))
             .bind(existing)
             .bind(local)
             .execute(&mut *conn)
@@ -1811,10 +1828,10 @@ async fn replace_uuid(
     }
     delete_outbox_of(conn, entity.name, local).await?;
     // A cópia local vira lápide sem outbox (nunca existiu no servidor).
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ?, server_rev = NULL WHERE uuid = ?",
         entity.table
-    ))
+    )))
     .bind(time::now())
     .bind(local)
     .execute(&mut *conn)
@@ -1829,10 +1846,10 @@ async fn restore_as_new(
     entity: &SyncEntity,
     uuid: &str,
 ) -> Result<(), StoreError> {
-    let all: Vec<String> = sqlx::query_scalar(&format!(
+    let all: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT name FROM pragma_table_info('{}') ORDER BY cid",
         entity.table
-    ))
+    )))
     .fetch_all(&mut *conn)
     .await?;
     if entity.table == "project" {
@@ -1851,18 +1868,18 @@ async fn restore_as_new(
         .join(", ");
     let now = time::now();
     delete_outbox_of(conn, entity.name, uuid).await?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ? WHERE uuid = ?",
         entity.table
-    ))
+    )))
     .bind(&now)
     .bind(uuid)
     .execute(&mut *conn)
     .await?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO {t} (uuid, {list}) SELECT ?, {list} FROM {t} WHERE uuid = ?",
         t = entity.table
-    ))
+    )))
     .bind(entity::new_uuid())
     .bind(uuid)
     .execute(&mut *conn)
@@ -1890,18 +1907,19 @@ async fn apply_record(
         .map(str::to_string)
         .unwrap_or_else(time::now);
     let (pending, has_outbox) = pending_fields(conn, entity.name, uuid).await?;
-    let local: Option<(Option<String>, Option<String>)> = sqlx::query_as(&format!(
-        "SELECT deleted_at, {} FROM {} WHERE uuid = ?",
-        if entity.table == "studies" {
-            "pdf_sha256"
-        } else {
-            "NULL"
-        },
-        entity.table
-    ))
-    .bind(uuid)
-    .fetch_optional(&mut *conn)
-    .await?;
+    let local: Option<(Option<String>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT deleted_at, {} FROM {} WHERE uuid = ?",
+            if entity.table == "studies" {
+                "pdf_sha256"
+            } else {
+                "NULL"
+            },
+            entity.table
+        )))
+        .bind(uuid)
+        .fetch_optional(&mut *conn)
+        .await?;
     let now = time::now();
 
     if record["deleted"].as_bool() == Some(true) {
@@ -1954,11 +1972,11 @@ async fn apply_record(
                 .execute(&mut *conn)
                 .await?;
         }
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE {} SET deleted_at = COALESCE(deleted_at, ?), server_rev = ?, updated_at = \
              COALESCE(?, updated_at), updated_by = COALESCE(?, updated_by) WHERE uuid = ?",
             entity.table
-        ))
+        )))
         .bind(record["deletedAt"].as_str().unwrap_or(&now))
         .bind(rev)
         .bind(&updated_at)
@@ -1999,10 +2017,12 @@ async fn apply_record(
                 extra.push(("id".into(), json!(1)));
             }
             if entity.local_only.contains(&"number") {
-                let n: Option<i64> =
-                    sqlx::query_scalar(&format!("SELECT MAX(number) FROM {}", entity.table))
-                        .fetch_one(&mut *conn)
-                        .await?;
+                let n: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                    "SELECT MAX(number) FROM {}",
+                    entity.table
+                )))
+                .fetch_one(&mut *conn)
+                .await?;
                 extra.push(("number".into(), json!(n.unwrap_or(0) + 1)));
             }
             cols.extend(extra.iter().map(|(c, _)| c.clone()));
@@ -2013,7 +2033,7 @@ async fn apply_record(
                 entity.table,
                 cols.join(", ")
             );
-            let mut q = sqlx::query(&sql).bind(uuid);
+            let mut q = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(uuid);
             for (column, value) in values.iter().chain(extra.iter()) {
                 q = bind_value(q, entity, column, value);
             }
@@ -2087,7 +2107,7 @@ async fn apply_record(
                 entity.table,
                 sets.join(", ")
             );
-            let mut q = sqlx::query(&sql);
+            let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
             for (column, value) in &binds {
                 q = bind_value(q, entity, column, value);
             }
@@ -2148,7 +2168,7 @@ impl PullSession {
     ) -> Result<ApplyOutcome, StoreError> {
         let mut outcome = ApplyOutcome::default();
         let mut files = Vec::new();
-        let mut tx = self.conn.begin().await?;
+        let mut tx = self.conn.begin_with("BEGIN IMMEDIATE").await?;
         for record in records {
             let name = record["entity"].as_str().unwrap_or_default();
             let Some(entity) = sync_entity(name) else {

@@ -397,7 +397,7 @@ pub async fn duplicate_matches(
 pub async fn included_export_path(state: State<'_, AppState>) -> CommandResult<PathBuf> {
     let guard = state.project.lock().await;
     let root = store_of(&guard)?.root().to_path_buf();
-    let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M%S");
+    let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H%M%S");
     Ok(root
         .join("exports")
         .join(format!("included_studies_{stamp}.xlsx")))

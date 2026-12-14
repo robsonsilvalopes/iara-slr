@@ -3,7 +3,7 @@
 //! Porta de `app/Services/QuestionFramework.php`: os textos que vão para prompts e strings
 //! ficam em inglês, iguais aos da web.
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -307,7 +307,7 @@ impl ProjectFramework {
     }
 
     /// O intervalo de datas, quando o projeto limita a busca e as duas datas são válidas.
-    pub fn date_range(&self) -> Option<(NaiveDate, NaiveDate)> {
+    pub fn date_range(&self) -> Option<(Date, Date)> {
         if !self.date_limit {
             return None;
         }
@@ -359,8 +359,8 @@ impl ProjectFramework {
             used,
             skipped,
             date_range: range.map(|(f, t)| DateRange {
-                from: f.format("%Y-%m-%d").to_string(),
-                to: t.format("%Y-%m-%d").to_string(),
+                from: f.strftime("%Y-%m-%d").to_string(),
+                to: t.strftime("%Y-%m-%d").to_string(),
             }),
         }
     }
@@ -450,7 +450,7 @@ impl FrameworkInput {
 }
 
 /// `YYYY-MM-DD` válido.
-pub fn parse_date(s: &str) -> Option<NaiveDate> {
+pub fn parse_date(s: &str) -> Option<Date> {
     let b = s.as_bytes();
     let shape = b.len() == 10
         && b[4] == b'-'
@@ -461,7 +461,7 @@ pub fn parse_date(s: &str) -> Option<NaiveDate> {
     if !shape {
         return None;
     }
-    NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
+    Date::strptime("%Y-%m-%d", s).ok()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -546,7 +546,7 @@ pub enum DateNote {
     },
 }
 
-fn date_limit(syntax: Syntax, from: NaiveDate, to: NaiveDate) -> (Option<String>, DateNote) {
+fn date_limit(syntax: Syntax, from: Date, to: Date) -> (Option<String>, DateNote) {
     let (fy, ty) = (from.year(), to.year());
     let years = if fy == ty {
         fy.to_string()
@@ -554,7 +554,7 @@ fn date_limit(syntax: Syntax, from: NaiveDate, to: NaiveDate) -> (Option<String>
         format!("{fy}–{ty}")
     };
     let whole_years = (from.month(), from.day()) == (1, 1) && (to.month(), to.day()) == (12, 31);
-    let iso = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
+    let iso = |d: Date| d.strftime("%Y-%m-%d").to_string();
     match syntax {
         Syntax::Scopus => (
             Some(format!("PUBYEAR > {} AND PUBYEAR < {}", fy - 1, ty + 1)),
@@ -563,8 +563,8 @@ fn date_limit(syntax: Syntax, from: NaiveDate, to: NaiveDate) -> (Option<String>
         Syntax::Pubmed => (
             Some(format!(
                 "(\"{}\"[dp] : \"{}\"[dp])",
-                from.format("%Y/%m/%d"),
-                to.format("%Y/%m/%d")
+                from.strftime("%Y/%m/%d"),
+                to.strftime("%Y/%m/%d")
             )),
             DateNote::PubmedRange,
         ),

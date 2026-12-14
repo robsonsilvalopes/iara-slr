@@ -131,7 +131,7 @@ pub(crate) const ALL: &[Entity] = &[
 /// Colunas e valores, na ordem em que vão para o banco e para a outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;
 
-type Query<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments<'q>>;
+type Query<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments>;
 
 fn bind<'q>(query: Query<'q>, entity: &Entity, column: &str, value: &Value) -> Query<'q> {
     match value {
@@ -184,7 +184,7 @@ pub(crate) async fn insert_with_uuid(
         vec!["?"; columns.len()].join(", "),
     );
     let now = time::now();
-    let mut query = sqlx::query(&sql).bind(&uuid);
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(&uuid);
     for (column, value) in fields {
         query = bind(query, &entity, column, value);
     }
@@ -239,7 +239,7 @@ pub(crate) async fn update(
         pairs.join(", "),
         entity.table
     );
-    let (current, server_rev): (String, Option<i64>) = sqlx::query_as(&sql)
+    let (current, server_rev): (String, Option<i64>) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?
@@ -261,7 +261,7 @@ pub(crate) async fn update(
         entity.table,
         sets.join(", ")
     );
-    let mut query = sqlx::query(&sql);
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
     for (column, value) in &changed {
         query = bind(query, &entity, column, value);
     }
@@ -299,19 +299,19 @@ pub(crate) async fn soft_delete(
     uuid: &str,
     actor: &str,
 ) -> Result<(), StoreError> {
-    let server_rev: Option<Option<i64>> = sqlx::query_scalar(&format!(
+    let server_rev: Option<Option<i64>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT server_rev FROM {} WHERE uuid = ? AND deleted_at IS NULL",
         entity.table
-    ))
+    )))
     .bind(uuid)
     .fetch_optional(&mut *conn)
     .await?;
     let server_rev = server_rev.ok_or(StoreError::NotFound)?;
     let now = time::now();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ?, updated_at = ?, updated_by = ? WHERE uuid = ?",
         entity.table
-    ))
+    )))
     .bind(&now)
     .bind(&now)
     .bind(actor)

@@ -254,7 +254,7 @@ impl ConfigStore {
             RecentProject {
                 path: path.to_path_buf(),
                 name: name.to_string(),
-                last_opened: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+                last_opened: format!("{:.0}", jiff::Timestamp::now()),
             },
         );
         next.recent_projects.truncate(MAX_RECENT);

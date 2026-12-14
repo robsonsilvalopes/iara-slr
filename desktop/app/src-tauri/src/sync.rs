@@ -253,7 +253,7 @@ pub async fn connect_server(
         Some(ServerAccount {
             user_uuid: meta.user.uuid,
             name: meta.user.name,
-            connected_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            connected_at: format!("{:.0}", jiff::Timestamp::now()),
         }),
     )?;
     tracing::info!(server = %server.url, "conta conectada");
@@ -531,12 +531,12 @@ async fn auto_due(state: &AppState) -> bool {
     let Some(last) = link
         .last_sync_at
         .as_deref()
-        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .and_then(|t| t.parse::<jiff::Timestamp>().ok())
     else {
         return true;
     };
-    let elapsed = chrono::Utc::now().signed_duration_since(last);
-    elapsed.num_minutes() >= link.interval_minutes
+    let elapsed = jiff::Timestamp::now().duration_since(last);
+    elapsed.as_mins() >= link.interval_minutes
 }
 
 /// Laço da sincronização automática: confere a cada minuto. Ao abrir o projeto, a primeira

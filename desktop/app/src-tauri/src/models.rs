@@ -59,10 +59,8 @@ pub struct Catalog {
 
 impl Catalog {
     fn age(&self) -> Option<Duration> {
-        let fetched = chrono::DateTime::parse_from_rfc3339(&self.fetched_at).ok()?;
-        (chrono::Utc::now() - fetched.with_timezone(&chrono::Utc))
-            .to_std()
-            .ok()
+        let fetched: jiff::Timestamp = self.fetched_at.parse().ok()?;
+        Duration::try_from(jiff::Timestamp::now().duration_since(fetched)).ok()
     }
 
     fn fresh(&self) -> bool {
@@ -113,7 +111,7 @@ pub struct CatalogView {
 }
 
 fn now() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    format!("{:.0}", jiff::Timestamp::now())
 }
 
 fn read_cached(state: &AppState) -> Option<Catalog> {

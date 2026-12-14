@@ -47,7 +47,9 @@ pub(crate) async fn list_numbered(
         table = e.table,
     );
     let rows: Vec<(String, String, String, Option<String>)> =
-        sqlx::query_as(&sql).fetch_all(conn).await?;
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .fetch_all(conn)
+            .await?;
     Ok(rows
         .into_iter()
         .map(|(uuid, custom_id, text, answer)| NumberedItem {
@@ -82,10 +84,10 @@ pub(crate) async fn list_search_strings(
 pub(crate) async fn list_templates(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<Template>, StoreError> {
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as(&format!(
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT uuid, name, type, template FROM templates \
          WHERE deleted_at IS NULL ORDER BY {TEMPLATE_ORDER}, rowid"
-    ))
+    )))
     .fetch_all(conn)
     .await?;
     rows.into_iter()
@@ -195,9 +197,9 @@ pub(crate) async fn list_quality_questions(
 }
 
 async fn count(conn: &mut SqliteConnection, table: &str) -> Result<usize, StoreError> {
-    let n: i64 = sqlx::query_scalar(&format!(
+    let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM {table} WHERE deleted_at IS NULL"
-    ))
+    )))
     .fetch_one(conn)
     .await?;
     Ok(usize::try_from(n).unwrap_or(0))
@@ -298,7 +300,7 @@ impl ProjectStore {
         input: NumberedInput,
     ) -> Result<NumberedItem, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let custom_id = match input.custom_id {
             Some(id) => id,
             None => Self::next_id(&mut tx, kind).await?,
@@ -330,7 +332,7 @@ impl ProjectStore {
         input: NumberedInput,
     ) -> Result<NumberedItem, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let current = list_numbered(&mut tx, kind)
             .await?
             .into_iter()
@@ -373,7 +375,7 @@ impl ProjectStore {
     }
 
     pub async fn delete_numbered(&self, kind: NumberedKind, uuid: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         entity::soft_delete(&mut tx, numbered_entity(kind), uuid, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(())
@@ -391,7 +393,7 @@ impl ProjectStore {
         input: SearchStringInput,
     ) -> Result<SearchString, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid = insert_search_string(&mut tx, &input, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(SearchString {
@@ -408,7 +410,7 @@ impl ProjectStore {
         input: SearchStringInput,
     ) -> Result<SearchString, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         entity::update(
             &mut tx,
             entity::SEARCH_STRINGS,
@@ -427,7 +429,7 @@ impl ProjectStore {
     }
 
     pub async fn delete_search_string(&self, uuid: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         entity::soft_delete(&mut tx, entity::SEARCH_STRINGS, uuid, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(())
@@ -442,7 +444,7 @@ impl ProjectStore {
 
     pub async fn add_template(&self, input: TemplateInput) -> Result<Template, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid = insert_template(&mut tx, &input, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(Template {
@@ -459,7 +461,7 @@ impl ProjectStore {
         input: TemplateInput,
     ) -> Result<Template, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         entity::update(
             &mut tx,
             entity::TEMPLATES,
@@ -478,7 +480,7 @@ impl ProjectStore {
     }
 
     pub async fn delete_template(&self, uuid: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         entity::soft_delete(&mut tx, entity::TEMPLATES, uuid, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(())
@@ -503,7 +505,7 @@ impl ProjectStore {
             kind: source.kind,
             template: source.template,
         };
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid = insert_template(&mut tx, &input, &self.actor.uuid).await?;
         tx.commit().await?;
         Ok(Template {
@@ -526,7 +528,7 @@ impl ProjectStore {
         input: FrameworkInput,
     ) -> Result<ProjectFramework, StoreError> {
         let fw = input.validated()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid = read_info(&mut tx).await?.uuid;
         entity::update(
             &mut tx,

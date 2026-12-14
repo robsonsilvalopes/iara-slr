@@ -469,10 +469,10 @@ async fn copy_criteria(
         } else {
             "screening_exclusion_criteria"
         };
-        let ids: Vec<String> = sqlx::query_scalar(&format!(
+        let ids: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT DISTINCT criterion_uuid FROM {table} \
              WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL"
-        ))
+        )))
         .bind(screening)
         .bind(study)
         .fetch_all(&mut *conn)
@@ -570,7 +570,7 @@ impl ProjectStore {
     ) -> Result<CalibrationState, StoreError> {
         let actor = self.actor.uuid.clone();
         {
-            let mut tx = self.pool.begin().await?;
+            let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
             guard(&mut tx).await?;
             if current(&mut tx).await?.is_some() {
                 return Err(CalibrationError::AlreadyDrawn.into());
@@ -603,7 +603,7 @@ impl ProjectStore {
     /// ordem sorteada. Devolve quantos estudos entraram.
     pub async fn enlarge_calibration(&self, fraction: f64) -> Result<usize, StoreError> {
         let actor = self.actor.uuid.clone();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         guard(&mut tx).await?;
         let row = require(&mut tx).await?;
         if fraction <= row.fraction {
@@ -657,7 +657,7 @@ impl ProjectStore {
     /// Apaga a amostra; só sem triagens da amostra ou do resto.
     pub async fn delete_calibration(&self) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         guard(&mut tx).await?;
         let row = require(&mut tx).await?;
         let screenings: i64 = sqlx::query_scalar(
@@ -691,7 +691,7 @@ impl ProjectStore {
         settings: CalibrationSettings,
     ) -> Result<CalibrationSettings, StoreError> {
         let settings = CalibrationSettings::sanitize(Some(&serde_json::to_value(settings)?));
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         guard(&mut tx).await?;
         let project: String = sqlx::query_scalar("SELECT uuid FROM project WHERE id = 1")
             .fetch_one(&mut *tx)
@@ -718,7 +718,7 @@ impl ProjectStore {
         runs: u32,
     ) -> Result<Vec<String>, StoreError> {
         let actor = self.actor.uuid.clone();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         guard(&mut tx).await?;
         let row = require(&mut tx).await?;
         let settings = read_calibration(&mut tx).await?;
@@ -848,7 +848,7 @@ impl ProjectStore {
     /// uma pessoa; os casos duvidosos ficam sem decisão e marcados para revisão humana.
     pub async fn consolidate_calibration(&self) -> Result<Value, StoreError> {
         let actor = self.actor.uuid.clone();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         guard(&mut tx).await?;
         let row = require(&mut tx).await?;
         let ids: Vec<String> = row
@@ -870,10 +870,10 @@ impl ProjectStore {
         let Some(first) = runs.first().cloned() else {
             return Err(CalibrationError::NothingToConsolidate.into());
         };
-        let studies: Vec<String> = sqlx::query_scalar(&format!(
+        let studies: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid FROM studies s WHERE {} ORDER BY s.rowid",
             scope_clause(ScreeningPhase::Initial, first.scope)
-        ))
+        )))
         .bind(first.calibration_uuid.clone().unwrap_or_default())
         .fetch_all(&mut *tx)
         .await?;

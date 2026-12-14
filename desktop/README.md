@@ -208,7 +208,7 @@ Um projeto é uma pasta `Nome.alrproj` com `project.db`, `pdfs/`, `markdown/` e 
 
 ## Requisitos de desenvolvimento
 
-- Rust estável (1.89 ou mais novo) com `clippy` e `rustfmt`
+- Rust estável (1.94 ou mais novo) com `clippy` e `rustfmt`
 - Node.js 22 ou mais novo
 - **Windows:** Visual Studio Build Tools com o workload "Desenvolvimento para desktop com C++"; WebView2 (já vem no Windows 11)
 - **Linux (Debian/Ubuntu):**

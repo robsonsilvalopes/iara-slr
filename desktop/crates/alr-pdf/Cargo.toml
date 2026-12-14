@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+publish = false
 
 [dependencies]
 # Sem as features de imagem: só o texto interessa. A API 8179 casa com o binário empacotado.

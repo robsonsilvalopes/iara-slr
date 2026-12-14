@@ -34,7 +34,7 @@ pub fn export_file_name(project_name: &str) -> String {
     };
     format!(
         "{slug}-export-{}.json",
-        chrono::Local::now().format("%Y-%m-%d")
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d")
     )
 }
 
@@ -118,7 +118,9 @@ impl ProjectStore {
         data.insert("version".into(), json!(exchange::VERSION));
         data.insert(
             "exported_at".into(),
-            json!(chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)),
+            json!(jiff::ZonedDateTime::now()
+                .strftime("%Y-%m-%dT%H:%M:%S%:z")
+                .to_string()),
         );
         data.insert("project".into(), json!({ "name": info.name }));
         data.insert(
@@ -228,7 +230,7 @@ impl ProjectStore {
         sections: &[Section],
     ) -> Result<Vec<ImportedSection>, StoreError> {
         let actor = self.actor.uuid.as_str();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let project_uuid = read_info(&mut tx).await?.uuid;
         let mut summary = Vec::new();
 

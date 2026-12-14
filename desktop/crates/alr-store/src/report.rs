@@ -171,10 +171,11 @@ async fn project_json(
     conn: &mut SqliteConnection,
     column: &str,
 ) -> Result<Option<Value>, StoreError> {
-    let raw: Option<String> =
-        sqlx::query_scalar(&format!("SELECT {column} FROM project WHERE id = 1"))
-            .fetch_one(conn)
-            .await?;
+    let raw: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {column} FROM project WHERE id = 1"
+    )))
+    .fetch_one(conn)
+    .await?;
     Ok(raw.as_deref().map(serde_json::from_str).transpose()?)
 }
 
@@ -314,7 +315,7 @@ impl ProjectStore {
         column: &'static str,
         value: Value,
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let project: String = sqlx::query_scalar("SELECT uuid FROM project WHERE id = 1")
             .fetch_one(&mut *tx)
             .await?;
@@ -568,13 +569,14 @@ impl ProjectStore {
             ("study_inclusion_criteria", "inclusion_criteria", true),
             ("study_exclusion_criteria", "exclusion_criteria", false),
         ] {
-            let mut marked: Vec<(String, String, String)> = sqlx::query_as(&format!(
-                "SELECT sc.study_uuid, sc.type, c.custom_id FROM {table} sc \
+            let mut marked: Vec<(String, String, String)> =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                    "SELECT sc.study_uuid, sc.type, c.custom_id FROM {table} sc \
                  JOIN {criteria_table} c ON c.uuid = sc.criterion_uuid AND c.deleted_at IS NULL \
                  WHERE sc.deleted_at IS NULL"
-            ))
-            .fetch_all(&mut *conn)
-            .await?;
+                )))
+                .fetch_all(&mut *conn)
+                .await?;
             marked.sort_by(|a, b| natural_cmp(&a.2, &b.2));
             for (study, phase, code) in marked {
                 let entry = criteria.entry(study).or_default().entry(phase).or_default();

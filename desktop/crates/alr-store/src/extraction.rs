@@ -185,7 +185,7 @@ impl ProjectStore {
         input: FieldInput,
     ) -> Result<ExtractionField, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let custom_id = match input.custom_id {
             Some(id) => {
                 Self::check_field_id(&mut tx, &id, None).await?;
@@ -222,7 +222,7 @@ impl ProjectStore {
         input: FieldInput,
     ) -> Result<ExtractionField, StoreError> {
         let input = input.normalized()?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let custom_id = match input.custom_id {
             Some(id) => {
                 Self::check_field_id(&mut tx, &id, Some(uuid)).await?;
@@ -257,7 +257,7 @@ impl ProjectStore {
     /// Apaga o campo e os valores dele em todas as extrações (a web apaga em cascata).
     pub async fn delete_extraction_field(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let values: Vec<String> = sqlx::query_scalar(
             "SELECT uuid FROM extraction_values WHERE field_uuid = ? AND deleted_at IS NULL",
         )
@@ -307,7 +307,7 @@ impl ProjectStore {
         study: &str,
         values: &[ValueInput],
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = get_run(&mut tx, run).await?;
         if r.phase != RunPhase::Extraction {
             return Err(StoreError::NotFound);
@@ -340,10 +340,10 @@ impl ProjectStore {
                 .iter()
                 .map(|f| format!("{} ({})", f.name, f.custom_id)),
         );
-        let studies: Vec<(String, String, String)> = sqlx::query_as(&format!(
+        let studies: Vec<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.custom_id, s.name FROM studies s WHERE {ELIGIBLE} ORDER BY {}",
             crate::studies::order_by(crate::SortKey::CustomId, false)
-        ))
+        )))
         .fetch_all(&mut *conn)
         .await?;
         let values: Vec<(String, String, Option<String>)> = sqlx::query_as(

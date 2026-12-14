@@ -176,9 +176,9 @@ async fn marked_codes(
     study: &str,
     code_of: &HashMap<String, String>,
 ) -> Result<Vec<String>, StoreError> {
-    let ids: Vec<String> = sqlx::query_scalar(&format!(
+    let ids: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT criterion_uuid FROM {table}          WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL"
-    ))
+    )))
     .bind(screening)
     .bind(study)
     .fetch_all(conn)
@@ -225,7 +225,7 @@ impl ProjectStore {
             .chain(&exclusion)
             .map(|c| (c.uuid.clone(), c.custom_id.clone()))
             .collect();
-        let rows: Vec<Row> = sqlx::query_as(&format!(
+        let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.custom_id, s.name, s.doi, r.status, r.input_ai, r.output_ai, \
              r.duration_ms, r.input_tokens, r.output_tokens, r.reasoning_tokens, r.total_tokens, \
              r.cost FROM {} r JOIN studies s ON s.uuid = r.study_uuid \
@@ -233,7 +233,7 @@ impl ProjectStore {
              ORDER BY {}",
             rows_table(sc.phase),
             crate::studies::order_by(crate::SortKey::CustomId, false)
-        ))
+        )))
         .bind(uuid)
         .fetch_all(&mut *conn)
         .await?;
@@ -322,7 +322,7 @@ impl ProjectStore {
         file: &ScreeningFile,
     ) -> Result<ScreeningImportResult, StoreError> {
         let actor = self.actor.uuid.clone();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
 
         let reviewer = Actor {
             uuid: file.reviewer.uuid.clone(),
@@ -334,10 +334,10 @@ impl ProjectStore {
         }
 
         let phase = file.screening.phase;
-        let existing: Option<Option<String>> = sqlx::query_scalar(&format!(
+        let existing: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT deleted_at FROM {} WHERE uuid = ?",
             screenings_table(phase)
-        ))
+        )))
         .bind(&file.screening.uuid)
         .fetch_optional(&mut *tx)
         .await?;

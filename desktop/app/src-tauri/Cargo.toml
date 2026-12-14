@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+publish = false
 repository.workspace = true
 default-run = "ai-litreview-desktop"
 
@@ -25,7 +26,7 @@ alr-pdf.workspace = true
 alr-sources.workspace = true
 alr-store.workspace = true
 alr-sync.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 directories.workspace = true
 serde.workspace = true
 serde_json.workspace = true

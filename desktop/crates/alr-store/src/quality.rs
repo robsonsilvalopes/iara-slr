@@ -193,7 +193,7 @@ impl ProjectStore {
     pub async fn add_quality_question(&self, input: QuestionInput) -> Result<String, StoreError> {
         let input = input.normalized()?;
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         ensure_enabled(&mut tx).await?;
         let custom_id = Self::question_code(&mut tx, input.custom_id.clone(), None).await?;
         let fields: Fields = vec![
@@ -215,7 +215,7 @@ impl ProjectStore {
     ) -> Result<(), StoreError> {
         let input = input.normalized()?;
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         ensure_enabled(&mut tx).await?;
         let custom_id = Self::question_code(&mut tx, input.custom_id.clone(), Some(uuid)).await?;
         let fields: Fields = vec![
@@ -241,7 +241,7 @@ impl ProjectStore {
     /// Apaga a questão com as notas possíveis e as notas dadas a ela (cascata da web).
     pub async fn delete_quality_question(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         ensure_enabled(&mut tx).await?;
         for (e, table, column) in [
             (
@@ -251,9 +251,9 @@ impl ProjectStore {
             ),
             (entity::QUALITY_SCORES, "quality_scores", "question_uuid"),
         ] {
-            let rows: Vec<String> = sqlx::query_scalar(&format!(
+            let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid FROM {table} WHERE {column} = ? AND deleted_at IS NULL"
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *tx)
             .await?;
@@ -313,7 +313,7 @@ impl ProjectStore {
         scores: &[ScoreInput],
     ) -> Result<f64, StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         ensure_enabled(&mut tx).await?;
         let r = get_run(&mut tx, run).await?;
         if r.phase != RunPhase::Quality {
@@ -400,10 +400,10 @@ impl ProjectStore {
             headers.push(format!("{} justification", q.custom_id));
         }
         let max_total: f64 = questions.iter().map(max_score).sum();
-        let studies: Vec<(String, String, String)> = sqlx::query_as(&format!(
+        let studies: Vec<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.custom_id, s.name FROM studies s WHERE {ELIGIBLE} ORDER BY {}",
             crate::studies::order_by(crate::SortKey::CustomId, false)
-        ))
+        )))
         .fetch_all(&mut *conn)
         .await?;
         let scores: Vec<(String, String, Option<f64>, Option<String>)> = sqlx::query_as(

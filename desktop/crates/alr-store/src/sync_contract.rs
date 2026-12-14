@@ -94,11 +94,12 @@ async fn tables_have_the_contract_columns() {
             })
             .collect();
 
-        let columns: Vec<String> =
-            sqlx::query_scalar(&format!("SELECT name FROM pragma_table_info('{table}')"))
-                .fetch_all(&store.pool)
-                .await
-                .unwrap();
+        let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{table}')"
+        )))
+        .fetch_all(&store.pool)
+        .await
+        .unwrap();
         assert!(!columns.is_empty(), "{name}: tabela {table} não existe");
         let local = strings(&m["localOnly"]);
         let actual: BTreeSet<String> = columns

@@ -16,7 +16,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.89"
+rust-version = "1.94"
 license = "MIT"
 repository = "https://github.com/robsonsilvalopes/iara-slr"
 
@@ -31,14 +31,14 @@ alr-llm = { path = "crates/alr-llm" }
 alr-jobs = { path = "crates/alr-jobs" }
 alr-sync = { path = "crates/alr-sync" }
 
-chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+jiff = "1"
 directories = "6"
 regex = "1"
 keyring = { version = "3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 serde_json = { version = "1", features = ["preserve_order"] }
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "fs"] }

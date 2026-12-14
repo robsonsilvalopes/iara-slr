@@ -69,10 +69,10 @@ fn markdown_path_for(pdf_path: &str) -> String {
 impl ProjectStore {
     /// O próximo PDF a converter, na ordem de cadastro.
     pub async fn next_markdown_job(&self) -> Result<Option<MarkdownJob>, StoreError> {
-        let row: Option<(String, String, String)> = sqlx::query_as(&format!(
+        let row: Option<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.custom_id, s.pdf_path FROM {FROM} WHERE {PENDING_WHERE} \
              ORDER BY s.rowid LIMIT 1"
-        ))
+        )))
         .fetch_optional(&self.pool)
         .await?;
         Ok(row.map(|(uuid, custom_id, pdf_path)| MarkdownJob {
@@ -83,15 +83,16 @@ impl ProjectStore {
     }
 
     pub async fn markdown_counts(&self) -> Result<MarkdownCounts, StoreError> {
-        let (pending, done, failed): (i64, i64, i64) = sqlx::query_as(&format!(
-            "SELECT \
+        let (pending, done, failed): (i64, i64, i64) =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT \
                  COALESCE(SUM(s.md_path IS NULL AND mf.study_uuid IS NULL), 0), \
                  COALESCE(SUM(s.md_path IS NOT NULL), 0), \
                  COALESCE(SUM(s.md_path IS NULL AND mf.study_uuid IS NOT NULL), 0) \
              FROM {FROM} WHERE s.deleted_at IS NULL AND s.pdf_path IS NOT NULL"
-        ))
-        .fetch_one(&self.pool)
-        .await?;
+            )))
+            .fetch_one(&self.pool)
+            .await?;
         let n = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
         Ok(MarkdownCounts {
             pending: n(pending),

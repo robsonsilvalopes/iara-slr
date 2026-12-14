@@ -259,10 +259,10 @@ pub(crate) async fn list_screenings(
     conn: &mut SqliteConnection,
     phase: ScreeningPhase,
 ) -> Result<Vec<Screening>, StoreError> {
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE sc.deleted_at IS NULL ORDER BY sc.number",
         screening_select(phase)
-    ))
+    )))
     .fetch_all(conn)
     .await?;
     rows.iter().map(read_screening).collect()
@@ -274,10 +274,10 @@ pub(crate) async fn get_screening(
     uuid: &str,
 ) -> Result<Screening, StoreError> {
     for phase in [ScreeningPhase::Initial, ScreeningPhase::Final] {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{} WHERE sc.uuid = ? AND sc.deleted_at IS NULL",
             screening_select(phase)
-        ))
+        )))
         .bind(uuid)
         .fetch_optional(&mut *conn)
         .await?;
@@ -354,11 +354,12 @@ pub(crate) async fn progress(
         rows_table(screening.phase),
         scope_clause(screening.phase, screening.scope)
     );
-    let (total, answered, included, excluded, unparsed, cost, tokens): Sums = sqlx::query_as(&sql)
-        .bind(&screening.uuid)
-        .bind(scope_bind(screening))
-        .fetch_one(conn)
-        .await?;
+    let (total, answered, included, excluded, unparsed, cost, tokens): Sums =
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(&screening.uuid)
+            .bind(scope_bind(screening))
+            .fetch_one(conn)
+            .await?;
     let n = |v: Option<i64>| u32::try_from(v.unwrap_or(0)).unwrap_or(0);
     Ok(ScreeningProgress {
         total: n(Some(total)),
@@ -392,7 +393,7 @@ pub(crate) async fn scoped_studies(
         scope_clause(screening.phase, screening.scope),
         crate::studies::order_by(crate::SortKey::CustomId, false)
     );
-    Ok(sqlx::query_scalar(&sql)
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(scope_bind(screening))
         .bind(&screening.uuid)
         .fetch_all(conn)
@@ -420,12 +421,12 @@ async fn screening_criteria(
         } else {
             ("screening_exclusion_criteria", "exclusion_criteria")
         };
-        let ids: Vec<String> = sqlx::query_scalar(&format!(
+        let ids: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT p.criterion_uuid FROM {table} p \
              JOIN {criteria} c ON c.uuid = p.criterion_uuid AND c.deleted_at IS NULL \
              WHERE p.screening_uuid = ? AND p.study_uuid = ? AND p.deleted_at IS NULL \
              ORDER BY c.rowid"
-        ))
+        )))
         .bind(screening)
         .bind(study)
         .fetch_all(&mut *conn)
@@ -462,10 +463,10 @@ pub(crate) async fn set_screening_criteria(
         } else {
             &[]
         };
-        let current: Vec<(String, String)> = sqlx::query_as(&format!(
+        let current: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT uuid, criterion_uuid FROM {table} \
              WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL"
-        ))
+        )))
         .bind(screening)
         .bind(study)
         .fetch_all(&mut *conn)
@@ -479,9 +480,9 @@ pub(crate) async fn set_screening_criteria(
             if current.iter().any(|(_, c)| c == criterion) {
                 continue;
             }
-            let exists: Option<String> = sqlx::query_scalar(&format!(
+            let exists: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid FROM {criteria_table} WHERE uuid = ? AND deleted_at IS NULL"
-            ))
+            )))
             .bind(criterion)
             .fetch_optional(&mut *conn)
             .await?;
@@ -506,11 +507,11 @@ async fn screening_row_uuid(
     screening: &str,
     study: &str,
 ) -> Result<Option<String>, StoreError> {
-    Ok(sqlx::query_scalar(&format!(
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT uuid FROM {} \
          WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL",
         rows_table(phase)
-    ))
+    )))
     .bind(screening)
     .bind(study)
     .fetch_optional(conn)
@@ -553,9 +554,9 @@ pub(crate) async fn prompt_criteria(
         } else {
             ("exclusion_criteria", "exclusion_criteria")
         };
-        let rows: Vec<(String, String, String)> = sqlx::query_as(&format!(
+        let rows: Vec<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT uuid, custom_id, {column} FROM {table} WHERE deleted_at IS NULL ORDER BY rowid"
-        ))
+        )))
         .fetch_all(&mut *conn)
         .await?;
         let list = rows
@@ -595,13 +596,13 @@ fn output_error(output: Option<&str>) -> Option<String> {
 
 pub(crate) fn valid_date(date: &str) -> Result<String, ScreeningError> {
     let date = date.trim();
-    chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
-        .map(|d| d.format("%Y-%m-%d").to_string())
+    jiff::civil::Date::strptime("%Y-%m-%d", date)
+        .map(|d| d.strftime("%Y-%m-%d").to_string())
         .map_err(|_| ScreeningError::InvalidDate)
 }
 
 pub(crate) fn today() -> String {
-    chrono::Local::now().format("%Y-%m-%d").to_string()
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string()
 }
 
 pub(crate) async fn read_origin(
@@ -821,7 +822,7 @@ impl ScreeningJobs {
         study: &str,
         outcome: &ScreeningOutcome,
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         // A triagem ou o estudo podem ter sido apagados enquanto a IA respondia.
         let sc = get_screening(&mut tx, screening).await?;
         get_study(&mut tx, study).await?;
@@ -910,7 +911,7 @@ impl ProjectStore {
     ) -> Result<Screening, StoreError> {
         let input = new.input.normalized(new.model_reasoning.as_ref())?;
         let date = valid_date(&input.date)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if let Some(template) = &input.template_uuid {
             let kind: Option<String> = sqlx::query_scalar(
                 "SELECT type FROM templates WHERE uuid = ? AND deleted_at IS NULL",
@@ -978,7 +979,7 @@ impl ProjectStore {
         date: &str,
     ) -> Result<Screening, StoreError> {
         let date = valid_date(date)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let sc = get_screening(&mut tx, uuid).await?;
         entity::update(
             &mut tx,
@@ -997,7 +998,7 @@ impl ProjectStore {
     /// ficam (as consolidadas continuam valendo, como na web).
     pub async fn delete_screening(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let sc = get_screening(&mut tx, uuid).await?;
         for (e, table) in [
             (rows_entity(sc.phase), rows_table(sc.phase)),
@@ -1010,9 +1011,9 @@ impl ProjectStore {
                 "screening_exclusion_criteria",
             ),
         ] {
-            let rows: Vec<String> = sqlx::query_scalar(&format!(
+            let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT uuid FROM {table} WHERE screening_uuid = ? AND deleted_at IS NULL"
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *tx)
             .await?;
@@ -1069,7 +1070,7 @@ impl ProjectStore {
         status: Option<bool>,
         criteria: &[String],
     ) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let sc = get_screening(&mut tx, screening).await?;
         get_study(&mut tx, study).await?;
         upsert_screening_row(
@@ -1116,20 +1117,20 @@ impl ProjectStore {
         get_study(&mut conn, study).await?;
         let mut out = Vec::new();
         for screening in list_screenings(&mut conn, phase).await? {
-            let in_scope: bool = sqlx::query_scalar(&format!(
+            let in_scope: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT EXISTS (SELECT 1 FROM studies s WHERE s.uuid = ? AND {})",
                 scope_clause(phase, screening.scope)
-            ))
+            )))
             .bind(study)
             .bind(scope_bind(&screening))
             .fetch_one(&mut *conn)
             .await?;
-            let row: Option<Result6> = sqlx::query_as(&format!(
+            let row: Option<Result6> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT status, input_ai, output_ai, duration_ms, input_tokens, output_tokens, \
                  reasoning_tokens, total_tokens, cost FROM {} \
                  WHERE screening_uuid = ? AND study_uuid = ? AND deleted_at IS NULL",
                 rows_table(phase)
-            ))
+            )))
             .bind(&screening.uuid)
             .bind(study)
             .fetch_optional(&mut *conn)
@@ -1186,7 +1187,7 @@ impl ProjectStore {
             scope_clause(screening.phase, screening.scope),
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        let rows: Vec<Row> = sqlx::query_as(&sql)
+        let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(uuid)
             .bind(scope_bind(&screening))
             .fetch_all(&mut *conn)
@@ -1199,9 +1200,9 @@ impl ProjectStore {
             } else {
                 ("screening_exclusion_criteria", "exclusion_criteria")
             };
-            let pairs: Vec<(String, String)> = sqlx::query_as(&format!(
+            let pairs: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT p.study_uuid, p.criterion_uuid FROM {table} p                  JOIN {list} c ON c.uuid = p.criterion_uuid AND c.deleted_at IS NULL                  WHERE p.screening_uuid = ? AND p.deleted_at IS NULL ORDER BY c.rowid"
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *conn)
             .await?;
@@ -1245,7 +1246,7 @@ impl ProjectStore {
         comment: Option<&str>,
     ) -> Result<alr_domain::studies::Study, StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let (previous, origin, _) = read_origin(&mut tx, uuid).await?;
         let comment = comment.map(str::trim).filter(|c| !c.is_empty());
         let mut fields: Fields = vec![
@@ -1283,7 +1284,7 @@ impl ProjectStore {
         comment: Option<&str>,
     ) -> Result<alr_domain::studies::Study, StoreError> {
         let actor = &self.actor.uuid;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         get_study(&mut tx, uuid).await?;
         let comment = comment.map(str::trim).filter(|c| !c.is_empty());
         let fields: Fields = vec![
@@ -1325,7 +1326,7 @@ impl ProjectStore {
         &self,
         confirm_flagged: bool,
     ) -> Result<IncludeNaOutcome, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let pending = pending_review_count(&mut tx).await?;
         if pending > 0 && !confirm_flagged {
             return Ok(IncludeNaOutcome::NeedsConfirmation { pending });
@@ -1366,14 +1367,14 @@ impl ProjectStore {
         let mut lists = Vec::new();
         for uuid in [first, second] {
             let sc = get_screening(&mut conn, uuid).await?;
-            let rows: Vec<(String, bool)> = sqlx::query_as(&format!(
+            let rows: Vec<(String, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT s.uuid, r.status FROM {} r \
                  JOIN studies s ON s.uuid = r.study_uuid AND s.deleted_at IS NULL \
                  WHERE r.screening_uuid = ? AND r.deleted_at IS NULL AND r.status IS NOT NULL \
                  ORDER BY {}",
                 rows_table(sc.phase),
                 crate::studies::order_by(crate::SortKey::CustomId, false)
-            ))
+            )))
             .bind(uuid)
             .fetch_all(&mut *conn)
             .await?;
@@ -1404,7 +1405,10 @@ impl ProjectStore {
             rows_table(screening.phase),
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        let rows = sqlx::query(&sql).bind(uuid).fetch_all(&mut *conn).await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(uuid)
+            .fetch_all(&mut *conn)
+            .await?;
         let rows = rows
             .iter()
             .map(|r| {
@@ -1434,7 +1438,9 @@ impl ProjectStore {
              ORDER BY {}",
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        let rows = sqlx::query(&sql).fetch_all(&self.pool).await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .fetch_all(&self.pool)
+            .await?;
         rows.iter()
             .map(|r| {
                 let origin: Option<String> = r.try_get(5)?;
@@ -1463,7 +1469,9 @@ impl ProjectStore {
              ORDER BY {}",
             crate::studies::order_by(crate::SortKey::CustomId, false)
         );
-        let rows = sqlx::query(&sql).fetch_all(&self.pool).await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .fetch_all(&self.pool)
+            .await?;
         rows.iter()
             .map(|r| {
                 Ok(FinalIncluded {
@@ -1532,10 +1540,10 @@ pub(crate) async fn next_number(
     conn: &mut SqliteConnection,
     phase: ScreeningPhase,
 ) -> Result<i64, StoreError> {
-    let max: Option<i64> = sqlx::query_scalar(&format!(
+    let max: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT MAX(number) FROM {}",
         screenings_table(phase)
-    ))
+    )))
     .fetch_one(conn)
     .await?;
     Ok(max.unwrap_or(0) + 1)
