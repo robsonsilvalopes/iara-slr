@@ -21,7 +21,7 @@ const ENVELOPE: &[&str] = &[
 ];
 
 fn contract() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sync-api")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sync-api")
 }
 
 fn read(path: &Path) -> Value {

@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 const BASE: &str = "https://sync-api.alr.invalid/v1/schemas/";
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sync-api")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sync-api")
 }
 
 fn read(path: &Path) -> Value {

@@ -22,7 +22,7 @@ const BASE: &str = "https://sync-api.alr.invalid/v1/schemas/";
 const ACCOUNT_A: &str = "0190f0c2-0000-7000-8000-0000000000aa";
 
 fn contract() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sync-api")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sync-api")
 }
 
 fn validator(reference: &str) -> jsonschema::Validator {
