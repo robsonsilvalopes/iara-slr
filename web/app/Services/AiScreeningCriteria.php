@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Sync\SyncWrites;
 use App\Models\FinalScreening;
 use App\Models\InitialScreening;
 use Illuminate\Support\Facades\DB;
@@ -109,21 +110,19 @@ class AiScreeningCriteria
         }
 
         DB::transaction(function () use ($screening, $screeningColumn, $studyId, $type, $criteriaIds) {
-            DB::table('study_inclusion_criteria_screening')
+            SyncWrites::delete(DB::table('study_inclusion_criteria_screening')
                 ->where('study_id', $studyId)
-                ->where($screeningColumn, $screening->id)
-                ->delete();
-            DB::table('study_exclusion_criteria_screening')
+                ->where($screeningColumn, $screening->id));
+            SyncWrites::delete(DB::table('study_exclusion_criteria_screening')
                 ->where('study_id', $studyId)
-                ->where($screeningColumn, $screening->id)
-                ->delete();
+                ->where($screeningColumn, $screening->id));
 
             if ($type === null || empty($criteriaIds)) {
                 return;
             }
 
             $now = now();
-            DB::table("study_{$type}_criteria_screening")->insert(array_map(fn ($criteriaId) => [
+            SyncWrites::insert("study_{$type}_criteria_screening", array_map(fn ($criteriaId) => [
                 'study_id' => $studyId,
                 "{$type}_criteria_id" => $criteriaId,
                 $screeningColumn => $screening->id,

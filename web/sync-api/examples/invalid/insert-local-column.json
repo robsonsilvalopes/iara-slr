@@ -1,0 +1,20 @@
+{
+  "entity": "extraction",
+  "uuid": "0193a0c5-0001-7000-8000-000000000001",
+  "op": "insert",
+  "baseRev": null,
+  "fields": {
+    "number": 2,
+    "name": "Extração 2",
+    "kind": "human",
+    "model_id": null,
+    "model_name": null,
+    "template_uuid": null,
+    "temperature": null,
+    "reviewer_uuid": "0190f0c2-0000-7000-8000-000000000001",
+    "date": "2026-12-10",
+    "executor": null
+  },
+  "changedAt": "2026-12-10T15:00:00Z",
+  "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+}

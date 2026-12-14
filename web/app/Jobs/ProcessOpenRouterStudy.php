@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\InitialScreening;
 use App\Models\Study;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -33,6 +34,12 @@ class ProcessOpenRouterStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->initialScreening->processedByClient()) {
+            Log::info('ProcessOpenRouterStudy: skipped, the run is processed by a desktop', ['run_id' => $this->initialScreening->id]);
+            return;
+        }
+
         $this->initialScreening->load(['project', 'template', 'aiModel', 'responsavel']);
 
         if ($this->initialScreening->tipo !== 'AI OpenRouter') {
@@ -236,9 +243,7 @@ class ProcessOpenRouterStudy implements ShouldQueue
             $studyTotalTokens = isset($tokens) ? $tokens : null;
             $studyCost = isset($cost) ? $cost : 0.0;
 
-            DB::table('initial_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('initial_screening_study', [
                         'initial_screening_id' => $this->initialScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -254,8 +259,7 @@ class ProcessOpenRouterStudy implements ShouldQueue
                         'cost' => $studyCost,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
 
             // Record the criteria the model scored as clearly applying (same tables as human screening)
             app(\App\Services\AiScreeningCriteria::class)
@@ -279,9 +283,7 @@ class ProcessOpenRouterStudy implements ShouldQueue
                 'trace' => $e->getTraceAsString()
             ]);
 
-            DB::table('initial_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('initial_screening_study', [
                         'initial_screening_id' => $this->initialScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -291,8 +293,7 @@ class ProcessOpenRouterStudy implements ShouldQueue
                         'output_ai' => json_encode(['error' => $e->getMessage(), 'trace' => substr($e->getTraceAsString(), 0, 1000)]),
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
         }
     }
 }

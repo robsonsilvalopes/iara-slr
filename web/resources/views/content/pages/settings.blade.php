@@ -204,6 +204,10 @@
                 </div>
             </div>
         </div>
+
+        @if (config('sync.enabled'))
+            @include('sync.devices', ['devices' => app(\App\Sync\Devices::class)->forUser($user)])
+        @endif
     </div>
 </div>
 @endsection

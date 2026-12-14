@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class QualityQuestion extends Model
 {
+    use Syncable;
     protected $fillable = [
         'project_id',
         'custom_id',

@@ -1,0 +1,77 @@
+{
+  "batchId": "0193a0d0-0001-7000-8000-000000000001",
+  "changes": [
+    {
+      "entity": "research_question",
+      "uuid": "0193a0d1-0001-7000-8000-000000000001",
+      "op": "insert",
+      "baseRev": null,
+      "fields": { "custom_id": "RQ3", "research_question": "Which models are used?", "answer": null },
+      "changedAt": "2026-12-10T15:00:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    },
+    {
+      "entity": "study",
+      "uuid": "0193a0c0-0001-7000-8000-000000000001",
+      "op": "update",
+      "baseRev": 214,
+      "fields": { "final_status": 1, "final_comment": "Full text confirms eligibility." },
+      "base": { "final_status": null, "final_comment": null },
+      "changedAt": "2026-12-10T15:01:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    },
+    {
+      "entity": "study_exclusion_criterion",
+      "uuid": "0193a0d2-0001-7000-8000-000000000001",
+      "op": "delete",
+      "baseRev": 220,
+      "fields": {},
+      "changedAt": "2026-12-10T15:01:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    },
+    {
+      "entity": "final_screening_study",
+      "uuid": "0193a0d3-0001-7000-8000-000000000001",
+      "op": "insert",
+      "baseRev": null,
+      "fields": {
+        "screening_uuid": "0193a0d4-0001-7000-8000-000000000001",
+        "study_uuid": "0193a0c0-0001-7000-8000-000000000001",
+        "status": 1,
+        "input_ai": null,
+        "output_ai": null,
+        "duration_ms": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "total_tokens": null,
+        "cost": null
+      },
+      "changedAt": "2026-12-10T15:02:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    },
+    {
+      "entity": "study_inclusion_criterion",
+      "uuid": "0193a0d5-0001-7000-8000-000000000001",
+      "op": "insert",
+      "baseRev": null,
+      "fields": {
+        "study_uuid": "0193a0c0-0001-7000-8000-000000000001",
+        "criterion_uuid": "0193a0d6-0001-7000-8000-000000000001",
+        "type": "final"
+      },
+      "changedAt": "2026-12-10T15:01:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    },
+    {
+      "entity": "quality_score",
+      "uuid": "0193a0d7-0001-7000-8000-000000000001",
+      "op": "update",
+      "baseRev": 17000,
+      "fields": { "score": 0.5 },
+      "base": { "score": 1 },
+      "changedAt": "2026-12-10T15:03:00Z",
+      "reviewerUuid": "0190f0c2-0000-7000-8000-000000000001"
+    }
+  ]
+}

@@ -99,6 +99,10 @@ Route::middleware('auth')->group(function () {
     // Settings
     Route::get('/settings', [\App\Http\Controllers\SettingsController::class, 'show'])->name('settings');
     Route::post('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])->name('settings.update');
+    // Desktops connected through the sync API (exists only with SYNC_API_ENABLED)
+    if (config('sync.enabled')) {
+        Route::delete('/settings/devices/{device}', [\App\Http\Controllers\SyncDeviceController::class, 'destroy'])->whereNumber('device')->name('settings.devices.destroy');
+    }
 
     // AI Models
     Route::get('/ai-models', [AiModelController::class, 'index'])->name('ai-models');

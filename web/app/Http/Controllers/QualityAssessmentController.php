@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Sync\SyncWrites;
 use App\Jobs\ProcessQualityAssessment;
 use App\Models\AvailableModel;
 use App\Models\Project;
@@ -230,18 +231,16 @@ class QualityAssessmentController extends Controller
                 }
                 $justification = trim((string) ($row['justification'] ?? ''));
                 if ($score === null && $justification === '') {
-                    DB::table('study_quality_scores')->where($keys + ['quality_question_id' => $question->id])->delete();
+                    SyncWrites::delete(DB::table('study_quality_scores')->where($keys + ['quality_question_id' => $question->id]));
                     continue;
                 }
-                DB::table('study_quality_scores')->updateOrInsert(
-                    $keys + ['quality_question_id' => $question->id],
+                SyncWrites::updateOrInsert('study_quality_scores', $keys + ['quality_question_id' => $question->id],
                     [
                         'score' => $score,
                         'justification' => $justification !== '' ? $justification : null,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
             }
         });
 

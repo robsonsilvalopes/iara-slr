@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class InitialCalibration extends Model
 {
+    use Syncable;
     protected $fillable = [
         'project_id',
         'sample_fraction',

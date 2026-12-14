@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\FinalScreening;
 use App\Models\Study;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,6 +33,12 @@ class ProcessFinalOllamaStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->finalScreening->processedByClient()) {
+            Log::info('ProcessFinalOllamaStudy: skipped, the run is processed by a desktop', ['run_id' => $this->finalScreening->id]);
+            return;
+        }
+
         // A queued duplicate must not process (or overwrite) a study that already has a decision
         $alreadyDecided = DB::table('final_screening_study')
             ->where('final_screening_id', $this->finalScreening->id)
@@ -126,9 +133,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                     'study_id' => $study->id,
                 ]);
 
-                DB::table('final_screening_study')
-                    ->updateOrInsert(
-                        [
+                SyncWrites::updateOrInsert('final_screening_study', [
                             'final_screening_id' => $this->finalScreening->id,
                             'study_id' => $study->id,
                         ],
@@ -143,8 +148,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                             'cost' => 0.0,
                             'updated_at' => now(),
                             'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                        ]
-                    );
+                        ]);
 
                 return;
             }
@@ -381,9 +385,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                 'cost' => $studyCost,
             ]);
 
-            DB::table('final_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('final_screening_study', [
                         'final_screening_id' => $this->finalScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -398,8 +400,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                         'cost' => $studyCost,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
 
             // Record the criteria the model scored as clearly applying (same tables as human screening)
             app(\App\Services\AiScreeningCriteria::class)
@@ -434,9 +435,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                 'trace' => $e->getTraceAsString()
             ]);
 
-            DB::table('final_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('final_screening_study', [
                         'final_screening_id' => $this->finalScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -446,8 +445,7 @@ class ProcessFinalOllamaStudy implements ShouldQueue
                         'output_ai' => json_encode(['error' => $e->getMessage()]),
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
         }
     }
 }

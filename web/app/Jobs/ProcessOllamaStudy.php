@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sync\SyncWrites;
 use App\Models\InitialScreening;
 use App\Models\Study;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -31,6 +32,12 @@ class ProcessOllamaStudy implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->initialScreening->processedByClient()) {
+            Log::info('ProcessOllamaStudy: skipped, the run is processed by a desktop', ['run_id' => $this->initialScreening->id]);
+            return;
+        }
+
         // Load relationships
         $this->initialScreening->load(['project', 'template', 'aiModel', 'responsavel']);
 
@@ -343,9 +350,7 @@ class ProcessOllamaStudy implements ShouldQueue
                 'cost' => $studyCost,
             ]);
 
-            DB::table('initial_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('initial_screening_study', [
                         'initial_screening_id' => $this->initialScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -360,8 +365,7 @@ class ProcessOllamaStudy implements ShouldQueue
                         'cost' => $studyCost,
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
 
             // Record the criteria the model scored as clearly applying (same tables as human screening)
             app(\App\Services\AiScreeningCriteria::class)
@@ -396,9 +400,7 @@ class ProcessOllamaStudy implements ShouldQueue
                 'trace' => $e->getTraceAsString()
             ]);
 
-            DB::table('initial_screening_study')
-                ->updateOrInsert(
-                    [
+            SyncWrites::updateOrInsert('initial_screening_study', [
                         'initial_screening_id' => $this->initialScreening->id,
                         'study_id' => $study->id,
                     ],
@@ -408,8 +410,7 @@ class ProcessOllamaStudy implements ShouldQueue
                         'output_ai' => json_encode(['error' => $e->getMessage()]),
                         'updated_at' => now(),
                         'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                    ]
-                );
+                    ]);
         }
     }
 }

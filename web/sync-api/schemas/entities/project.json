@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/project.json",
+  "title": "project",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "objective": {
+      "description": "Web: `objetivo`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "research_time_interval": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "area": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type_of_publication": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quality_assessment": {
+      "type": "boolean"
+    },
+    "sample_calibration": {
+      "type": "boolean"
+    },
+    "calibration_settings": {
+      "$ref": "../common.json#/$defs/nullableJson"
+    },
+    "question_framework": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "question_framework_elements": {
+      "$ref": "../common.json#/$defs/nullableJson"
+    },
+    "search_date_limit": {
+      "type": "boolean"
+    },
+    "search_date_from": {
+      "$ref": "../common.json#/$defs/nullableDate"
+    },
+    "search_date_to": {
+      "$ref": "../common.json#/$defs/nullableDate"
+    },
+    "prisma_flow": {
+      "description": "`{\"numbers\":{...},\"reasons_text\":\"\"}`, como na web.",
+      "$ref": "../common.json#/$defs/nullableJson"
+    },
+    "prisma_checklist": {
+      "description": "`{\"<item>\":{\"status\",\"location\",\"notes\"}}`, como na web.",
+      "$ref": "../common.json#/$defs/nullableJson"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "name",
+        "quality_assessment",
+        "sample_calibration"
+      ]
+    }
+  },
+  "description": "O projeto. O uuid do registro é o uuid do projeto na URL."
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Sync\SyncWrites;
 use App\Models\Study;
 use App\Models\Project;
 use App\Models\ExclusionCriteria;
@@ -1782,7 +1783,7 @@ class StudyController extends Controller
             $excludedCount = 0;
             foreach ($duplicateIds as $studyId) {
                 // Update study status
-                Study::where('id', $studyId)->update([
+                SyncWrites::update(Study::where('id', $studyId), [
                     'status_duplicados_exclusao' => false
                 ]);
 
@@ -1794,7 +1795,7 @@ class StudyController extends Controller
                     ->exists();
 
                 if (!$exists) {
-                    DB::table('study_exclusion_criteria')->insert([
+                    SyncWrites::insert('study_exclusion_criteria', [
                         'study_id' => $studyId,
                         'exclusion_criteria_id' => $exclusionCriteria->id,
                         'type' => 'duplicates',
@@ -1842,9 +1843,8 @@ class StudyController extends Controller
 
         try {
             // Update all studies with null status to included (true)
-            $updatedCount = Study::where('project_id', $project->id)
-                ->whereNull('status_duplicados_exclusao')
-                ->update(['status_duplicados_exclusao' => true]);
+            $updatedCount = SyncWrites::update(Study::where('project_id', $project->id)
+                ->whereNull('status_duplicados_exclusao'), ['status_duplicados_exclusao' => true]);
 
             return response()->json([
                 'success' => true,
@@ -1968,20 +1968,18 @@ class StudyController extends Controller
             $study->save();
 
             // Clear existing criteria relationships for this study with type 'duplicates'
-            DB::table('study_inclusion_criteria')
+            SyncWrites::delete(DB::table('study_inclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'duplicates')
-                ->delete();
+                ->where('type', 'duplicates'));
 
-            DB::table('study_exclusion_criteria')
+            SyncWrites::delete(DB::table('study_exclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'duplicates')
-                ->delete();
+                ->where('type', 'duplicates'));
 
             // Add new criteria relationships based on status
             if ($status === 'include' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_inclusion_criteria')->insert([
+                    SyncWrites::insert('study_inclusion_criteria', [
                         'study_id' => $study->id,
                         'inclusion_criteria_id' => $criteriaId,
                         'type' => 'duplicates',
@@ -1991,7 +1989,7 @@ class StudyController extends Controller
                 }
             } elseif ($status === 'exclude' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_exclusion_criteria')->insert([
+                    SyncWrites::insert('study_exclusion_criteria', [
                         'study_id' => $study->id,
                         'exclusion_criteria_id' => $criteriaId,
                         'type' => 'duplicates',
@@ -2050,10 +2048,9 @@ class StudyController extends Controller
         try {
             // Update all studies with null status_selecao_inicial to included (true)
             // Only for studies that were included in duplicates phase
-            $updatedCount = Study::where('project_id', $project->id)
+            $updatedCount = SyncWrites::update(Study::where('project_id', $project->id)
                 ->where('status_duplicados_exclusao', true)
-                ->whereNull('status_selecao_inicial')
-                ->update(['status_selecao_inicial' => true, 'origem_selecao_inicial' => 'na_bulk']);
+                ->whereNull('status_selecao_inicial'), ['status_selecao_inicial' => true, 'origem_selecao_inicial' => 'na_bulk']);
 
             return response()->json([
                 'success' => true,
@@ -2255,20 +2252,18 @@ class StudyController extends Controller
             $study->save();
 
             // Clear existing criteria relationships for this study with type 'initial'
-            DB::table('study_inclusion_criteria')
+            SyncWrites::delete(DB::table('study_inclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'initial')
-                ->delete();
+                ->where('type', 'initial'));
 
-            DB::table('study_exclusion_criteria')
+            SyncWrites::delete(DB::table('study_exclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'initial')
-                ->delete();
+                ->where('type', 'initial'));
 
             // Add new criteria relationships based on status
             if ($status === 'include' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_inclusion_criteria')->insert([
+                    SyncWrites::insert('study_inclusion_criteria', [
                         'study_id' => $study->id,
                         'inclusion_criteria_id' => $criteriaId,
                         'type' => 'initial',
@@ -2278,7 +2273,7 @@ class StudyController extends Controller
                 }
             } elseif ($status === 'exclude' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_exclusion_criteria')->insert([
+                    SyncWrites::insert('study_exclusion_criteria', [
                         'study_id' => $study->id,
                         'exclusion_criteria_id' => $criteriaId,
                         'type' => 'initial',
@@ -2361,20 +2356,18 @@ class StudyController extends Controller
             $study->save();
 
             // Clear existing criteria relationships for this study with type 'final'
-            DB::table('study_inclusion_criteria')
+            SyncWrites::delete(DB::table('study_inclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'final')
-                ->delete();
+                ->where('type', 'final'));
 
-            DB::table('study_exclusion_criteria')
+            SyncWrites::delete(DB::table('study_exclusion_criteria')
                 ->where('study_id', $study->id)
-                ->where('type', 'final')
-                ->delete();
+                ->where('type', 'final'));
 
             // Add new criteria relationships based on status
             if ($status === 'include' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_inclusion_criteria')->insert([
+                    SyncWrites::insert('study_inclusion_criteria', [
                         'study_id' => $study->id,
                         'inclusion_criteria_id' => $criteriaId,
                         'type' => 'final',
@@ -2384,7 +2377,7 @@ class StudyController extends Controller
                 }
             } elseif ($status === 'exclude' && !empty($criteriaIds)) {
                 foreach ($criteriaIds as $criteriaId) {
-                    DB::table('study_exclusion_criteria')->insert([
+                    SyncWrites::insert('study_exclusion_criteria', [
                         'study_id' => $study->id,
                         'exclusion_criteria_id' => $criteriaId,
                         'type' => 'final',
@@ -2495,12 +2488,11 @@ class StudyController extends Controller
                     ->exists();
 
                 if ($exists) {
-                    DB::table('final_screening_study')
+                    SyncWrites::update(DB::table('final_screening_study')
                         ->where('study_id', $study->id)
-                        ->where('final_screening_id', $screeningId)
-                        ->update(['status' => $statusValue, 'updated_at' => now()]);
+                        ->where('final_screening_id', $screeningId), ['status' => $statusValue, 'updated_at' => now()]);
                 } else {
-                    DB::table('final_screening_study')->insert([
+                    SyncWrites::insert('final_screening_study', [
                         'study_id' => $study->id,
                         'final_screening_id' => $screeningId,
                         'status' => $statusValue,
@@ -2510,20 +2502,18 @@ class StudyController extends Controller
                 }
 
                 // Clear existing criteria relationships for this study and screening
-                DB::table('study_inclusion_criteria_screening')
+                SyncWrites::delete(DB::table('study_inclusion_criteria_screening')
                     ->where('study_id', $study->id)
-                    ->where('final_screening_id', $screeningId)
-                    ->delete();
+                    ->where('final_screening_id', $screeningId));
 
-                DB::table('study_exclusion_criteria_screening')
+                SyncWrites::delete(DB::table('study_exclusion_criteria_screening')
                     ->where('study_id', $study->id)
-                    ->where('final_screening_id', $screeningId)
-                    ->delete();
+                    ->where('final_screening_id', $screeningId));
 
                 // Add new criteria relationships based on status
                 if ($status === 'include' && !empty($criteriaIds)) {
                     foreach ($criteriaIds as $criteriaId) {
-                        DB::table('study_inclusion_criteria_screening')->insert([
+                        SyncWrites::insert('study_inclusion_criteria_screening', [
                             'study_id' => $study->id,
                             'inclusion_criteria_id' => $criteriaId,
                             'final_screening_id' => $screeningId,
@@ -2533,7 +2523,7 @@ class StudyController extends Controller
                     }
                 } elseif ($status === 'exclude' && !empty($criteriaIds)) {
                     foreach ($criteriaIds as $criteriaId) {
-                        DB::table('study_exclusion_criteria_screening')->insert([
+                        SyncWrites::insert('study_exclusion_criteria_screening', [
                             'study_id' => $study->id,
                             'exclusion_criteria_id' => $criteriaId,
                             'final_screening_id' => $screeningId,
@@ -2549,12 +2539,11 @@ class StudyController extends Controller
                     ->exists();
 
                 if ($exists) {
-                    DB::table('initial_screening_study')
+                    SyncWrites::update(DB::table('initial_screening_study')
                         ->where('study_id', $study->id)
-                        ->where('initial_screening_id', $screeningId)
-                        ->update(['status' => $statusValue, 'updated_at' => now()]);
+                        ->where('initial_screening_id', $screeningId), ['status' => $statusValue, 'updated_at' => now()]);
                 } else {
-                    DB::table('initial_screening_study')->insert([
+                    SyncWrites::insert('initial_screening_study', [
                         'study_id' => $study->id,
                         'initial_screening_id' => $screeningId,
                         'status' => $statusValue,
@@ -2564,20 +2553,18 @@ class StudyController extends Controller
                 }
 
                 // Clear existing criteria relationships for this study and screening
-                DB::table('study_inclusion_criteria_screening')
+                SyncWrites::delete(DB::table('study_inclusion_criteria_screening')
                     ->where('study_id', $study->id)
-                    ->where('initial_screening_id', $screeningId)
-                    ->delete();
+                    ->where('initial_screening_id', $screeningId));
 
-                DB::table('study_exclusion_criteria_screening')
+                SyncWrites::delete(DB::table('study_exclusion_criteria_screening')
                     ->where('study_id', $study->id)
-                    ->where('initial_screening_id', $screeningId)
-                    ->delete();
+                    ->where('initial_screening_id', $screeningId));
 
                 // Add new criteria relationships based on status
                 if ($status === 'include' && !empty($criteriaIds)) {
                     foreach ($criteriaIds as $criteriaId) {
-                        DB::table('study_inclusion_criteria_screening')->insert([
+                        SyncWrites::insert('study_inclusion_criteria_screening', [
                             'study_id' => $study->id,
                             'inclusion_criteria_id' => $criteriaId,
                             'initial_screening_id' => $screeningId,
@@ -2587,7 +2574,7 @@ class StudyController extends Controller
                     }
                 } elseif ($status === 'exclude' && !empty($criteriaIds)) {
                     foreach ($criteriaIds as $criteriaId) {
-                        DB::table('study_exclusion_criteria_screening')->insert([
+                        SyncWrites::insert('study_exclusion_criteria_screening', [
                             'study_id' => $study->id,
                             'exclusion_criteria_id' => $criteriaId,
                             'initial_screening_id' => $screeningId,

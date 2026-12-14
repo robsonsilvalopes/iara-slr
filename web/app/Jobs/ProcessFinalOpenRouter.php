@@ -27,6 +27,12 @@ class ProcessFinalOpenRouter implements ShouldQueue
      */
     public function handle(): void
     {
+        // A run processed by a desktop (executor client:…) is never processed by the web queue
+        if ($this->finalScreening->processedByClient()) {
+            Log::info('ProcessFinalOpenRouter: skipped, the run is processed by a desktop', ['run_id' => $this->finalScreening->id]);
+            return;
+        }
+
         Log::info('ProcessFinalOpenRouter job started', [
             'screening_id' => $this->finalScreening->id,
         ]);

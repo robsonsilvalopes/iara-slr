@@ -1,0 +1,20 @@
+{
+  "projects": [
+    {
+      "uuid": "0193a0b2-1111-7000-8000-000000000001",
+      "name": "RSL: triagem com LLMs",
+      "role": "owner",
+      "owner": { "uuid": "0193a0b1-7c2e-7000-8000-00000000a001", "name": "Revisora A", "initials": "RA" },
+      "rev": 18452,
+      "updatedAt": "2026-12-10T14:02:11.204Z"
+    },
+    {
+      "uuid": "0193a0b2-2222-7000-8000-000000000002",
+      "name": "Scoping review: IA na educação",
+      "role": "collaborator",
+      "owner": { "uuid": "0193a0b1-7c2e-7000-8000-00000000b002", "name": "Revisor B", "initials": null },
+      "rev": 907,
+      "updatedAt": "2026-12-01T09:30:00Z"
+    }
+  ]
+}

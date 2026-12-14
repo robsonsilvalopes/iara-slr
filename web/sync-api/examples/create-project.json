@@ -1,0 +1,22 @@
+{
+  "uuid": "0193a0b2-1111-7000-8000-000000000001",
+  "fields": {
+    "name": "RSL: triagem com LLMs",
+    "description": null,
+    "objective": "Mapear o uso de LLMs na triagem de revisões sistemáticas.",
+    "research_time_interval": "2020-2026",
+    "area": "Computação",
+    "type_of_publication": null,
+    "quality_assessment": true,
+    "sample_calibration": true,
+    "calibration_settings": { "sampleFraction": 0.1 },
+    "question_framework": "PICOC",
+    "question_framework_elements": [{ "key": "P", "value": "Revisões sistemáticas" }],
+    "search_date_limit": false,
+    "search_date_from": null,
+    "search_date_to": null,
+    "prisma_flow": null,
+    "prisma_checklist": null
+  },
+  "reviewers": ["0190f0c2-0000-7000-8000-000000000001"]
+}

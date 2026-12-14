@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Sync\Syncable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class StudyExtractionData extends Model
 {
+    use Syncable;
     use HasFactory;
 
     protected $table = 'study_extraction_data';

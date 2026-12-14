@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sync-api.alr.invalid/v1/schemas/entities/research_question.json",
+  "title": "research_question",
+  "type": "object",
+  "properties": {
+    "custom_id": {
+      "description": "Código legível (`RQ1`). Provisório até o servidor confirmar.",
+      "type": "string"
+    },
+    "research_question": {
+      "type": "string"
+    },
+    "answer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "full": {
+      "$ref": "#",
+      "required": [
+        "custom_id",
+        "research_question"
+      ]
+    }
+  }
+}
