@@ -1228,4 +1228,14 @@ export const en: Record<MessageKey, string> = {
   "sync.entity.quality_assessment": "Quality assessment",
   "sync.entity.quality_assessment_study": "Study assessment",
   "sync.entity.quality_score": "Quality score",
+  // atualizações (Fase 9)
+  "update.available": "Version {version} is available.",
+  "update.install": "Update and restart",
+  "update.later": "Later",
+  "update.downloading": "Downloading the update…",
+  "update.downloadingPercent": "Downloading the update: {percent}%",
+  "update.check": "Check for updates",
+  "update.checking": "Checking…",
+  "update.upToDate": "You already have the latest version.",
+  "update.linuxNote": "On Linux, automatic updates work for the AppImage; if you installed the .deb or .rpm, download the new package from the releases page.",
 };

@@ -55,6 +55,34 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
+## Versões e atualizações
+
+Os instaladores saem do workflow [release.yml](.github/workflows/release.yml), não de máquinas de
+desenvolvimento:
+
+1. Suba a versão nos três lugares: `version` em `Cargo.toml` (workspace), `app/package.json` e
+   `app/src-tauri/tauri.conf.json`. O workflow recusa a tag se algum não bater.
+2. Faça o commit, crie a tag e envie: `git tag v0.2.0 && git push origin main v0.2.0`.
+3. O workflow compila no Windows e no Ubuntu 22.04, baixa o PDFium de cada plataforma e cria uma
+   Release **em rascunho** com os instaladores (NSIS, MSI, AppImage, deb, rpm) e o `latest.json`.
+4. Teste os instaladores e publique o rascunho. Só então os apps instalados veem a versão nova:
+   o updater lê `releases/latest/download/latest.json` e confere a assinatura com a chave
+   pública em `tauri.conf.json`.
+
+O repositório precisa ser público para o updater baixar o `latest.json`. Ele também precisa destes
+secrets em *Settings → Secrets and variables → Actions*:
+
+- `TAURI_SIGNING_PRIVATE_KEY`: o conteúdo do arquivo da chave privada do updater;
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: a senha dela.
+
+Sem a chave privada não dá para publicar atualizações que os apps já instalados aceitem. Guarde um
+backup fora do computador. Um `npm run tauri build` local também precisa dessas duas variáveis de
+ambiente, porque o build gera os artefatos assinados do updater.
+
+No Linux, só o AppImage se atualiza sozinho; `.deb` e `.rpm` são atualizados baixando o pacote
+novo. Os instaladores do Windows ainda não têm assinatura de código (Authenticode), então o
+SmartScreen avisa na primeira instalação.
+
 ## Licença
 
 MIT, a mesma da versão web. Veja [LICENSE](LICENSE). Dependências com licença copyleft forte (GPL/AGPL) não são aceitas; o CI verifica com `cargo-deny` ([deny.toml](deny.toml)).

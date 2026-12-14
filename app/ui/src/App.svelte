@@ -1,13 +1,22 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { app, boot, openModels, openSettings } from "./lib/app.svelte";
+  import { checkForUpdates, installUpdate, updates } from "./lib/updates.svelte";
   import { t } from "./i18n/index.svelte";
   import Home from "./views/Home.svelte";
   import Models from "./views/Models.svelte";
   import Project from "./views/Project.svelte";
   import Settings from "./views/Settings.svelte";
 
-  onMount(boot);
+  onMount(async () => {
+    await boot();
+    // Em desenvolvimento não há release para comparar.
+    if (import.meta.env.PROD) void checkForUpdates(true);
+  });
+
+  const percent = $derived(
+    updates.total ? Math.min(100, Math.round((updates.downloaded / updates.total) * 100)) : null,
+  );
 </script>
 
 <div class="shell">
@@ -33,6 +42,24 @@
       {/if}
     </div>
   </header>
+
+  {#if updates.available && !updates.dismissed}
+    <div class="update" role="status">
+      {#if updates.installing}
+        <span>
+          {percent === null
+            ? t("update.downloading")
+            : t("update.downloadingPercent", { percent })}
+        </span>
+      {:else}
+        <span>{t("update.available", { version: updates.available.version })}</span>
+        <button class="btn primary" onclick={installUpdate}>{t("update.install")}</button>
+        <button class="btn link" onclick={() => (updates.dismissed = true)}>
+          {t("update.later")}
+        </button>
+      {/if}
+    </div>
+  {/if}
 
   {#if app.error}
     <div class="error" role="alert">
@@ -101,6 +128,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .update {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .update span {
+    flex: 1;
   }
 
   .error {

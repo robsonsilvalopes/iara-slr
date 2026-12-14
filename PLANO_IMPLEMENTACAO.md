@@ -372,6 +372,7 @@ Depende da API da web (3.7.6). O contrato `sync-api/` é escrito antes, logo ap�
 - PDFium empacotado como recurso por plataforma.
 - `tauri-plugin-updater` com atualizações assinadas publicadas em GitHub Releases.
 - Testes manuais em Windows 10/11, Ubuntu 22.04/24.04 e Fedora.
+- **Status:** em andamento (2026-12-14). Já prontos desde a Fase 0: alvos NSIS/MSI/AppImage/deb/rpm, bootstrapper do WebView2 e PDFium como recurso (`scripts/fetch-pdfium.sh`, SHA-256 fixo). Feito agora: `tauri-plugin-updater` com chave de assinatura (pública no `tauri.conf.json`, privada nos secrets do GitHub), aviso de versão nova e "Verificar atualizações" em Configurações, e o workflow `release.yml` (tag `v*` → Release em rascunho com instaladores e `latest.json`). Decidido com o usuário: sem assinatura Authenticode por ora (o workflow fica pronto para recebê-la) e o repositório passa a ser público para o updater. A Fase 9b (RAG, OCR) não será feita. Falta: primeira release de teste e os testes manuais nos sistemas.
 
 **Total estimado no desktop:** 21–30 semanas até a v1.0, sem sincronização (fases 0–7 e 9, decidido); a sincronização (Fase 8, 4–6 semanas) entra numa versão seguinte. O trabalho na web (3.7.6) é à parte; estimativa inicial de 4–6 semanas, a refinar quando o contrato estiver escrito.
 

@@ -6,6 +6,7 @@
   import type { SecretKey, SettingsView } from "../lib/types";
   import SecretField from "../lib/SecretField.svelte";
   import ServerSettings from "./ServerSettings.svelte";
+  import { checkForUpdates, installUpdate, updates } from "../lib/updates.svelte";
 
   function formFrom(s: SettingsView) {
     return {
@@ -162,6 +163,21 @@
           <dt>{t("settings.logDir")}</dt>
           <dd class="mono">{app.info.logDir}</dd>
         </dl>
+        <div class="update-row">
+          {#if updates.available}
+            <span>{t("update.available", { version: updates.available.version })}</span>
+            <button class="btn primary" disabled={updates.installing} onclick={installUpdate}>
+              {updates.installing ? t("update.downloading") : t("update.install")}
+            </button>
+          {:else}
+            <button class="btn" disabled={updates.checking} onclick={() => checkForUpdates(false)}>
+              {updates.checking ? t("update.checking") : t("update.check")}
+            </button>
+            {#if updates.upToDate}<span class="ok">{t("update.upToDate")}</span>{/if}
+          {/if}
+        </div>
+        {#if updates.error}<p class="error" role="alert">{updates.error}</p>{/if}
+        <p class="hint">{t("update.linuxNote")}</p>
       </section>
     {/if}
   {/if}
@@ -193,6 +209,12 @@
     display: flex;
     flex-direction: column;
     gap: 0.9rem;
+  }
+
+  .update-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
   }
 
   .grid {

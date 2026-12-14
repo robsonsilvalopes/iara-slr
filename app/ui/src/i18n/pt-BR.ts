@@ -1226,6 +1226,16 @@ export const ptBR = {
   "sync.entity.quality_assessment": "Avaliação de qualidade",
   "sync.entity.quality_assessment_study": "Avaliação do estudo",
   "sync.entity.quality_score": "Nota de qualidade",
+  // atualizações (Fase 9)
+  "update.available": "A versão {version} está disponível.",
+  "update.install": "Atualizar e reiniciar",
+  "update.later": "Depois",
+  "update.downloading": "Baixando a atualização…",
+  "update.downloadingPercent": "Baixando a atualização: {percent}%",
+  "update.check": "Verificar atualizações",
+  "update.checking": "Verificando…",
+  "update.upToDate": "Você já tem a versão mais recente.",
+  "update.linuxNote": "No Linux, a atualização automática vale para o AppImage; quem instalou pelo .deb ou .rpm baixa o pacote novo na página de versões.",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
