@@ -69,7 +69,7 @@ jobs:
 
       - name: PDFium
         shell: bash
-        run: scripts/fetch-pdfium.sh ${{ matrix.platform }}
+        run: bash scripts/fetch-pdfium.sh ${{ matrix.platform }}
 
       # Assinatura de código (Authenticode) ainda não configurada: o SmartScreen avisa na instalação.
       # Quando houver certificado, ele entra aqui por secrets e por `bundle.windows` no tauri.conf.json.
