@@ -30,11 +30,11 @@ const MAX_DETAIL: usize = 400;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum LlmError {
-    #[error("chave de API do OpenRouter não configurada")]
+    #[error("OpenRouter API key not set")]
     KeyRequired,
-    #[error("o modelo é obrigatório")]
+    #[error("the model is required")]
     ModelRequired,
-    #[error("o prompt está vazio")]
+    #[error("the prompt is empty")]
     EmptyPrompt,
     /// A API respondeu com erro (HTTP ou um `error` no corpo).
     #[error("{} recusou o pedido (HTTP {status}){}", provider.label(), detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default())]
@@ -45,13 +45,13 @@ pub enum LlmError {
         /// `Retry-After` em segundos, quando veio.
         retry_after: Option<u64>,
     },
-    #[error("sem conexão com {host}")]
+    #[error("no connection to {host}")]
     Network { provider: Provider, host: String },
-    #[error("{} não respondeu a tempo", provider.label())]
+    #[error("{} did not answer in time", provider.label())]
     Timeout { provider: Provider },
-    #[error("resposta de {} em formato inesperado", provider.label())]
+    #[error("answer from {} in an unexpected format", provider.label())]
     Unreadable { provider: Provider },
-    #[error("erro ao preparar o cliente HTTP: {0}")]
+    #[error("error preparing the HTTP client: {0}")]
     Client(String),
 }
 
@@ -231,7 +231,7 @@ fn send_error(provider: Provider, url: &str, err: reqwest::Error) -> LlmError {
     if err.is_timeout() {
         return LlmError::Timeout { provider };
     }
-    tracing::warn!(host = %host(url), error = %err.without_url(), "falha de rede na chamada de IA");
+    tracing::warn!(host = %host(url), error = %err.without_url(), "network failure in the AI call");
     LlmError::Network {
         provider,
         host: host(url),

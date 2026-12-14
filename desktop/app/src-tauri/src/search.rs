@@ -15,7 +15,7 @@ use crate::state::AppState;
 impl From<SearchError> for CommandError {
     /// A mensagem leva só o detalhe (base, HTTP, texto da API); a frase vem da tradução.
     fn from(err: SearchError) -> Self {
-        tracing::warn!(error = %err, "erro na busca nas bases");
+        tracing::warn!(error = %err, "database search error");
         let (code, detail) = match &err {
             SearchError::EmptyQuery => ("searchEmptyQuery", String::new()),
             SearchError::PastLimit { max } => ("searchPastLimit", max.to_string()),
@@ -51,10 +51,10 @@ async fn api_of(state: &AppState, search_string_uuid: &str) -> CommandResult<Api
         .await?
         .into_iter()
         .find(|s| s.uuid == search_string_uuid)
-        .ok_or_else(|| CommandError::new("notFound", "string de busca não encontrada"))?
+        .ok_or_else(|| CommandError::new("notFound", "search string not found"))?
         .api_source
         .ok_or_else(|| {
-            CommandError::new("searchNoApi", "a string de busca não está ligada a uma API")
+            CommandError::new("searchNoApi", "the search string is not linked to an API")
         })
 }
 
@@ -188,7 +188,7 @@ pub async fn import_search_results(
         api = api.as_str(),
         imported,
         skipped,
-        "estudos adicionados da busca"
+        "studies added from the search"
     );
     Ok(SearchImportResult { imported, skipped })
 }

@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "custom_id": {
-      "description": "Código legível (`RQ1`). Provisório até o servidor confirmar.",
+      "description": "Readable code (`RQ1`). Provisional until the server confirms it.",
       "type": "string"
     },
     "research_question": {

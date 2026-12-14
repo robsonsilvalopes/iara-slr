@@ -23,8 +23,8 @@ pub struct Tokens {
 /// Endereço do servidor sem barra no fim. HTTPS obrigatório, exceto em `localhost`.
 pub fn normalize_server_url(url: &str) -> Result<String, SyncError> {
     let trimmed = url.trim().trim_end_matches('/');
-    let parsed = url::Url::parse(trimmed)
-        .map_err(|_| SyncError::Other("endereço do servidor inválido".into()))?;
+    let parsed =
+        url::Url::parse(trimmed).map_err(|_| SyncError::Other("invalid server address".into()))?;
     let local = matches!(
         parsed.host_str(),
         Some("localhost" | "127.0.0.1" | "[::1]" | "::1")
@@ -34,13 +34,13 @@ pub fn normalize_server_url(url: &str) -> Result<String, SyncError> {
         "http" if local => {}
         "http" => {
             return Err(SyncError::Other(
-                "use https:// (só localhost pode usar http://)".into(),
+                "use https:// (only localhost can use http://)".into(),
             ))
         }
-        _ => return Err(SyncError::Other("endereço do servidor inválido".into())),
+        _ => return Err(SyncError::Other("invalid server address".into())),
     }
     if parsed.host_str().is_none() {
-        return Err(SyncError::Other("endereço do servidor inválido".into()));
+        return Err(SyncError::Other("invalid server address".into()));
     }
     Ok(trimmed.to_string())
 }
@@ -91,7 +91,7 @@ impl PendingLogin {
         let code = tokio::time::timeout(timeout, self.wait_code())
             .await
             .map_err(|_| {
-                SyncError::OAuth("o navegador não voltou a tempo; tente de novo".into())
+                SyncError::OAuth("the browser did not return in time; try again".into())
             })??;
         let http = crate::http_client()?;
         let body = url::form_urlencoded::Serializer::new(String::new())
@@ -126,7 +126,7 @@ impl PendingLogin {
                 .and_then(|l| l.split_whitespace().nth(1))
                 .unwrap_or("/");
             let Ok(url) = url::Url::parse(&format!("http://127.0.0.1{target}")) else {
-                respond(&mut socket, 400, "Pedido inválido.").await;
+                respond(&mut socket, 400, "Invalid request.").await;
                 continue;
             };
             if url.path() != "/callback" {
@@ -142,7 +142,7 @@ impl PendingLogin {
                 respond(
                     &mut socket,
                     400,
-                    "Resposta de outro login. Volte ao AI LitReview e tente de novo.",
+                    "Response from another sign-in. Go back to IAra-slr and try again.",
                 )
                 .await;
                 continue;
@@ -151,24 +151,24 @@ impl PendingLogin {
                 respond(
                     &mut socket,
                     400,
-                    "O acesso não foi autorizado. Você pode fechar esta janela.",
+                    "Access was not authorized. You can close this window.",
                 )
                 .await;
                 let detail = param("error_description").unwrap_or_default();
                 return Err(SyncError::OAuth(if error == "access_denied" {
-                    "o acesso foi negado no navegador".into()
+                    "access was denied in the browser".into()
                 } else {
                     format!("{error} {detail}").trim().to_string()
                 }));
             }
             let Some(code) = param("code") else {
-                respond(&mut socket, 400, "Resposta sem código.").await;
+                respond(&mut socket, 400, "Response without a code.").await;
                 continue;
             };
             respond(
                 &mut socket,
                 200,
-                "Conta conectada ao AI LitReview. Você pode fechar esta janela e voltar ao app.",
+                "Account connected to IAra-slr. You can close this window and go back to the app.",
             )
             .await;
             return Ok(code);
@@ -239,7 +239,7 @@ async fn respond(socket: &mut tokio::net::TcpStream, status: u16, message: &str)
         _ => "Bad Request",
     };
     let body = format!(
-        "<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>AI LitReview</title>\
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>IAra-slr</title>\
          </head><body style=\"font-family:sans-serif;margin:3rem\"><p>{}</p></body></html>",
         message.replace('<', "&lt;")
     );

@@ -96,7 +96,7 @@ pub(crate) async fn list_templates(
                 uuid,
                 name,
                 kind: TemplateType::parse(&kind)
-                    .ok_or_else(|| StoreError::Corrupt(format!("tipo de template: {kind}")))?,
+                    .ok_or_else(|| StoreError::Corrupt(format!("template type: {kind}")))?,
                 template,
             })
         })

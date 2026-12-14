@@ -19,14 +19,14 @@ pub use layout::{Glyph, NoText, PageGlyphs};
 #[derive(Debug, thiserror::Error)]
 pub enum PdfError {
     /// A biblioteca do PDFium não foi encontrada ou não abriu.
-    #[error("PDFium indisponível: {0}")]
+    #[error("PDFium unavailable: {0}")]
     Library(String),
-    #[error("o PDF é protegido por senha")]
+    #[error("the PDF is password-protected")]
     Encrypted,
-    #[error("o PDF não pôde ser lido: {0}")]
+    #[error("the PDF could not be read: {0}")]
     Unreadable(String),
     /// Sem camada de texto (PDF escaneado ou só imagens).
-    #[error("o PDF não tem texto (pode ser escaneado)")]
+    #[error("the PDF has no text (it may be scanned)")]
     NoText,
 }
 
@@ -85,7 +85,7 @@ impl PdfConverter {
         let pages = self.pages(pdf)?;
         // Sem nenhuma página, o arquivo está quebrado (não é um PDF escaneado).
         if pages.is_empty() {
-            return Err(PdfError::Unreadable("o PDF não tem páginas".into()));
+            return Err(PdfError::Unreadable("the PDF has no pages".into()));
         }
         Ok(layout::markdown(&pages)?)
     }

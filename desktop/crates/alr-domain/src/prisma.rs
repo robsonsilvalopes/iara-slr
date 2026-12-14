@@ -222,9 +222,9 @@ impl FlowAdjustments {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PrismaError {
-    #[error("os números do fluxo vão de 0 a 100.000.000")]
+    #[error("the flow numbers go from 0 to 100,000,000")]
     NumberOutOfRange,
-    #[error("os motivos têm no máximo 5000 caracteres")]
+    #[error("the reasons can have at most 5000 characters")]
     ReasonsTooLong,
 }
 

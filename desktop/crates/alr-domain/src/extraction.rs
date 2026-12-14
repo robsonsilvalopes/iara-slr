@@ -53,15 +53,15 @@ pub struct FieldInput {
 #[derive(Debug, Clone, PartialEq, Eq, Error, Serialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum ExtractionError {
-    #[error("o campo precisa de um nome")]
+    #[error("the field needs a name")]
     FieldNameRequired,
-    #[error("o nome do campo passa de 255 caracteres")]
+    #[error("the field name is longer than 255 characters")]
     FieldNameTooLong,
-    #[error("o código do campo passa de 20 caracteres")]
+    #[error("the field code is longer than 20 characters")]
     FieldIdTooLong,
-    #[error("o código {custom_id} já é de outro campo")]
+    #[error("the code {custom_id} already belongs to another field")]
     FieldIdTaken { custom_id: String },
-    #[error("crie os campos de extração antes de uma extração por IA")]
+    #[error("create the extraction fields before an AI extraction")]
     NoFields,
 }
 
@@ -148,8 +148,8 @@ pub fn pretty_json(value: &Value) -> String {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
     let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    serde::Serialize::serialize(value, &mut serializer).expect("JSON em memória");
-    String::from_utf8(out).expect("JSON em UTF-8")
+    serde::Serialize::serialize(value, &mut serializer).expect("in-memory JSON");
+    String::from_utf8(out).expect("UTF-8 JSON")
 }
 
 /// `json_encode($v)` sem opções: barras e caracteres fora do ASCII escapados.
@@ -237,7 +237,7 @@ pub fn build_prompt(
 // ---------------------------------------------------------------- resposta
 
 static CODE_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)```(?:json)?\s*(\{[\s\S]*\})\s*```").expect("regex do bloco de código")
+    Regex::new(r"(?i)```(?:json)?\s*(\{[\s\S]*\})\s*```").expect("code block regex")
 });
 static COMMENTS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/"#).expect("regex dos comentários")

@@ -180,7 +180,7 @@ fn read_run(phase: RunPhase, row: &SqliteRow) -> Result<Run, StoreError> {
         number: row.try_get(1)?,
         name: row.try_get(2)?,
         kind: ScreeningKind::parse(&kind)
-            .ok_or_else(|| StoreError::Corrupt(format!("tipo de execução: {kind}")))?,
+            .ok_or_else(|| StoreError::Corrupt(format!("run type: {kind}")))?,
         model_id: row.try_get(4)?,
         model_name: row.try_get(5)?,
         template_uuid: row.try_get(6)?,
@@ -458,7 +458,7 @@ impl RunJobs {
         let r = get_run(&mut conn, run).await?;
         if !r.kind.is_ai() {
             return Err(StoreError::Corrupt(
-                "execução humana não roda por IA".into(),
+                "a human run is not processed by AI".into(),
             ));
         }
         let model_id = r.model_id.clone().ok_or(ScreeningError::ModelRequired)?;

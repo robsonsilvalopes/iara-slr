@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "phase": {
-      "description": "Diz se `screening_uuid` é de uma triagem inicial ou final.",
+      "description": "Tells whether `screening_uuid` belongs to an initial or a final screening.",
       "enum": [
         "initial",
         "final"
@@ -33,5 +33,5 @@
       ]
     }
   },
-  "description": "Critério marcado por uma triagem (humana ou IA) num estudo."
+  "description": "Criterion marked by a screening (human or AI) on a study."
 }

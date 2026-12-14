@@ -39,7 +39,7 @@ impl TaskState {
             "done" => TaskState::Done,
             "failed" => TaskState::Failed,
             "cancelled" => TaskState::Cancelled,
-            other => return Err(StoreError::Corrupt(format!("estado de tarefa {other}"))),
+            other => return Err(StoreError::Corrupt(format!("task state {other}"))),
         })
     }
 }
@@ -124,7 +124,7 @@ const COLUMNS: &str = "id, group_uuid, kind, provider, target, payload, state, a
 fn json_of(text: Option<String>) -> Result<Option<Value>, StoreError> {
     text.map(|t| serde_json::from_str(&t))
         .transpose()
-        .map_err(|e| StoreError::Corrupt(format!("JSON de tarefa: {e}")))
+        .map_err(|e| StoreError::Corrupt(format!("task JSON: {e}")))
 }
 
 fn read_task(row: &SqliteRow) -> Result<Task, StoreError> {

@@ -34,7 +34,7 @@ impl From<IoError> for CommandError {
             IoError::UnsupportedFormat => "unsupportedFile",
             IoError::Xlsx(_) => "xlsxWrite",
         };
-        tracing::warn!(error = %err, "erro de arquivo de estudos");
+        tracing::warn!(error = %err, "study file error");
         Self::new(code, err.to_string())
     }
 }
@@ -182,7 +182,7 @@ fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
     if std::fs::metadata(path).map_err(IoError::from)?.len() > MAX_STUDY_FILE_BYTES {
         return Err(CommandError::new(
             "studyFileTooLarge",
-            "arquivo maior que 50 MiB",
+            "file larger than 50 MiB",
         ));
     }
     let ext = extension(path);
@@ -191,14 +191,14 @@ fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
         if rows.len() < 2 {
             return Err(CommandError::new(
                 "emptySheet",
-                "a planilha está vazia ou não tem linhas de dados",
+                "the spreadsheet is empty or has no data rows",
             ));
         }
         let columns = map_columns(&rows[0]);
         if !columns.contains_key(&Column::Name) {
             return Err(CommandError::new(
                 "noTitleColumn",
-                "a planilha não tem a coluna \"name\" ou \"title\"",
+                "the spreadsheet has no \"name\" or \"title\" column",
             ));
         }
         let mut studies = Vec::new();
@@ -222,21 +222,18 @@ fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
     if !matches!(ext.as_str(), "bib" | "bibtex" | "ris" | "txt") {
         return Err(CommandError::new(
             "unsupportedFile",
-            "use uma planilha (.xlsx, .xls, .ods, .csv) ou uma exportação BibTeX (.bib) ou RIS (.ris)",
+            "use a spreadsheet (.xlsx, .xls, .ods, .csv) or a BibTeX (.bib) or RIS (.ris) export",
         ));
     }
     let content = read_text(path)?;
     let format = bibliography::detect_format(&content, &ext).ok_or_else(|| {
-        CommandError::new(
-            "notBibliography",
-            "o arquivo não é uma exportação BibTeX ou RIS",
-        )
+        CommandError::new("notBibliography", "the file is not a BibTeX or RIS export")
     })?;
     let records = bibliography::parse(&content, format);
     if records.is_empty() {
         return Err(CommandError::new(
             "noReferences",
-            "nenhuma referência com título foi encontrada no arquivo",
+            "no reference with a title was found in the file",
         ));
     }
     Ok(ParsedFile {
@@ -296,7 +293,7 @@ pub async fn import_study_file(
 
 fn check_pdf(path: &Path) -> CommandResult<()> {
     if extension(path) != "pdf" {
-        return Err(CommandError::new("notAPdf", "o arquivo não é um PDF"));
+        return Err(CommandError::new("notAPdf", "the file is not a PDF"));
     }
     Ok(())
 }

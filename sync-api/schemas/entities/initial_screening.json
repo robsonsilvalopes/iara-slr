@@ -5,21 +5,21 @@
   "type": "object",
   "properties": {
     "name": {
-      "description": "Web: `nome` (triagens) ou `name`.",
+      "description": "Web: `nome` (screenings) or `name`.",
       "type": "string"
     },
     "kind": {
       "$ref": "../common.json#/$defs/runKind"
     },
     "model_id": {
-      "description": "Id do modelo no provedor (ex.: `openai/gpt-4o-mini`). A web resolve para `available_models`.",
+      "description": "Model id at the provider (e.g. `openai/gpt-4o-mini`). The web app resolves it to `available_models`.",
       "type": [
         "string",
         "null"
       ]
     },
     "model_name": {
-      "description": "Nome do modelo como aparecia quando a execução foi criada.",
+      "description": "Model name as it appeared when the run was created.",
       "type": [
         "string",
         "null"
@@ -49,7 +49,7 @@
       "$ref": "../common.json#/$defs/nullableUuid"
     },
     "reviewer_uuid": {
-      "description": "Responsável. Web: `responsavel_id`/`responsible_id` via revisor.",
+      "description": "Responsible person. Web: `responsavel_id`/`responsible_id` through the reviewer.",
       "$ref": "../common.json#/$defs/uuid"
     },
     "date": {
@@ -57,7 +57,7 @@
       "$ref": "../common.json#/$defs/date"
     },
     "executor": {
-      "description": "Quem processa os estudos de uma execução por IA. `null` em execuções humanas.",
+      "description": "Who processes the studies of an AI run. `null` in human runs.",
       "$ref": "../common.json#/$defs/executor"
     }
   },

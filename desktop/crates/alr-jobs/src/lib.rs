@@ -109,11 +109,9 @@ impl Runner for KindRouter {
             Some(runner) => runner.run(task),
             None => {
                 let kind = task.kind.clone();
-                Box::pin(async move {
-                    Err(Failure::permanent(format!(
-                        "tipo de tarefa desconhecido: {kind}"
-                    )))
-                })
+                Box::pin(
+                    async move { Err(Failure::permanent(format!("unknown task type: {kind}"))) },
+                )
             }
         }
     }
@@ -210,7 +208,7 @@ impl Executor {
     ) -> Result<Self, StoreError> {
         let resumed = store.reset_interrupted().await?;
         if resumed > 0 {
-            tracing::info!(resumed, "tarefas interrompidas de volta à fila");
+            tracing::info!(resumed, "interrupted tasks returned to the queue");
         }
         let wakers = config
             .limits
@@ -369,12 +367,12 @@ async fn dispatch(inner: Arc<Inner>, provider: String, limit: usize) {
                 Ok(Some(at)) => Duration::from_millis((at - now_ms()).max(0) as u64 + 5),
                 Ok(None) => IDLE_CHECK,
                 Err(e) => {
-                    tracing::warn!(error = %e, "fila de tarefas indisponível");
+                    tracing::warn!(error = %e, "task queue unavailable");
                     STORE_ERROR_WAIT
                 }
             },
             Err(e) => {
-                tracing::warn!(error = %e, %provider, "não foi possível pegar a próxima tarefa");
+                tracing::warn!(error = %e, %provider, "could not get the next task");
                 STORE_ERROR_WAIT
             }
         };
@@ -409,13 +407,13 @@ async fn run_one(
         Some(Ok(result)) => store.complete(id, result).await,
         Some(Err(failure)) if failure.retryable && attempts < inner.config.max_attempts => {
             let wait = inner.config.delay(failure, attempts);
-            tracing::info!(id, attempts, ?wait, error = %failure.message, "tarefa adiada");
+            tracing::info!(id, attempts, ?wait, error = %failure.message, "task postponed");
             store
                 .retry_later(id, now_ms() + wait.as_millis() as i64, &failure.message)
                 .await
         }
         Some(Err(failure)) => {
-            tracing::warn!(id, attempts, error = %failure.message, "tarefa falhou");
+            tracing::warn!(id, attempts, error = %failure.message, "task failed");
             inner
                 .runner
                 .failed(failed_task, failure.message.clone())
@@ -426,7 +424,7 @@ async fn run_one(
         None => store.mark_cancelled(id).await,
     };
     if let Err(e) = saved {
-        tracing::error!(id, error = %e, "estado da tarefa não gravado");
+        tracing::error!(id, error = %e, "task state not saved");
     }
     drop(permit);
     waker.notify_one();

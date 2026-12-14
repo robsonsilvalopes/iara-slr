@@ -8,7 +8,7 @@
       "updatedAt": "2026-12-07T10:00:00Z",
       "updatedBy": "0190f0c2-0000-7000-8000-000000000001",
       "deleted": false,
-      "fields": { "name": "Revisora A", "initials": "RA", "user_uuid": "0193a0b1-7c2e-7000-8000-00000000a001" }
+      "fields": { "name": "Reviewer A", "initials": "RA", "user_uuid": "0193a0b1-7c2e-7000-8000-00000000a001" }
     },
     {
       "entity": "study",

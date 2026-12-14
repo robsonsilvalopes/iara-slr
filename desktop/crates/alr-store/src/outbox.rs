@@ -28,9 +28,7 @@ impl OutboxOp {
             "insert" => Ok(OutboxOp::Insert),
             "update" => Ok(OutboxOp::Update),
             "delete" => Ok(OutboxOp::Delete),
-            other => Err(StoreError::Corrupt(format!(
-                "operação desconhecida: {other}"
-            ))),
+            other => Err(StoreError::Corrupt(format!("unknown operation: {other}"))),
         }
     }
 }

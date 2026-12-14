@@ -124,7 +124,7 @@ pub async fn start_open_access_search(state: State<'_, AppState>) -> CommandResu
         if group.counts.active() {
             return Err(CommandError::new(
                 "searchRunning",
-                "uma busca de PDFs já está rodando neste projeto",
+                "a PDF search is already running in this project",
             ));
         }
     }

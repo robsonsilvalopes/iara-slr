@@ -36,7 +36,7 @@ impl TokenStore for KeyringTokens {
         match KeyringStore.get_named(&self.account) {
             Ok(v) => v,
             Err(e) => {
-                tracing::warn!(error = %e, "token da sincronização não lido do cofre");
+                tracing::warn!(error = %e, "sync token not read from the vault");
                 None
             }
         }
@@ -44,13 +44,13 @@ impl TokenStore for KeyringTokens {
 
     fn save_refresh_token(&self, token: &str) {
         if let Err(e) = KeyringStore.set_named(&self.account, token) {
-            tracing::warn!(error = %e, "token da sincronização não gravado no cofre");
+            tracing::warn!(error = %e, "sync token not saved to the vault");
         }
     }
 
     fn clear(&self) {
         if let Err(e) = KeyringStore.delete_named(&self.account) {
-            tracing::warn!(error = %e, "token da sincronização não apagado do cofre");
+            tracing::warn!(error = %e, "sync token not deleted from the vault");
         }
     }
 }
@@ -75,7 +75,7 @@ fn server(state: &AppState, id: &str) -> CommandResult<ServerConfig> {
         .config()
         .server(id)
         .cloned()
-        .ok_or_else(|| CommandError::new("serverNotFound", "servidor não encontrado"))
+        .ok_or_else(|| CommandError::new("serverNotFound", "server not found"))
 }
 
 // ---------------------------------------------------------------- servidores
@@ -193,9 +193,9 @@ pub async fn test_server(state: State<'_, AppState>, id: String) -> CommandResul
                 compatible: None,
                 account: None,
                 message: Some(if reachable {
-                    "a API de sincronização respondeu; conecte a conta para ver a versão".into()
+                    "the sync API answered; connect the account to see the version".into()
                 } else {
-                    "o endereço respondeu, mas não parece ter a API de sincronização".into()
+                    "the address answered, but does not seem to have the sync API".into()
                 }),
             })
         }
@@ -222,11 +222,11 @@ pub async fn connect_server(
         let _ = previous.send(());
     }
     if let Err(e) = app.opener().open_url(&login.authorize_url, None::<&str>) {
-        tracing::warn!(error = %e, "navegador não abriu");
+        tracing::warn!(error = %e, "browser did not open");
         return Err(CommandError::new(
             "browserNotOpened",
             format!(
-                "não foi possível abrir o navegador; abra este endereço: {}",
+                "could not open the browser; open this address: {}",
                 login.authorize_url
             ),
         ));
@@ -239,7 +239,7 @@ pub async fn connect_server(
     let Some(refresh) = tokens.refresh_token.clone() else {
         return Err(CommandError::new(
             "syncLogin",
-            "o servidor não devolveu um token de renovação",
+            "the server did not return a refresh token",
         ));
     };
     store.save_refresh_token(&refresh);
@@ -327,7 +327,7 @@ pub async fn clone_remote_project(
     if !parent.is_dir() {
         return Err(CommandError::new(
             "parentMissing",
-            "a pasta escolhida não existe",
+            "the chosen folder does not exist",
         ));
     }
     let client = client_for(&state, &server)?;
@@ -336,7 +336,7 @@ pub async fn clone_remote_project(
         .await?
         .into_iter()
         .find(|p| p.uuid == project_uuid)
-        .ok_or_else(|| CommandError::new("notFound", "o projeto não está mais no servidor"))?;
+        .ok_or_else(|| CommandError::new("notFound", "the project is no longer on the server"))?;
     let _running = state.sync_running.lock().await;
     let installation = state.config().installation_id();
     let progress = progress_emitter(&app);
@@ -418,9 +418,10 @@ async fn run_sync(app: &AppHandle, state: &AppState) -> CommandResult<Option<Syn
         return Ok(None);
     };
     let store = shared_store(state).await?;
-    let link = store.sync_link().await?.ok_or_else(|| {
-        CommandError::new("notLinked", "o projeto não está vinculado a um servidor")
-    })?;
+    let link = store
+        .sync_link()
+        .await?
+        .ok_or_else(|| CommandError::new("notLinked", "the project is not linked to a server"))?;
     let server = state
         .config()
         .server_by_url(&link.server_url)
@@ -429,7 +430,7 @@ async fn run_sync(app: &AppHandle, state: &AppState) -> CommandResult<Option<Syn
             CommandError::new(
                 "serverNotFound",
                 format!(
-                    "adicione o servidor {} em Configurações → Servidor web",
+                    "add the server {} in Settings → Web server",
                     link.server_url
                 ),
             )
@@ -552,7 +553,7 @@ pub fn spawn_auto(app: AppHandle) {
             match run_sync(&app, &state).await {
                 Ok(_) => {}
                 Err(e) => {
-                    tracing::info!(code = e.code, error = %e.message, "sincronização automática")
+                    tracing::info!(code = e.code, error = %e.message, "automatic sync")
                 }
             }
             tokio::time::sleep(Duration::from_secs(40)).await;
@@ -578,8 +579,8 @@ pub async fn sync_before_close(state: &AppState) {
         return;
     };
     match tokio::time::timeout(Duration::from_secs(20), run_sync(&app, state)).await {
-        Ok(Err(e)) => tracing::info!(error = %e.message, "sincronização ao fechar"),
-        Err(_) => tracing::info!("sincronização ao fechar passou de 20 s"),
+        Ok(Err(e)) => tracing::info!(error = %e.message, "sync on close"),
+        Err(_) => tracing::info!("sync on close took more than 20 s"),
         Ok(Ok(_)) => {}
     }
 }

@@ -55,7 +55,7 @@ impl ModelsStore {
             Ok(text) => match serde_json::from_str::<ModelsFile>(&text) {
                 Ok(file) => file.models,
                 Err(e) => {
-                    tracing::warn!(error = %e, "models.json ilegível; começando vazio");
+                    tracing::warn!(error = %e, "unreadable models.json; starting empty");
                     fs::copy(&path, dir.join(format!("{FILE}.bak")))?;
                     Vec::new()
                 }

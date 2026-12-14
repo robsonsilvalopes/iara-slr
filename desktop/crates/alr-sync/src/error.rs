@@ -2,16 +2,16 @@ use alr_store::StoreError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SyncError {
-    #[error("sem conexão com o servidor: {0}")]
+    #[error("no connection to the server: {0}")]
     Network(String),
 
-    #[error("a conta não está conectada a este servidor, ou a conexão expirou: conecte de novo em Configurações → Servidor web")]
+    #[error("the account is not connected to this server, or the connection expired: connect again in Settings → Web server")]
     Unauthorized,
 
-    #[error("o servidor não aceita esta versão do app (aceita o esquema {0:?}, o app fala o {1}); atualize o AI LitReview")]
+    #[error("the server does not accept this version of the app (it accepts schema {0:?}, the app uses {1}); update IAra-slr")]
     Incompatible(Vec<u32>, u32),
 
-    #[error("o servidor recusou ({status} {code}): {message}")]
+    #[error("the server refused ({status} {code}): {message}")]
     Problem {
         status: u16,
         code: String,
@@ -23,13 +23,13 @@ pub enum SyncError {
     #[error("login: {0}")]
     OAuth(String),
 
-    #[error("resposta inesperada do servidor: {0}")]
+    #[error("unexpected answer from the server: {0}")]
     BadResponse(String),
 
     #[error(transparent)]
     Store(#[from] StoreError),
 
-    #[error("erro de arquivo: {0}")]
+    #[error("file error: {0}")]
     Io(#[from] std::io::Error),
 
     #[error("{0}")]

@@ -85,7 +85,7 @@ async fn record_history(
         error,
     };
     if let Err(e) = store.add_sync_history(&entry).await {
-        tracing::warn!(error = %e, "histórico da sincronização não gravado");
+        tracing::warn!(error = %e, "sync history not saved");
     }
 }
 
@@ -97,10 +97,10 @@ async fn run_sync(
     let link = store
         .sync_link()
         .await?
-        .ok_or_else(|| SyncError::Other("o projeto não está vinculado a um servidor".into()))?;
+        .ok_or_else(|| SyncError::Other("the project is not linked to a server".into()))?;
     if crate::normalize_server_url(&link.server_url)? != client.server() {
         return Err(SyncError::Other(format!(
-            "o projeto está vinculado a outro servidor ({})",
+            "the project is linked to another server ({})",
             link.server_url
         )));
     }
@@ -134,7 +134,7 @@ async fn run_sync(
             }
             Err(e) => report
                 .problems
-                .push(format!("revisor local não ligado à conta: {e}")),
+                .push(format!("local reviewer not linked to the account: {e}")),
         }
     }
 
@@ -210,7 +210,7 @@ async fn push_all(
                     }
                     Err(e) => report
                         .problems
-                        .push(format!("PDF {} não enviado: {e}", &item.sha256[..12])),
+                        .push(format!("PDF {} not sent: {e}", &item.sha256[..12])),
                 }
             }
         }
@@ -238,7 +238,7 @@ async fn push_all(
         };
         if response.batch_id != batch.batch_id || response.results.len() != batch.changes.len() {
             return Err(SyncError::BadResponse(
-                "a resposta do push não corresponde ao lote".into(),
+                "the push response does not match the batch".into(),
             ));
         }
         let outcome = store.apply_push_results(&batch, &response.results).await?;
@@ -279,7 +279,7 @@ async fn upload_file(
     let upload = state
         .upload_id
         .clone()
-        .ok_or_else(|| SyncError::BadResponse("upload sem uploadId".into()))?;
+        .ok_or_else(|| SyncError::BadResponse("upload without uploadId".into()))?;
     let chunk = state.chunk_bytes.unwrap_or(4 * 1024 * 1024).max(1);
     let mut received = state.received;
     let mut file = tokio::fs::File::open(&item.path).await?;
@@ -312,12 +312,12 @@ async fn upload_file(
             Err(e) => return Err(e),
         }
         if stalls > 3 {
-            return Err(SyncError::BadResponse("o upload não avança".into()));
+            return Err(SyncError::BadResponse("the upload is not advancing".into()));
         }
     }
     let done = client.complete_upload(project, &upload).await?;
     if !done.complete {
-        return Err(SyncError::BadResponse("upload não concluído".into()));
+        return Err(SyncError::BadResponse("upload not finished".into()));
     }
     Ok(true)
 }
@@ -344,9 +344,9 @@ async fn pull_all(
             Ok(p) => p,
             Err(e) if e.code() == Some("cursorExpired") && since.is_some() => {
                 // Cursor velho demais: recomeça do zero. Registros com alteração pendente ficam.
-                report
-                    .problems
-                    .push("o cursor expirou no servidor; o projeto foi relido inteiro".into());
+                report.problems.push(
+                    "the cursor expired on the server; the whole project was read again".into(),
+                );
                 since = None;
                 continue;
             }
@@ -370,7 +370,7 @@ async fn pull_all(
     let broken = pull.finish().await?;
     if !broken.is_empty() {
         report.problems.push(format!(
-            "referências que o servidor não mandou em: {}",
+            "references the server did not send in: {}",
             broken.join(", ")
         ));
     }
@@ -404,7 +404,7 @@ async fn download_missing(
         } else {
             // Hash diferente (arquivo parcial estragado): na próxima vez baixa do zero.
             report.problems.push(format!(
-                "PDF {} chegou diferente do esperado",
+                "PDF {} arrived different from expected",
                 &pdf.sha256[..12]
             ));
         }
@@ -433,7 +433,7 @@ pub async fn link_project(
     let result = async {
         if store.sync_link().await?.is_some() {
             return Err(SyncError::Other(
-                "o projeto já está vinculado a um servidor".into(),
+                "the project is already linked to a server".into(),
             ));
         }
         progress(Stage::Connecting);
@@ -445,7 +445,7 @@ pub async fn link_project(
             .await
             .map_err(|e| match e.code() {
                 Some("projectExists") => SyncError::Other(
-                    "este projeto já existe no servidor: baixe-o de lá em vez de enviar".into(),
+                    "this project already exists on the server: download it from there instead of sending it".into(),
                 ),
                 _ => e,
             })?;

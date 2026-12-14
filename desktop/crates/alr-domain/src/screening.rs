@@ -133,25 +133,25 @@ pub struct ScreeningInput {
 #[derive(Debug, Clone, PartialEq, Eq, Error, Serialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum ScreeningError {
-    #[error("a triagem precisa de um nome")]
+    #[error("the screening needs a name")]
     NameRequired,
-    #[error("a triagem por IA precisa de um modelo")]
+    #[error("the AI screening needs a model")]
     ModelRequired,
-    #[error("a triagem por IA precisa de um template")]
+    #[error("the AI screening needs a template")]
     TemplateRequired,
-    #[error("a temperatura vai de 0 a 2")]
+    #[error("the temperature goes from 0 to 2")]
     InvalidTemperature,
-    #[error("data inválida")]
+    #[error("invalid date")]
     InvalidDate,
-    #[error("o template precisa ser um template desta fase da seleção, do projeto")]
+    #[error("the template must be one of the project's templates for this selection phase")]
     InvalidTemplate,
-    #[error("sorteie a amostra da calibração antes de criar uma triagem da amostra")]
+    #[error("draw the calibration sample before creating a screening of the sample")]
     SampleRequired,
-    #[error("o resto só é triado ao aplicar uma configuração aprovada na calibração")]
+    #[error("the remaining studies are only screened by applying a configuration approved in the calibration")]
     RestNotAllowed,
-    #[error("o arquivo não é uma triagem exportada pelo AI LitReview: {detail}")]
+    #[error("the file is not a screening exported by IAra-slr: {detail}")]
     InvalidFile { detail: String },
-    #[error("o modelo não aceita o esforço de raciocínio {effort:?}")]
+    #[error("the model does not accept the reasoning effort {effort:?}")]
     EffortNotAccepted {
         effort: ReasoningEffort,
         accepted: Vec<ReasoningEffort>,
@@ -311,19 +311,19 @@ fn status_from_object(json: &Value) -> Option<bool> {
 }
 
 static BALANCED_OBJECT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}").expect("regex do objeto JSON")
+    Regex::new(r"(?s)\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}").expect("JSON object regex")
 });
 static STATUS_NUMBER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?s)"status"\s*:\s*(\d+)"#).expect("regex do status"));
+    LazyLock::new(|| Regex::new(r#"(?s)"status"\s*:\s*(\d+)"#).expect("status regex"));
 static CODE_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)```(?:json)?\s*(\{[\s\S]*?\})\s*```").expect("regex do bloco de código")
+    Regex::new(r"(?s)```(?:json)?\s*(\{[\s\S]*?\})\s*```").expect("code block regex")
 });
 static GREEDY_OBJECT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)\{[\s\S]*\}").expect("regex do objeto"));
+    LazyLock::new(|| Regex::new(r"(?s)\{[\s\S]*\}").expect("object regex"));
 static LINE_COMMENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)//.*$").expect("regex do comentário de linha"));
+    LazyLock::new(|| Regex::new(r"(?m)//.*$").expect("line comment regex"));
 static BLOCK_COMMENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"/\*[\s\S]*?\*/").expect("regex do comentário de bloco"));
+    LazyLock::new(|| Regex::new(r"/\*[\s\S]*?\*/").expect("block comment regex"));
 
 /// Decisão de uma resposta do OpenRouter: o primeiro objeto JSON (até dois níveis) do texto.
 pub fn openrouter_status(content: &str) -> Option<bool> {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sync-api.alr.invalid/v1/schemas/change.json",
-  "title": "Alterações enviadas (push) e recebidas (pull)",
+  "title": "Changes sent (push) and received (pull)",
   "$defs": {
     "entityName": {
       "enum": [
@@ -35,7 +35,7 @@
       ]
     },
     "pushChange": {
-      "description": "Uma alteração local enviada ao servidor. `fields` usa os nomes do contrato (snake_case).",
+      "description": "A local change sent to the server. `fields` uses the names of the contract (snake_case).",
       "type": "object",
       "required": [
         "entity",
@@ -61,7 +61,7 @@
           ]
         },
         "baseRev": {
-          "description": "Revisão do servidor em que a alteração se baseou; `null` só em insert.",
+          "description": "Server revision the change was based on; `null` only for insert.",
           "type": [
             "integer",
             "null"
@@ -72,14 +72,14 @@
           "type": "object"
         },
         "base": {
-          "description": "Só em update: o valor de cada campo de `fields` na revisão `baseRev` (fusão por campo).",
+          "description": "Only for update: the value of each field of `fields` at revision `baseRev` (field-by-field merge).",
           "type": "object"
         },
         "changedAt": {
           "$ref": "common.json#/$defs/timestamp"
         },
         "reviewerUuid": {
-          "description": "Revisor que fez a alteração (vira `updatedBy`).",
+          "description": "Reviewer who made the change (becomes `updatedBy`).",
           "$ref": "common.json#/$defs/uuid"
         }
       },
@@ -1208,7 +1208,7 @@
       ]
     },
     "record": {
-      "description": "Estado atual de um registro no servidor (pull, snapshot e respostas de conflito).",
+      "description": "Current state of a record on the server (pull, snapshot and conflict responses).",
       "type": "object",
       "required": [
         "entity",
@@ -1249,7 +1249,7 @@
           "type": "object"
         },
         "omitted": {
-          "description": "Campos não enviados por causa de `omit` (buscar em /records).",
+          "description": "Fields not sent because of `omit` (fetch them from /records).",
           "type": "array",
           "items": {
             "type": "string"

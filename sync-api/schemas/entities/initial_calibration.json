@@ -45,5 +45,5 @@
       ]
     }
   },
-  "description": "Calibração por amostra (uma por projeto)."
+  "description": "Sample calibration (one per project)."
 }

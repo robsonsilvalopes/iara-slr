@@ -1,12 +1,12 @@
 {
-  "$comment": "Entidades sincronizadas, na ordem de dependência (pais antes dos filhos). Ver README.md.",
+  "$comment": "Synced entities, in dependency order (parents before children). See README.md.",
   "schemaVersion": 1,
   "entities": [
     {
       "name": "reviewer",
       "order": 1,
       "desktopTable": "reviewers",
-      "webTable": "users (revisor ligado a uma conta)",
+      "webTable": "users (reviewer linked to an account)",
       "writer": "self",
       "schema": "schemas/entities/reviewer.json",
       "desktopColumns": {
@@ -57,7 +57,7 @@
       "name": "template",
       "order": 7,
       "desktopTable": "templates",
-      "webTable": "templates (com project_id)",
+      "webTable": "templates (with project_id)",
       "writer": "owner",
       "schema": "schemas/entities/template.json"
     },

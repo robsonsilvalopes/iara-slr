@@ -73,11 +73,11 @@ pub struct SearchPage {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {
-    #[error("a string de busca está vazia")]
+    #[error("the search string is empty")]
     EmptyQuery,
-    #[error("esta API só pagina os primeiros {max} resultados; refine a string")]
+    #[error("this API only pages through the first {max} results; refine the string")]
     PastLimit { max: u32 },
-    #[error("{} precisa de uma chave de API", .0.label())]
+    #[error("{} needs an API key", .0.label())]
     KeyRequired(ApiSource),
     #[error("{}: a API recusou a busca (HTTP {status}){}", api.label(), detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default())]
     Refused {
@@ -85,11 +85,11 @@ pub enum SearchError {
         status: u16,
         detail: Option<String>,
     },
-    #[error("não foi possível falar com {host} (tempo esgotado ou erro de rede)")]
+    #[error("could not reach {host} (timeout or network error)")]
     Network { host: String },
-    #[error("{}: resposta ilegível", .0.label())]
+    #[error("{}: unreadable answer", .0.label())]
     Unreadable(ApiSource),
-    #[error("não foi possível preparar o cliente HTTP: {0}")]
+    #[error("could not prepare the HTTP client: {0}")]
     Client(String),
 }
 

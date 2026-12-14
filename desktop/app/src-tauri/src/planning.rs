@@ -235,7 +235,7 @@ pub async fn copyable_templates(
                     }
                 }))
             }
-            Err(e) => tracing::warn!(path = %path.display(), error = %e, "templates não lidos"),
+            Err(e) => tracing::warn!(path = %path.display(), error = %e, "templates not read"),
         }
     }
     out.sort_by(|a, b| {
@@ -263,7 +263,7 @@ pub async fn copy_template(
     if canonical(&source) == canonical(store.root()) {
         return Err(CommandError::new(
             "notFound",
-            "o template já é deste projeto",
+            "the template already belongs to this project",
         ));
     }
     store.copy_template_from(&source, &uuid).await?;
@@ -342,7 +342,7 @@ pub async fn export_planning(
     path: String,
 ) -> CommandResult<String> {
     if sections.is_empty() {
-        return Err(CommandError::new("noSections", "escolha ao menos um item"));
+        return Err(CommandError::new("noSections", "choose at least one item"));
     }
     let guard = state.project.lock().await;
     let doc = store_of(&guard)?.export_planning(&sections).await?;
@@ -357,11 +357,11 @@ fn read_export(path: &str) -> CommandResult<Map<String, Value>> {
     if meta.len() > MAX_IMPORT_BYTES {
         return Err(CommandError::new(
             "fileTooLarge",
-            "o arquivo passa de 10 MB",
+            "the file is larger than 10 MB",
         ));
     }
     let text = std::fs::read_to_string(path)
-        .map_err(|_| CommandError::new("notAnExport", "o arquivo não é um JSON em UTF-8"))?;
+        .map_err(|_| CommandError::new("notAnExport", "the file is not UTF-8 JSON"))?;
     Ok(
         exchange::parse(text.trim_start_matches('\u{feff}'))
             .map_err(alr_store::StoreError::from)?,
@@ -387,7 +387,7 @@ pub async fn import_planning(
     sections: Vec<Section>,
 ) -> CommandResult<ImportResult> {
     if sections.is_empty() {
-        return Err(CommandError::new("noSections", "escolha ao menos um item"));
+        return Err(CommandError::new("noSections", "choose at least one item"));
     }
     let data = read_export(&path)?;
     let guard = state.project.lock().await;
@@ -421,7 +421,7 @@ pub async fn create_project_from_export(
     if !parent.is_dir() {
         return Err(CommandError::new(
             "parentMissing",
-            "a pasta escolhida não existe",
+            "the chosen folder does not exist",
         ));
     }
     let store = ProjectStore::create(&parent, &name, state.actor()).await?;
@@ -432,7 +432,7 @@ pub async fn create_project_from_export(
             let root = store.root().to_path_buf();
             store.close().await;
             if let Err(err) = std::fs::remove_dir_all(&root) {
-                tracing::warn!(path = %root.display(), error = %err, "pasta não removida");
+                tracing::warn!(path = %root.display(), error = %err, "folder not removed");
             }
             return Err(e.into());
         }

@@ -102,7 +102,7 @@ impl Runner for OpenAccessRunner {
             let study = task
                 .target
                 .clone()
-                .ok_or_else(|| Failure::permanent("tarefa de PDF sem estudo"))?;
+                .ok_or_else(|| Failure::permanent("PDF task without a study"))?;
             let skipped = |reason: &str| {
                 result(&PdfSearchResult::Skipped {
                     reason: reason.into(),

@@ -398,7 +398,7 @@ pub async fn screening_export_path(
         }
         ("initialIncluded", _) => format!("initial_selection_{}.xlsx", stamp()),
         ("finalIncluded", _) => format!("final_selection_{}.xlsx", stamp()),
-        _ => return Err(CommandError::new("notFound", "tipo de exportação")),
+        _ => return Err(CommandError::new("notFound", "export type")),
     };
     Ok(store.root().join("exports").join(name))
 }

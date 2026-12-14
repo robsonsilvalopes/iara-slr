@@ -65,7 +65,7 @@ impl Runner for ChatRunner {
         let endpoints = Arc::clone(&self.endpoints);
         Box::pin(async move {
             let payload: ChatPayload = serde_json::from_value(task.payload)
-                .map_err(|e| Failure::permanent(format!("tarefa de chat inválida: {e}")))?;
+                .map_err(|e| Failure::permanent(format!("invalid chat task: {e}")))?;
             let endpoint = endpoints(payload.provider)?;
             let response = client.chat(&endpoint, &payload.request).await?;
             serde_json::to_value(&response).map_err(|e| Failure::permanent(e.to_string()))

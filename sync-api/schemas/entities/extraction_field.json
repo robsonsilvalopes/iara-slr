@@ -5,14 +5,14 @@
   "type": "object",
   "properties": {
     "custom_id": {
-      "description": "Código legível (`ED1`).",
+      "description": "Readable code (`ED1`).",
       "type": "string"
     },
     "name": {
       "type": "string"
     },
     "value": {
-      "description": "O que responder; vai para o prompt.",
+      "description": "What to answer; goes into the prompt.",
       "type": [
         "string",
         "null"

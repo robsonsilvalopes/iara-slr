@@ -65,7 +65,7 @@ pub async fn report_export_path(
         "flowPng" => ("prisma-flow", "png"),
         "checklist" => ("prisma-checklist", "xlsx"),
         "report" => ("report", "html"),
-        _ => return Err(CommandError::new("io", "tipo de exportação desconhecido")),
+        _ => return Err(CommandError::new("io", "unknown export type")),
     };
     Ok(store
         .root()
@@ -132,7 +132,7 @@ pub async fn write_export_file(path: PathBuf, contents: Vec<u8>) -> CommandResul
         .unwrap_or("")
         .to_ascii_lowercase();
     if !matches!(ext.as_str(), "png" | "html" | "htm" | "svg") {
-        return Err(CommandError::new("io", "tipo de arquivo não permitido"));
+        return Err(CommandError::new("io", "file type not allowed"));
     }
     tokio::fs::write(&path, contents).await.map_err(io)
 }

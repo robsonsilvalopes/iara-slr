@@ -118,23 +118,23 @@ pub struct StudyInput {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum StudyError {
-    #[error("o título é obrigatório")]
+    #[error("the title is required")]
     NameRequired,
-    #[error("o título passa de 255 caracteres")]
+    #[error("the title is longer than 255 characters")]
     NameTooLong,
-    #[error("o código passa de 30 caracteres")]
+    #[error("the code is longer than 30 characters")]
     CustomIdTooLong,
     #[error("o ano precisa estar entre 1900 e 2100")]
     InvalidYear,
-    #[error("o DOI passa de 255 caracteres")]
+    #[error("the DOI is longer than 255 characters")]
     DoiTooLong,
-    #[error("o tipo de documento passa de 255 caracteres")]
+    #[error("the document type is longer than 255 characters")]
     DocumentTypeTooLong,
-    #[error("o periódico ou evento passa de 255 caracteres")]
+    #[error("the journal or venue is longer than 255 characters")]
     JournalTooLong,
-    #[error("o link precisa ser um endereço completo (https://...)")]
+    #[error("the link must be a full address (https://...)")]
     InvalidLink,
-    #[error("o link passa de 500 caracteres")]
+    #[error("the link is longer than 500 characters")]
     LinkTooLong,
 }
 
@@ -510,10 +510,10 @@ pub fn title_key(title: &str) -> String {
 }
 
 static DOI_PREFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-    regex::Regex::new(r"(?i)^(https?://(dx\.)?doi\.org/|doi:\s*)").expect("regex do prefixo do DOI")
+    regex::Regex::new(r"(?i)^(https?://(dx\.)?doi\.org/|doi:\s*)").expect("DOI prefix regex")
 });
 static BARE_DOI: std::sync::LazyLock<regex::Regex> =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"^10\.\d{4,9}/\S+$").expect("regex do DOI"));
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^10\.\d{4,9}/\S+$").expect("DOI regex"));
 
 /// O DOI puro ("10.xxxx/yyy") de um campo DOI, ou `None` quando o campo não tem um DOI
 /// (`OpenAccessPdf::normalizeDoi` da web).

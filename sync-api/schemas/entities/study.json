@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "custom_id": {
-      "description": "Código legível (`S12`). Provisório até o servidor confirmar.",
+      "description": "Readable code (`S12`). Provisional until the server confirms it.",
       "type": "string"
     },
     "name": {
@@ -132,11 +132,11 @@
       "$ref": "../common.json#/$defs/status"
     },
     "pdf_sha256": {
-      "description": "SHA-256 do PDF (minúsculas). O arquivo é enviado antes por `/files`.",
+      "description": "SHA-256 of the PDF (lowercase). The file is uploaded first, through `/uploads`.",
       "$ref": "../common.json#/$defs/nullableSha256"
     },
     "pdf_size": {
-      "description": "Tamanho do PDF em bytes.",
+      "description": "PDF size in bytes.",
       "type": [
         "integer",
         "null"
@@ -153,5 +153,5 @@
       ]
     }
   },
-  "description": "Estudo. O caminho do PDF e o Markdown são de cada computador; o PDF viaja pelo hash."
+  "description": "Study. The PDF path and the Markdown belong to each computer; the PDF travels by hash."
 }

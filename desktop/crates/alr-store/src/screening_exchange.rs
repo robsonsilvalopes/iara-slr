@@ -162,7 +162,7 @@ pub fn parse_screening_file(text: &str) -> Result<ScreeningFile, ScreeningError>
     }
     if file.version > SCREENING_FILE_VERSION {
         return Err(ScreeningError::InvalidFile {
-            detail: format!("versão {} (atualize o programa)", file.version),
+            detail: format!("version {} (update the app)", file.version),
         });
     }
     Ok(file)

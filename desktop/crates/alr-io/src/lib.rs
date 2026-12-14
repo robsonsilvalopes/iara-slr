@@ -8,15 +8,15 @@ use rust_xlsxwriter::{Color, Format, FormatAlign, Workbook};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IoError {
-    #[error("erro de arquivo: {0}")]
+    #[error("file error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("a planilha não pôde ser lida: {0}")]
+    #[error("the spreadsheet could not be read: {0}")]
     Spreadsheet(String),
-    #[error("a planilha não tem nenhuma aba")]
+    #[error("the spreadsheet has no sheets")]
     EmptyWorkbook,
-    #[error("formato de arquivo não suportado")]
+    #[error("unsupported file format")]
     UnsupportedFormat,
-    #[error("a planilha não pôde ser gravada: {0}")]
+    #[error("the spreadsheet could not be saved: {0}")]
     Xlsx(String),
 }
 

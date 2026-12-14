@@ -66,11 +66,11 @@
       "$ref": "../common.json#/$defs/nullableDate"
     },
     "prisma_flow": {
-      "description": "`{\"numbers\":{...},\"reasons_text\":\"\"}`, como na web.",
+      "description": "`{\"numbers\":{...},\"reasons_text\":\"\"}`, as in the web app.",
       "$ref": "../common.json#/$defs/nullableJson"
     },
     "prisma_checklist": {
-      "description": "`{\"<item>\":{\"status\",\"location\",\"notes\"}}`, como na web.",
+      "description": "`{\"<item>\":{\"status\",\"location\",\"notes\"}}`, as in the web app.",
       "$ref": "../common.json#/$defs/nullableJson"
     }
   },
@@ -85,5 +85,5 @@
       ]
     }
   },
-  "description": "O projeto. O uuid do registro é o uuid do projeto na URL."
+  "description": "The project. The uuid of the record is the project uuid in the URL."
 }

@@ -26,30 +26,27 @@ pub fn run() {
     let paths = match app_paths() {
         Some(p) => p,
         None => {
-            eprintln!("não foi possível determinar a pasta de configuração do usuário");
+            eprintln!("could not determine the user's configuration folder");
             std::process::exit(1);
         }
     };
     // O guard mantém o log em arquivo gravando até o fim do processo.
     let _log_guard = init_logging(&paths);
-    tracing::info!(
-        version = env!("CARGO_PKG_VERSION"),
-        "AI LitReview iniciando"
-    );
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "IAra-slr starting");
 
     let config = match ConfigStore::load(&paths.config_dir) {
         Ok(c) => c,
         Err(e) => {
-            tracing::error!(error = %e, "não foi possível carregar as configurações");
-            eprintln!("não foi possível carregar as configurações: {e}");
+            tracing::error!(error = %e, "could not load the settings");
+            eprintln!("could not load the settings: {e}");
             std::process::exit(1);
         }
     };
     let models = match ModelsStore::load(&paths.config_dir) {
         Ok(m) => m,
         Err(e) => {
-            tracing::error!(error = %e, "não foi possível carregar os modelos de IA");
-            eprintln!("não foi possível carregar os modelos de IA: {e}");
+            tracing::error!(error = %e, "could not load the AI models");
+            eprintln!("could not load the AI models: {e}");
             std::process::exit(1);
         }
     };
@@ -217,7 +214,7 @@ pub fn run() {
     let app = match app {
         Ok(app) => app,
         Err(e) => {
-            tracing::error!(error = %e, "falha ao iniciar a janela");
+            tracing::error!(error = %e, "failed to start the window");
             std::process::exit(1);
         }
     };
@@ -230,7 +227,7 @@ pub fn run() {
                 sync::sync_before_close(&state).await;
                 state.close_project().await;
             });
-            tracing::info!("AI LitReview encerrado");
+            tracing::info!("IAra-slr closed");
         }
     });
 }

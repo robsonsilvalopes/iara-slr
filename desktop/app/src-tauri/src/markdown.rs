@@ -65,7 +65,7 @@ pub struct MarkdownStatus {
 async fn status_of(queue: &MarkdownQueue, store: Option<&ProjectStore>) -> MarkdownStatus {
     let counts = match store {
         Some(store) => store.markdown_counts().await.unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "não foi possível contar os PDFs convertidos");
+            tracing::warn!(error = %e, "could not count the converted PDFs");
             MarkdownCounts::default()
         }),
         None => MarkdownCounts::default(),
@@ -84,7 +84,7 @@ async fn emit_status(app: &AppHandle) {
         status_of(&state.markdown, guard.as_ref()).await
     };
     if let Err(e) = app.emit(STATUS_EVENT, status) {
-        tracing::warn!(error = %e, "evento de conversão não enviado");
+        tracing::warn!(error = %e, "conversion event not sent");
     }
 }
 
@@ -120,7 +120,7 @@ fn load_converter(app: &AppHandle) -> Result<PdfConverter, String> {
     let candidates = library_candidates(app);
     let Some(path) = candidates.iter().find(|p| p.is_file()) else {
         return Err(format!(
-            "biblioteca do PDFium não encontrada em: {}",
+            "PDFium library not found in: {}",
             candidates
                 .iter()
                 .map(|p| p.display().to_string())
@@ -155,7 +155,7 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
                 Some(store) => match store.next_markdown_job().await {
                     Ok(job) => job.map(|job| (store.root().to_path_buf(), job)),
                     Err(e) => {
-                        tracing::warn!(error = %e, "fila de conversão indisponível");
+                        tracing::warn!(error = %e, "conversion queue unavailable");
                         None
                     }
                 },
@@ -179,7 +179,7 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
                 match loaded {
                     Ok(c) => Arc::clone(converter.insert(Arc::new(c))),
                     Err(message) => {
-                        tracing::error!(error = %message, "PDFium indisponível: conversão parada");
+                        tracing::error!(error = %message, "PDFium unavailable: conversion stopped");
                         let _ = state.markdown.unavailable.set(message);
                         return;
                     }
@@ -215,7 +215,7 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
         let outcome = match &result {
             Ok(markdown) => store.save_markdown(&job, markdown).await.map(|_| ()),
             Err((failure, detail)) => {
-                tracing::warn!(study = %job.custom_id, reason = failure.as_str(), "PDF sem Markdown");
+                tracing::warn!(study = %job.custom_id, reason = failure.as_str(), "PDF without Markdown");
                 store
                     .record_markdown_failure(&job, *failure, detail.as_deref())
                     .await
@@ -227,11 +227,11 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
                 study = %job.custom_id,
                 ms = started.elapsed().as_millis() as u64,
                 ok = result.is_ok(),
-                "conversão do PDF"
+                "PDF conversion"
             ),
             Err(e) => {
                 // Sem conseguir gravar, a fila andaria em círculo: para até o próximo aviso.
-                tracing::error!(error = %e, "resultado da conversão não gravado");
+                tracing::error!(error = %e, "conversion result not saved");
                 return;
             }
         }

@@ -314,7 +314,7 @@ async fn chat_tasks_call_the_model_and_wait_when_rate_limited() {
                 .unwrap()
                 .clone()
                 .map(|api_key| Endpoint::OpenRouter { api_key })
-                .ok_or_else(|| Failure::permanent("chave de API do OpenRouter não configurada")),
+                .ok_or_else(|| Failure::permanent("OpenRouter API key not set")),
             Provider::Ollama => Ok(Endpoint::Ollama {
                 url: "http://127.0.0.1:9".into(),
             }),
@@ -360,6 +360,6 @@ async fn chat_tasks_call_the_model_and_wait_when_rate_limited() {
     let c = until(executor.store(), "g", |c| c.failed == 1).await;
     assert_eq!(c.done, 1);
     let group = executor.store().group("g").await.unwrap().unwrap();
-    assert!(group.last_error.unwrap().contains("chave"));
+    assert!(group.last_error.unwrap().contains("API key"));
     executor.shutdown().await;
 }

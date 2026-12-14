@@ -11,7 +11,7 @@
       "$ref": "../common.json#/$defs/uuid"
     },
     "position": {
-      "description": "Ordem no sorteio (1 = primeiro).",
+      "description": "Position in the draw (1 = first).",
       "type": "integer"
     }
   },

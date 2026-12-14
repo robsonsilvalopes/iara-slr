@@ -540,7 +540,7 @@ pub(crate) fn remove_file(root: &Path, relative: Option<&str>) {
         let path = root.join(rel);
         if let Err(e) = std::fs::remove_file(&path) {
             if e.kind() != std::io::ErrorKind::NotFound {
-                tracing::warn!(path = %path.display(), error = %e, "arquivo antigo não removido");
+                tracing::warn!(path = %path.display(), error = %e, "old file not removed");
             }
         }
     }

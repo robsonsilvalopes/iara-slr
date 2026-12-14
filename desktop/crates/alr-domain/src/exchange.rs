@@ -88,9 +88,9 @@ impl Section {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ExchangeError {
-    #[error("o arquivo não é uma exportação de projeto do AI LitReview")]
+    #[error("the file is not an IAra-slr project export")]
     NotAnExport,
-    #[error("o arquivo não tem nenhuma das seções escolhidas")]
+    #[error("the file has none of the chosen sections")]
     NothingToImport,
 }
 

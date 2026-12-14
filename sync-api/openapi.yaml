@@ -1,17 +1,17 @@
 openapi: 3.1.0
 info:
-  title: AI LitReview — API de sincronização
+  title: IAra-slr — Sync API
   version: "1.0"
-  summary: Sincronização entre o AI LitReview desktop e a versão web (Laravel).
+  summary: Sync between the IAra-slr desktop app and the web version (Laravel).
   description: |
-    Contrato da sincronização (seção 3.7 do PLANO_IMPLEMENTACAO.md). As regras que não cabem
-    no OpenAPI (fusão por campo, quem altera o quê, ordem das operações, compactação da
-    outbox) estão em `README.md`. Os corpos são descritos pelos JSON Schemas de `schemas/`.
+    Sync contract (section 3.7 of PLANO_IMPLEMENTACAO.md). The rules that do not fit in
+    OpenAPI (field-by-field merge, who can change what, order of the operations, outbox
+    compaction) are in `README.md`. The bodies are described by the JSON Schemas in `schemas/`.
 
-    Todas as requisições levam:
-    - `Authorization: Bearer <token>` (OAuth 2, escopo `sync`);
-    - `ALR-Client-Id`: uuid da instalação do desktop (aparece em `executor` e na lista de dispositivos);
-    - `ALR-Schema-Version`: a `schemaVersion` de `entities.json` que o cliente fala.
+    Every request carries:
+    - `Authorization: Bearer <token>` (OAuth 2, scope `sync`);
+    - `ALR-Client-Id`: uuid of the desktop installation (appears in `executor` and in the list of devices);
+    - `ALR-Schema-Version`: the `schemaVersion` of `entities.json` that the client speaks.
   license:
     name: MIT
     identifier: MIT
@@ -20,24 +20,24 @@ servers:
     variables:
       base:
         default: https://example.org
-        description: Endereço da instalação da web, configurado no desktop.
+        description: Address of the web installation, configured in the desktop app.
 
 security:
   - oauth: [sync]
 
 tags:
-  - name: conta
-  - name: projetos
-  - name: alterações
-  - name: arquivos
+  - name: account
+  - name: projects
+  - name: changes
+  - name: files
 
 paths:
   /meta:
     get:
-      tags: [conta]
+      tags: [account]
       operationId: getMeta
-      summary: Versão da API, limites e a conta do token.
-      description: Primeira chamada de cada sincronização. Não exige `ALR-Schema-Version`.
+      summary: API version, limits and the account of the token.
+      description: First call of each sync. Does not require `ALR-Schema-Version`.
       parameters:
         - $ref: "#/components/parameters/ClientId"
       responses:
@@ -50,9 +50,9 @@ paths:
 
   /projects:
     get:
-      tags: [projetos]
+      tags: [projects]
       operationId: listProjects
-      summary: Projetos em que a conta é dona ou colaboradora (para "Baixar projeto do servidor").
+      summary: Projects the account owns or collaborates on (for "Download project from the server").
       parameters:
         - $ref: "#/components/parameters/ClientId"
         - $ref: "#/components/parameters/SchemaVersion"
@@ -65,13 +65,14 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
     post:
-      tags: [projetos]
+      tags: [projects]
       operationId: createProject
-      summary: Envia um projeto local ao servidor (vincular projeto existente).
+      summary: Sends a local project to the server (link an existing project).
       description: |
-        Cria o projeto com o uuid local, a conta do token como dona e os revisores indicados
-        ligados a ela. O resto do projeto sobe depois por `POST /projects/{project}/changes`,
-        com todos os registros como `insert`. `409 projectExists` se o uuid já existe.
+        Creates the project with the local uuid, the account of the token as the owner and the
+        given reviewers linked to it. The rest of the project then goes up through
+        `POST /projects/{project}/changes`, with every record as an `insert`.
+        `409 projectExists` if the uuid already exists.
       parameters:
         - $ref: "#/components/parameters/ClientId"
         - $ref: "#/components/parameters/SchemaVersion"
@@ -82,7 +83,7 @@ paths:
             schema: { $ref: "schemas/api.json#/$defs/createProject" }
       responses:
         "201":
-          description: Criado.
+          description: Created.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/createdProject" }
@@ -95,10 +96,10 @@ paths:
       - $ref: "#/components/parameters/ClientId"
       - $ref: "#/components/parameters/SchemaVersion"
     get:
-      tags: [projetos]
+      tags: [projects]
       operationId: listMembers
-      summary: Dono e colaboradores, com os revisores ligados a cada conta.
-      description: Só leitura. Convidar e remover colaboradores continua na web.
+      summary: Owner and collaborators, with the reviewers linked to each account.
+      description: Read only. Inviting and removing collaborators stays in the web app.
       responses:
         "200":
           description: OK
@@ -114,14 +115,14 @@ paths:
       - $ref: "#/components/parameters/ClientId"
       - $ref: "#/components/parameters/SchemaVersion"
     post:
-      tags: [projetos]
+      tags: [projects]
       operationId: claimReviewers
-      summary: Liga revisores locais à conta do token.
+      summary: Links local reviewers to the account of the token.
       description: |
-        O desktop cria um revisor local (uuid próprio) antes de conhecer a conta. Ao vincular,
-        declara quais revisores são a conta: o servidor preenche `user_uuid` neles. Um revisor
-        já ligado a outra conta dá `409 reviewerClaimed`. Revisores que ainda não existem no
-        servidor precisam subir antes (insert de `reviewer`).
+        The desktop app creates a local reviewer (with its own uuid) before it knows the account.
+        When linking, it declares which reviewers are the account: the server fills in their
+        `user_uuid`. A reviewer already linked to another account gives `409 reviewerClaimed`.
+        Reviewers that do not exist on the server yet must be sent first (insert of `reviewer`).
       requestBody:
         required: true
         content:
@@ -129,7 +130,7 @@ paths:
             schema: { $ref: "schemas/api.json#/$defs/claimReviewers" }
       responses:
         "200":
-          description: Revisores como ficaram no servidor.
+          description: Reviewers as they are now on the server.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/claimedReviewers" }
@@ -142,15 +143,15 @@ paths:
       - $ref: "#/components/parameters/ClientId"
       - $ref: "#/components/parameters/SchemaVersion"
     get:
-      tags: [alterações]
+      tags: [changes]
       operationId: pullChanges
-      summary: Recebe (pull) ou clona.
+      summary: Receives changes (pull) or clones.
       description: |
-        Devolve o estado atual de cada registro alterado depois de `since`, em ordem crescente
-        de `rev`, com as lápides (`deleted: true`). Sem `since`, é o clone: todos os registros
-        vivos, sem lápides. Repita com o `cursor` devolvido enquanto `hasMore` for true; o
-        último `cursor` é o que o cliente guarda. Um registro alterado durante a paginação
-        reaparece numa página seguinte, com o `rev` novo.
+        Returns the current state of each record changed after `since`, in ascending order of
+        `rev`, with the tombstones (`deleted: true`). Without `since` it is a clone: every live
+        record, without tombstones. Repeat with the returned `cursor` while `hasMore` is true;
+        the last `cursor` is the one the client keeps. A record changed during pagination
+        appears again on a later page, with the new `rev`.
       parameters:
         - name: since
           in: query
@@ -159,12 +160,12 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Registros por página (até `limits.maxPageSize`).
+          description: Records per page (up to `limits.maxPageSize`).
           schema: { type: integer, minimum: 1 }
         - name: omit
           in: query
           required: false
-          description: "`aiIo` deixa de fora `input_ai` e `output_ai` (listados em `omitted`)."
+          description: "`aiIo` leaves out `input_ai` and `output_ai` (listed in `omitted`)."
           schema: { enum: [aiIo] }
       responses:
         "200":
@@ -175,19 +176,20 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409":
-          description: "`incompatibleVersion`, ou `cursorExpired` (o cliente refaz o clone)."
+          description: "`incompatibleVersion`, or `cursorExpired` (the client clones again)."
           content:
             application/problem+json:
               schema: { $ref: "schemas/api.json#/$defs/problem" }
     post:
-      tags: [alterações]
+      tags: [changes]
       operationId: pushChanges
-      summary: Envia (push) um lote da outbox.
+      summary: Sends (push) a batch of the outbox.
       description: |
-        Aplica as alterações na ordem do lote, numa transação por alteração (uma recusada não
-        impede as outras). O resultado vem por alteração, na mesma ordem. O mesmo `batchId`
-        devolve a resposta guardada sem aplicar de novo; o mesmo `batchId` com outro conteúdo
-        dá `409 batchIdReused`. O servidor guarda as respostas por pelo menos 7 dias.
+        Applies the changes in the order of the batch, with one transaction per change (a refused
+        one does not stop the others). There is one result per change, in the same order. The same
+        `batchId` returns the stored response without applying it again; the same `batchId` with
+        different content gives `409 batchIdReused`. The server keeps the responses for at least
+        7 days.
       requestBody:
         required: true
         content:
@@ -195,7 +197,7 @@ paths:
             schema: { $ref: "schemas/api.json#/$defs/pushRequest" }
       responses:
         "200":
-          description: Resultado por alteração.
+          description: One result per change.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/pushResponse" }
@@ -219,9 +221,9 @@ paths:
         required: true
         schema: { $ref: "schemas/common.json#/$defs/uuid" }
     get:
-      tags: [alterações]
+      tags: [changes]
       operationId: getRecord
-      summary: Um registro completo (ex.: buscar `input_ai`/`output_ai` omitidos no pull).
+      summary: A complete record (e.g. to fetch the `input_ai`/`output_ai` omitted from the pull).
       responses:
         "200":
           description: OK
@@ -239,16 +241,16 @@ paths:
         required: true
         schema: { $ref: "schemas/common.json#/$defs/sha256" }
     head:
-      tags: [arquivos]
+      tags: [files]
       operationId: headFile
-      summary: O servidor tem o arquivo? (200 ou 404, com `Content-Length`).
+      summary: Does the server have the file? (200 or 404, with `Content-Length`).
       responses:
-        "200": { description: Existe. }
-        "404": { description: Não existe. }
+        "200": { description: It exists. }
+        "404": { description: It does not exist. }
     get:
-      tags: [arquivos]
+      tags: [files]
       operationId: getFile
-      summary: Baixa o arquivo; aceita `Range` para retomar.
+      summary: Downloads the file; accepts `Range` to resume.
       parameters:
         - name: Range
           in: header
@@ -256,11 +258,11 @@ paths:
           schema: { type: string, example: "bytes=1048576-" }
       responses:
         "200":
-          description: Arquivo inteiro.
+          description: Whole file.
           content:
             application/pdf: {}
         "206":
-          description: Parte pedida em `Range`.
+          description: Part requested in `Range`.
           content:
             application/pdf: {}
         "404": { $ref: "#/components/responses/Problem" }
@@ -270,14 +272,14 @@ paths:
       - $ref: "#/components/parameters/Project"
       - $ref: "#/components/parameters/ClientId"
     post:
-      tags: [arquivos]
+      tags: [files]
       operationId: startUpload
-      summary: Abre (ou retoma) o upload de um arquivo pelo hash.
+      summary: Opens (or resumes) the upload of a file by its hash.
       description: |
-        Se o arquivo já existe no projeto, responde 200 com `complete: true`. Se já há um upload
-        aberto do mesmo hash, devolve o mesmo `uploadId` e quanto já chegou. O arquivo precisa
-        estar completo antes do push da alteração que o referencia (`pdf_sha256`); senão o
-        resultado é `invalid` com `missingFile`.
+        If the file already exists in the project, answers 200 with `complete: true`. If there is
+        already an open upload of the same hash, returns the same `uploadId` and how much has
+        arrived. The file must be complete before the push of the change that references it
+        (`pdf_sha256`); otherwise the result is `invalid` with `missingFile`.
       requestBody:
         required: true
         content:
@@ -285,12 +287,12 @@ paths:
             schema: { $ref: "schemas/api.json#/$defs/startUpload" }
       responses:
         "200":
-          description: Já existe, ou upload em andamento.
+          description: Already exists, or upload in progress.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/upload" }
         "201":
-          description: Upload aberto.
+          description: Upload opened.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/upload" }
@@ -305,9 +307,9 @@ paths:
         required: true
         schema: { $ref: "schemas/common.json#/$defs/uuid" }
     get:
-      tags: [arquivos]
+      tags: [files]
       operationId: getUpload
-      summary: Quanto já chegou (para retomar).
+      summary: How much has arrived (to resume).
       responses:
         "200":
           description: OK
@@ -316,12 +318,12 @@ paths:
               schema: { $ref: "schemas/api.json#/$defs/upload" }
         "404": { $ref: "#/components/responses/Problem" }
     put:
-      tags: [arquivos]
+      tags: [files]
       operationId: putChunk
-      summary: Envia uma parte, sempre a partir de `received`.
+      summary: Sends a chunk, always starting from `received`.
       description: |
-        `Content-Range: bytes <início>-<fim>/<total>`, com até `chunkBytes` por parte. Início
-        diferente de `received` dá `409 uploadOffset` (com `received` no corpo do erro).
+        `Content-Range: bytes <start>-<end>/<total>`, with up to `chunkBytes` per chunk. A start
+        different from `received` gives `409 uploadOffset` (with `received` in the error body).
       parameters:
         - name: Content-Range
           in: header
@@ -333,7 +335,7 @@ paths:
           application/octet-stream: {}
       responses:
         "200":
-          description: Parte gravada.
+          description: Chunk stored.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/upload" }
@@ -349,18 +351,18 @@ paths:
         required: true
         schema: { $ref: "schemas/common.json#/$defs/uuid" }
     post:
-      tags: [arquivos]
+      tags: [files]
       operationId: completeUpload
-      summary: Fecha o upload; o servidor confere o SHA-256.
+      summary: Closes the upload; the server checks the SHA-256.
       responses:
         "200":
-          description: Arquivo guardado.
+          description: File stored.
           content:
             application/json:
               schema: { $ref: "schemas/api.json#/$defs/upload" }
         "409": { $ref: "#/components/responses/Problem" }
         "422":
-          description: "`hashMismatch`: o upload é descartado."
+          description: "`hashMismatch`: the upload is discarded."
           content:
             application/problem+json:
               schema: { $ref: "schemas/api.json#/$defs/problem" }
@@ -370,16 +372,16 @@ components:
     oauth:
       type: oauth2
       description: |
-        Authorization Code com PKCE (S256), cliente público, redirecionamento para
-        `http://127.0.0.1:<porta>/callback` com qualquer porta (RFC 8252). Tokens de renovação.
-        Revogar o token desconecta o dispositivo.
+        Authorization Code with PKCE (S256), public client, redirect to
+        `http://127.0.0.1:<port>/callback` with any port (RFC 8252). Refresh tokens.
+        Revoking the token disconnects the device.
       flows:
         authorizationCode:
           authorizationUrl: /oauth/authorize
           tokenUrl: /oauth/token
           refreshUrl: /oauth/token
           scopes:
-            sync: Ler e alterar, pela sincronização, os projetos a que a conta tem acesso.
+            sync: Read and change, through the sync, the projects the account has access to.
 
   parameters:
     Project:
@@ -391,23 +393,23 @@ components:
       name: ALR-Client-Id
       in: header
       required: true
-      description: uuid da instalação do desktop, gerado uma vez e guardado nas configurações.
+      description: uuid of the desktop installation, generated once and kept in the settings.
       schema: { $ref: "schemas/common.json#/$defs/uuid" }
     SchemaVersion:
       name: ALR-Schema-Version
       in: header
       required: true
-      description: Versão do esquema de entidades (`entities.json`). Fora de `schemaVersions` → `409 incompatibleVersion`.
+      description: Version of the entity schema (`entities.json`). Not in `schemaVersions` → `409 incompatibleVersion`.
       schema: { type: integer, minimum: 1 }
 
   responses:
     Problem:
-      description: Erro (RFC 9457).
+      description: Error (RFC 9457).
       content:
         application/problem+json:
           schema: { $ref: "schemas/api.json#/$defs/problem" }
     RateLimited:
-      description: "`rateLimited`: tentar de novo depois de `Retry-After` segundos."
+      description: "`rateLimited`: try again after `Retry-After` seconds."
       headers:
         Retry-After:
           schema: { type: integer }

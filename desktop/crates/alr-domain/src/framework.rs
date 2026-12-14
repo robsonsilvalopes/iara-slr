@@ -383,15 +383,15 @@ pub struct FrameworkInput {
 pub enum FrameworkError {
     #[error("framework desconhecido")]
     UnknownFramework,
-    #[error("o framework aceita no máximo 12 elementos")]
+    #[error("the framework accepts at most 12 elements")]
     TooManyElements,
-    #[error("data inválida (use AAAA-MM-DD)")]
+    #[error("invalid date (use YYYY-MM-DD)")]
     InvalidDate,
-    #[error("informe a data inicial do intervalo da busca")]
+    #[error("enter the start date of the search range")]
     DateFromRequired,
-    #[error("informe a data final do intervalo da busca")]
+    #[error("enter the end date of the search range")]
     DateToRequired,
-    #[error("a data final deve ser igual ou posterior à inicial")]
+    #[error("the end date must be the same as or after the start date")]
     DateOrder,
 }
 

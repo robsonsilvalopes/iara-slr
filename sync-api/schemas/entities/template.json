@@ -31,5 +31,5 @@
       ]
     }
   },
-  "description": "Template de prompt do projeto. Templates sem projeto na web não sincronizam."
+  "description": "Prompt template of the project. Web templates without a project are not synced."
 }

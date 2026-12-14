@@ -67,15 +67,15 @@ pub struct NumberedInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PlanningError {
-    #[error("o texto é obrigatório")]
+    #[error("the text is required")]
     TextRequired,
-    #[error("o código passa de 30 caracteres")]
+    #[error("the code is longer than 30 characters")]
     CustomIdTooLong,
-    #[error("o nome da base é obrigatório")]
+    #[error("the database name is required")]
     DatabaseRequired,
-    #[error("o nome da base passa de 250 caracteres")]
+    #[error("the database name is longer than 250 characters")]
     DatabaseTooLong,
-    #[error("a string de busca é obrigatória")]
+    #[error("the search string is required")]
     StringRequired,
 }
 

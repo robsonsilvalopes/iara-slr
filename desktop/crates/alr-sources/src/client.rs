@@ -102,7 +102,7 @@ impl SearchClient {
         let mut attempt = 0;
         loop {
             let response = build(&self.http).send().await.map_err(|e| {
-                tracing::warn!(host = %host(url), error = %e.without_url(), "falha de rede na busca");
+                tracing::warn!(host = %host(url), error = %e.without_url(), "network failure in the search");
                 SearchError::Network { host: host(url) }
             })?;
             if response.status() != StatusCode::TOO_MANY_REQUESTS || attempt >= RATE_LIMIT_RETRIES {
@@ -117,7 +117,7 @@ impl SearchClient {
                 .map(Duration::from_secs)
                 .unwrap_or(Duration::from_secs(2))
                 .min(MAX_RETRY_WAIT);
-            tracing::info!(host = %host(url), ?wait, "limite de pedidos da API; tentando de novo");
+            tracing::info!(host = %host(url), ?wait, "API rate limit; trying again");
             tokio::time::sleep(wait).await;
         }
     }

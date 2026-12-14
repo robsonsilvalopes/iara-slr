@@ -64,7 +64,7 @@ impl RunRunner {
 
 fn payload(task: &Task) -> Result<RunPayload, Failure> {
     serde_json::from_value(task.payload.clone())
-        .map_err(|e| Failure::permanent(format!("tarefa inválida: {e}")))
+        .map_err(|e| Failure::permanent(format!("invalid task: {e}")))
 }
 
 fn store_failure(err: StoreError) -> Failure {
@@ -98,7 +98,7 @@ impl Runner for RunRunner {
                 }
                 RunPrepared::TextPending => {
                     return Err(Failure::temporary(
-                        "o texto do PDF ainda está sendo extraído",
+                        "the PDF text is still being extracted",
                         Some(TEXT_PENDING_WAIT),
                     ))
                 }
@@ -106,7 +106,7 @@ impl Runner for RunRunner {
             let provider = work
                 .kind
                 .provider()
-                .ok_or_else(|| Failure::permanent("execução humana não roda por IA"))?;
+                .ok_or_else(|| Failure::permanent("a human run is not processed by AI"))?;
             let endpoint = endpoints(provider)?;
             let request = ChatRequest {
                 model: work.model_id.clone(),
@@ -149,7 +149,7 @@ impl Runner for RunRunner {
             let prompt = jobs.prompt(&p.run, &p.study).await;
             let outcome = RunOutcome::failure(prompt, &message);
             if let Err(e) = jobs.save_failure(&p.run, &p.study, &outcome).await {
-                tracing::warn!(error = %e, "erro da execução não gravado no estudo");
+                tracing::warn!(error = %e, "run error not saved in the study");
             }
         })
     }

@@ -42,9 +42,9 @@ pub struct ProjectInfoUpdate {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValidationError {
-    #[error("o nome do projeto é obrigatório")]
+    #[error("the project name is required")]
     NameRequired,
-    #[error("o nome do projeto passa de {NAME_MAX_CHARS} caracteres")]
+    #[error("the project name is longer than {NAME_MAX_CHARS} characters")]
     NameTooLong,
 }
 

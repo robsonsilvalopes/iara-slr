@@ -83,27 +83,27 @@ impl CalibrationSettings {
 #[derive(Debug, Clone, PartialEq, Error, Serialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum CalibrationError {
-    #[error("a calibração por amostra está desligada nas informações do projeto")]
+    #[error("sample calibration is off in the project information")]
     Disabled,
-    #[error("não há estudos mantidos após os duplicados para sortear")]
+    #[error("there are no studies kept after the duplicates to draw from")]
     NoEligible,
-    #[error("a amostra já foi sorteada")]
+    #[error("the sample has already been drawn")]
     AlreadyDrawn,
-    #[error("a amostra ainda não foi sorteada")]
+    #[error("the sample has not been drawn yet")]
     NoSample,
-    #[error("apague antes as triagens da amostra e do resto")]
+    #[error("delete the screenings of the sample and of the remaining studies first")]
     HasScreenings,
-    #[error("a nova fração precisa ser maior que a atual")]
+    #[error("the new fraction must be larger than the current one")]
     FractionNotLarger { current: f64 },
-    #[error("esta triagem não é uma configuração de IA da amostra")]
+    #[error("this screening is not an AI configuration of the sample")]
     NotAConfig,
-    #[error("configuração limítrofe: confirme para aplicá-la ao resto")]
+    #[error("borderline configuration: confirm to apply it to the remaining studies")]
     BorderlineNeedsConfirmation,
-    #[error("só uma configuração aprovada pode ser aplicada ao resto")]
+    #[error("only an approved configuration can be applied to the remaining studies")]
     NotApproved { seal: Seal },
-    #[error("execuções repetidas só fazem sentido com temperatura acima de zero")]
+    #[error("repeated runs only make sense with a temperature above zero")]
     RepeatsNeedTemperature,
-    #[error("aplique uma configuração aprovada ao resto antes de consolidar")]
+    #[error("apply an approved configuration to the remaining studies before consolidating")]
     NothingToConsolidate,
 }
 

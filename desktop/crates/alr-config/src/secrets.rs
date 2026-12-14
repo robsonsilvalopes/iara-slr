@@ -49,11 +49,11 @@ impl SecretKey {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SecretError {
-    #[error("a chave está vazia")]
+    #[error("the key is empty")]
     Empty,
-    #[error("o cofre de senhas do sistema não está disponível: {0}")]
+    #[error("the system password vault is not available: {0}")]
     Unavailable(String),
-    #[error("erro no cofre de senhas do sistema: {0}")]
+    #[error("system password vault error: {0}")]
     Other(String),
 }
 

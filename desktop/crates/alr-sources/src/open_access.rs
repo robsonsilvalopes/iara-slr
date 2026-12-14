@@ -72,12 +72,12 @@ const PEER_REVIEWED_VERSIONS: &[&str] = &["publishedVersion", "acceptedVersion"]
 const CROSSREF_VERSIONS: &[&str] = &["vor", "am"];
 
 static PMCID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^(PMC)?\d+$").expect("regex do PMCID"));
+    LazyLock::new(|| Regex::new(r"(?i)^(PMC)?\d+$").expect("PMCID regex"));
 static CORE_OUTPUT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"/outputs/(\d+)$").expect("regex da saída do CORE"));
+    LazyLock::new(|| Regex::new(r"/outputs/(\d+)$").expect("CORE output regex"));
 static CORE_DOWNLOAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^https://api\.core\.ac\.uk/v3/outputs/(\d+)/download$")
-        .expect("regex do download do CORE")
+        .expect("CORE download regex")
 });
 static CITATION_PDF: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)<meta[^>]+name=["']citation_pdf_url["'][^>]+content=["']([^"']+)["']"#)

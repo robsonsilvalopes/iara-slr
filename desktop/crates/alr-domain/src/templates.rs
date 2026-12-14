@@ -111,11 +111,11 @@ pub struct TemplateInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TemplateError {
-    #[error("o nome do template é obrigatório")]
+    #[error("the template name is required")]
     NameRequired,
-    #[error("o nome do template passa de 255 caracteres")]
+    #[error("the template name is longer than 255 characters")]
     NameTooLong,
-    #[error("o texto do template é obrigatório")]
+    #[error("the template text is required")]
     TextRequired,
 }
 

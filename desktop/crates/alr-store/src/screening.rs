@@ -234,11 +234,11 @@ fn read_screening(row: &SqliteRow) -> Result<Screening, StoreError> {
     Ok(Screening {
         uuid: row.try_get(0)?,
         phase: ScreeningPhase::parse(&phase)
-            .ok_or_else(|| StoreError::Corrupt(format!("fase de triagem: {phase}")))?,
+            .ok_or_else(|| StoreError::Corrupt(format!("screening phase: {phase}")))?,
         number: row.try_get(1)?,
         name: row.try_get(2)?,
         kind: ScreeningKind::parse(&kind)
-            .ok_or_else(|| StoreError::Corrupt(format!("tipo de triagem: {kind}")))?,
+            .ok_or_else(|| StoreError::Corrupt(format!("screening type: {kind}")))?,
         model_id: row.try_get(4)?,
         model_name: row.try_get(5)?,
         template_uuid: row.try_get(6)?,
@@ -246,7 +246,7 @@ fn read_screening(row: &SqliteRow) -> Result<Screening, StoreError> {
         temperature: row.try_get(8)?,
         reasoning_effort: effort.as_deref().and_then(ReasoningEffort::parse),
         scope: Scope::parse(&scope)
-            .ok_or_else(|| StoreError::Corrupt(format!("escopo de triagem: {scope}")))?,
+            .ok_or_else(|| StoreError::Corrupt(format!("screening scope: {scope}")))?,
         calibration_uuid: row.try_get(11)?,
         reviewer_uuid: row.try_get(12)?,
         reviewer_name: row.try_get(13)?,
@@ -747,7 +747,9 @@ impl ScreeningJobs {
         let mut conn = self.pool.acquire().await?;
         let sc = get_screening(&mut conn, screening).await?;
         if !sc.kind.is_ai() {
-            return Err(StoreError::Corrupt("triagem humana não roda por IA".into()));
+            return Err(StoreError::Corrupt(
+                "a human screening is not processed by AI".into(),
+            ));
         }
         let model_id = sc.model_id.clone().ok_or(ScreeningError::ModelRequired)?;
         let template_uuid = sc

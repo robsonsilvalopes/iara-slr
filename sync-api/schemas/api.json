@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sync-api.alr.invalid/v1/schemas/api.json",
-  "title": "Corpos de requisição e resposta da API de sincronização",
+  "title": "Request and response bodies of the sync API",
   "$defs": {
     "meta": {
-      "description": "GET /meta: versão, limites e a conta do token.",
+      "description": "GET /meta: version, limits and the account of the token.",
       "type": "object",
       "required": ["apiVersion", "schemaVersions", "server", "limits", "user"],
       "properties": {
         "apiVersion": { "type": "string", "pattern": "^1\\.\\d+$" },
         "schemaVersions": {
-          "description": "Versões do esquema de entidades que o servidor aceita (`entities.json` → schemaVersion).",
+          "description": "Versions of the entity schema that the server accepts (`entities.json` → schemaVersion).",
           "type": "array",
           "items": { "type": "integer", "minimum": 1 },
           "minItems": 1
@@ -49,13 +49,13 @@
         "name": { "type": "string" },
         "role": { "$ref": "common.json#/$defs/role" },
         "owner": { "$ref": "common.json#/$defs/user" },
-        "rev": { "description": "Última revisão do projeto no servidor.", "type": "integer", "minimum": 0 },
+        "rev": { "description": "Latest revision of the project on the server.", "type": "integer", "minimum": 0 },
         "updatedAt": { "$ref": "common.json#/$defs/timestamp" }
       },
       "additionalProperties": false
     },
     "projectList": {
-      "description": "GET /projects: projetos em que a conta é dona ou colaboradora.",
+      "description": "GET /projects: projects the account owns or collaborates on.",
       "type": "object",
       "required": ["projects"],
       "properties": {
@@ -64,14 +64,14 @@
       "additionalProperties": false
     },
     "createProject": {
-      "description": "POST /projects: envia um projeto local ao servidor. Depois, o resto sobe por push.",
+      "description": "POST /projects: sends a local project to the server. The rest then goes up by push.",
       "type": "object",
       "required": ["uuid", "fields", "reviewers"],
       "properties": {
         "uuid": { "$ref": "common.json#/$defs/uuid" },
         "fields": { "$ref": "entities/project.json#/$defs/full" },
         "reviewers": {
-          "description": "Revisores locais que são a conta do token (ver /reviewers/claim).",
+          "description": "Local reviewers that are the account of the token (see /reviewers/claim).",
           "type": "array",
           "items": { "$ref": "common.json#/$defs/uuid" },
           "minItems": 1
@@ -96,7 +96,7 @@
         "user": { "$ref": "common.json#/$defs/user" },
         "role": { "$ref": "common.json#/$defs/role" },
         "reviewers": {
-          "description": "Revisores do projeto ligados a esta conta.",
+          "description": "Reviewers of the project linked to this account.",
           "type": "array",
           "items": { "$ref": "common.json#/$defs/uuid" }
         }
@@ -110,7 +110,7 @@
       "additionalProperties": false
     },
     "claimReviewers": {
-      "description": "POST /projects/{uuid}/reviewers/claim: liga revisores locais à conta do token.",
+      "description": "POST /projects/{uuid}/reviewers/claim: links local reviewers to the account of the token.",
       "type": "object",
       "required": ["reviewers"],
       "properties": {
@@ -132,7 +132,7 @@
     },
 
     "changesPage": {
-      "description": "GET /projects/{uuid}/changes: registros alterados depois do cursor, em ordem de revisão.",
+      "description": "GET /projects/{uuid}/changes: records changed after the cursor, in revision order.",
       "type": "object",
       "required": ["changes", "cursor", "hasMore"],
       "properties": {
@@ -144,12 +144,12 @@
     },
 
     "pushRequest": {
-      "description": "POST /projects/{uuid}/changes: um lote da sync_outbox, já compactado.",
+      "description": "POST /projects/{uuid}/changes: a batch of the sync_outbox, already compacted.",
       "type": "object",
       "required": ["batchId", "changes"],
       "properties": {
         "batchId": {
-          "description": "Id do lote. Repetir o mesmo lote devolve a mesma resposta sem aplicar de novo.",
+          "description": "Batch id. Repeating the same batch returns the same response without applying it again.",
           "$ref": "common.json#/$defs/uuid"
         },
         "changes": {
@@ -161,7 +161,7 @@
       "additionalProperties": false
     },
     "pushResult": {
-      "description": "Resultado de uma alteração do lote, na mesma ordem.",
+      "description": "Result of one change of the batch, in the same order.",
       "type": "object",
       "required": ["entity", "uuid", "status"],
       "properties": {
@@ -169,17 +169,17 @@
         "uuid": { "$ref": "common.json#/$defs/uuid" },
         "status": { "enum": ["accepted", "conflict", "duplicate", "forbidden", "invalid"] },
         "rev": {
-          "description": "Nova revisão do registro (accepted; conflict quando parte dos campos foi aplicada).",
+          "description": "New revision of the record (accepted; conflict when some of the fields were applied).",
           "type": "integer",
           "minimum": 1
         },
         "applied": {
-          "description": "conflict: campos aplicados mesmo assim (fusão por campo).",
+          "description": "conflict: fields applied anyway (field-by-field merge).",
           "type": "array",
           "items": { "type": "string" }
         },
         "normalized": {
-          "description": "accepted: campos que o servidor gravou com outro valor (ex.: custom_id provisório).",
+          "description": "accepted: fields the server stored with another value (e.g. a provisional custom_id).",
           "type": "object"
         },
         "conflict": {
@@ -187,7 +187,7 @@
           "required": ["kind", "server"],
           "properties": {
             "kind": {
-              "description": "fields: mesmo campo alterado nos dois lados; deletedRemotely: alterado aqui e apagado no servidor; editedRemotely: apagado aqui e alterado no servidor.",
+              "description": "fields: same field changed on both sides; deletedRemotely: changed here and deleted on the server; editedRemotely: deleted here and changed on the server.",
               "enum": ["fields", "deletedRemotely", "editedRemotely"]
             },
             "fields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
@@ -196,11 +196,11 @@
           "additionalProperties": false
         },
         "existingUuid": {
-          "description": "duplicate: o registro equivalente que já existe no servidor (mesma chave única).",
+          "description": "duplicate: the equivalent record that already exists on the server (same unique key).",
           "$ref": "common.json#/$defs/uuid"
         },
         "code": {
-          "description": "forbidden/invalid: motivo.",
+          "description": "forbidden/invalid: reason.",
           "enum": [
             "notOwner",
             "notRunWriter",
@@ -248,14 +248,14 @@
       "additionalProperties": false
     },
     "upload": {
-      "description": "Estado de um upload. `complete` true: o arquivo já está no servidor (nada a enviar).",
+      "description": "State of an upload. `complete` true: the file is already on the server (nothing to send).",
       "type": "object",
       "required": ["sha256", "size", "received", "complete"],
       "properties": {
         "uploadId": { "$ref": "common.json#/$defs/uuid" },
         "sha256": { "$ref": "common.json#/$defs/sha256" },
         "size": { "type": "integer", "minimum": 1 },
-        "received": { "description": "Bytes recebidos em sequência a partir do início.", "type": "integer", "minimum": 0 },
+        "received": { "description": "Bytes received in sequence from the start.", "type": "integer", "minimum": 0 },
         "chunkBytes": { "type": "integer", "minimum": 1 },
         "complete": { "type": "boolean" },
         "expiresAt": { "$ref": "common.json#/$defs/timestamp" }
@@ -266,7 +266,7 @@
     },
 
     "problem": {
-      "description": "Erro no formato RFC 9457 (application/problem+json), com `code` estável.",
+      "description": "Error in the RFC 9457 format (application/problem+json), with a stable `code`.",
       "type": "object",
       "required": ["type", "title", "status", "code"],
       "properties": {
@@ -295,11 +295,11 @@
           ]
         },
         "schemaVersions": {
-          "description": "incompatibleVersion: versões aceitas pelo servidor.",
+          "description": "incompatibleVersion: versions accepted by the server.",
           "type": "array",
           "items": { "type": "integer" }
         },
-        "received": { "description": "uploadOffset: bytes que o servidor já tem.", "type": "integer" }
+        "received": { "description": "uploadOffset: bytes the server already has.", "type": "integer" }
       }
     }
   }

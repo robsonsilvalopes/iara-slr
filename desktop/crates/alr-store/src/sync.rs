@@ -664,7 +664,7 @@ impl ProjectStore {
         .await?;
         if done.rows_affected() == 0 {
             return Err(StoreError::Sync(
-                "o projeto não está vinculado a um servidor".into(),
+                "the project is not linked to a server".into(),
             ));
         }
         Ok(())
@@ -845,7 +845,7 @@ impl ProjectStore {
                 .await?;
         let Some(stored) = stored else {
             return Err(StoreError::Sync(
-                "o projeto não está vinculado a um servidor".into(),
+                "the project is not linked to a server".into(),
             ));
         };
         if let Some(stored) = stored {
@@ -1163,9 +1163,10 @@ impl ProjectStore {
                 "duplicate" => {
                     let existing = result["existingUuid"].as_str().unwrap_or_default();
                     if existing.is_empty() {
-                        outcome
-                            .problems
-                            .push(format!("{} {}: duplicado sem uuid", item.entity, item.uuid));
+                        outcome.problems.push(format!(
+                            "{} {}: duplicate without uuid",
+                            item.entity, item.uuid
+                        ));
                         continue;
                     }
                     replace_uuid(&mut tx, entity, &item.uuid, existing).await?;
@@ -1175,11 +1176,11 @@ impl ProjectStore {
                 }
                 "forbidden" => {
                     outcome.problems.push(format!(
-                        "{} {}: recusado pelo servidor ({}){}",
+                        "{} {}: refused by the server ({}){}",
                         item.entity,
                         item.uuid,
                         if code.is_empty() {
-                            "sem permissão"
+                            "no permission"
                         } else {
                             &code
                         },
@@ -1854,7 +1855,7 @@ async fn restore_as_new(
     .await?;
     if entity.table == "project" {
         return Err(StoreError::Sync(
-            "o projeto apagado no servidor não pode ser restaurado por aqui".into(),
+            "a project deleted on the server cannot be restored from here".into(),
         ));
     }
     let copy: Vec<&String> = all
@@ -2048,7 +2049,7 @@ async fn apply_record(
                 Ok(_) => outcome.applied += 1,
                 Err(sqlx::Error::Database(db)) if db.is_unique_violation() => {
                     outcome.problems.push(format!(
-                        "{} {uuid}: já existe aqui um registro igual com outro uuid",
+                        "{} {uuid}: an identical record with another uuid already exists here",
                         entity.name
                     ));
                 }
@@ -2122,7 +2123,7 @@ async fn apply_record(
                 Ok(_) => outcome.applied += 1,
                 Err(sqlx::Error::Database(db)) if db.is_unique_violation() => {
                     outcome.problems.push(format!(
-                        "{} {uuid}: já existe aqui um registro igual com outro uuid",
+                        "{} {uuid}: an identical record with another uuid already exists here",
                         entity.name
                     ));
                 }
@@ -2207,7 +2208,7 @@ impl PullSession {
             let path = self.root.join(rel);
             if let Err(e) = std::fs::remove_file(&path) {
                 if e.kind() != std::io::ErrorKind::NotFound {
-                    tracing::warn!(path = %path.display(), error = %e, "arquivo não apagado");
+                    tracing::warn!(path = %path.display(), error = %e, "file not deleted");
                 }
             }
         }

@@ -1,368 +1,373 @@
-# Contrato da sincronização desktop ↔ web (v1)
+# Desktop ↔ web sync contract (v1)
 
-Este é o contrato que o desktop (`crates/alr-sync`) e a web (Laravel) seguem para sincronizar um
-projeto. Ele detalha a seção 3.7 do `PLANO_IMPLEMENTACAO.md`. Os dois lados testam contra os
-mesmos arquivos.
+This is the contract that the desktop app (`crates/alr-sync`) and the web app (Laravel) follow to
+sync a project. It details section 3.7 of `PLANO_IMPLEMENTACAO.md`. Both sides are tested against
+the same files.
 
-| Arquivo | O que é |
+| File | What it is |
 |---|---|
-| `openapi.yaml` | Endpoints, cabeçalhos, códigos HTTP e autenticação (OpenAPI 3.1). |
-| `schemas/common.json` | Tipos comuns: uuid, datas, status, executor, hash. |
-| `schemas/change.json` | Envelope das alterações: `pushChange` (enviada) e `record` (recebida). |
-| `schemas/api.json` | Corpos das requisições e respostas, e o erro (RFC 9457). |
-| `schemas/entities/*.json` | Os campos de cada entidade (27). |
-| `entities.json` | Lista das entidades na ordem de dependência, com a tabela no desktop e na web, quem altera e campos só locais. |
-| `examples/` | Exemplos válidos e inválidos. `examples/index.json` diz o schema de cada um. |
+| `openapi.yaml` | Endpoints, headers, HTTP status codes and authentication (OpenAPI 3.1). |
+| `schemas/common.json` | Common types: uuid, dates, status, executor, hash. |
+| `schemas/change.json` | Envelope of the changes: `pushChange` (sent) and `record` (received). |
+| `schemas/api.json` | Request and response bodies, and the error (RFC 9457). |
+| `schemas/entities/*.json` | The fields of each entity (27). |
+| `entities.json` | List of the entities in dependency order, with the desktop and web tables, who writes them and the local-only fields. |
+| `examples/` | Valid and invalid examples. `examples/index.json` gives the schema of each one. |
 
-Os schemas usam JSON Schema 2020-12 com `$id` em `https://sync-api.alr.invalid/v1/schemas/`.
-Esse domínio não existe, o que é intencional (`.invalid` é reservado): os validadores precisam
-carregar os arquivos locais, nunca buscar na rede.
+The schemas use JSON Schema 2020-12 with `$id` under `https://sync-api.alr.invalid/v1/schemas/`.
+That domain does not exist, on purpose (`.invalid` is reserved): validators must load the local
+files and never fetch them from the network.
 
-**Testes:**
-- No desktop, `cargo test -p alr-sync` confere os schemas, os exemplos, as referências do
-  OpenAPI e o manifesto.
-- Também no desktop, `cargo test -p alr-store sync_contract` confere que as tabelas têm
-  exatamente as colunas do contrato.
-- A web deve validar `examples/index.json` do mesmo jeito, por exemplo com `opis/json-schema`
-  (Apache-2.0). Também deve validar as próprias respostas nos testes de feature.
+**Tests:**
+- In the desktop app, `cargo test -p alr-sync` checks the schemas, the examples, the OpenAPI
+  references and the manifest.
+- Also in the desktop app, `cargo test -p alr-store sync_contract` checks that the tables have
+  exactly the columns of the contract.
+- The web app must validate `examples/index.json` in the same way, for example with
+  `opis/json-schema` (Apache-2.0). It must also validate its own responses in the feature tests.
 
-## 1. Visão geral
+## 1. Overview
 
 ```
-desktop                                         servidor
-  │ GET /meta ─────────────────────────────────▶ versão, limites, conta
-  │ (só na 1ª vez) POST /projects ─────────────▶ cria o projeto com o uuid local
-  │ (só na 1ª vez) POST /reviewers/claim ──────▶ liga revisores locais à conta
-  │ POST /uploads … PUT … /complete ───────────▶ PDFs novos (por SHA-256)
-  │ POST /changes  (push, em lotes) ───────────▶ resultado por alteração
-  │ GET  /changes?since=cursor (pull, páginas) ◀ registros alterados + lápides
-  │ GET  /files/{sha256} ──────────────────────▶ PDFs que faltam
+desktop                                         server
+  │ GET /meta ─────────────────────────────────▶ version, limits, account
+  │ (first time only) POST /projects ──────────▶ creates the project with the local uuid
+  │ (first time only) POST /reviewers/claim ───▶ links local reviewers to the account
+  │ POST /uploads … PUT … /complete ───────────▶ new PDFs (by SHA-256)
+  │ POST /changes  (push, in batches) ─────────▶ one result per change
+  │ GET  /changes?since=cursor (pull, pages) ◀── changed records + tombstones
+  │ GET  /files/{sha256} ──────────────────────▶ missing PDFs
 ```
 
-- **Ordem de cada sincronização:** meta, uploads, push, pull, downloads. O push vem antes do pull
-  para que o servidor faça a fusão por campo com os valores-base do cliente. Assim, o pull que
-  vem depois só traz estado já resolvido.
-- **Clonar** ("Baixar projeto do servidor") é um pull sem `since`, até `hasMore` ser `false`.
-  Em seguida vêm os downloads dos PDFs.
-- **Vincular** um projeto local tem três passos:
+- **Order of each sync:** meta, uploads, push, pull, downloads. The push comes before the pull so
+  that the server merges field by field using the client's base values. The pull that follows then
+  only brings state that is already resolved.
+- **Cloning** ("Download project from the server") is a pull without `since`, until `hasMore` is
+  `false`. The PDF downloads come next.
+- **Linking** a local project takes three steps:
   1. `POST /projects`;
   2. `POST /reviewers/claim`;
-  3. push de todos os registros como `insert`, na ordem de `entities.json`.
+  3. push of every record as an `insert`, in the order of `entities.json`.
 
-## 2. Identidade
+## 2. Identity
 
-- **Registros:** todo registro tem um `uuid` gerado onde nasce e que nunca muda. Os ids inteiros
-  da web não aparecem no contrato.
-- **Projeto:** o uuid do projeto é o uuid do registro `project` e também o da URL.
-- **Revisores:** um revisor (`reviewer`) é uma pessoa dentro do projeto. O desktop cria o revisor
-  local antes de conhecer a conta da web. Por isso existe `/reviewers/claim`: ele liga revisores
-  à conta do token e preenche `user_uuid`. As permissões (seção 6) são checadas pela conta ligada
-  ao revisor. O campo `user_uuid` só o servidor escreve.
-- **Instalação:** cada instalação do desktop tem um uuid (`ALR-Client-Id`), gerado uma vez e
-  guardado nas configurações. Ele aparece em `executor` e na lista de dispositivos da web.
-- **Executor:** cada execução por IA tem um executor:
-  - `server` quando roda na fila da web;
-  - `client:<uuid da instalação>` quando roda num desktop;
-  - `null` em execuções humanas.
+- **Records:** every record has a `uuid` generated where it is created, which never changes. The
+  integer ids of the web app do not appear in the contract.
+- **Project:** the uuid of the project is the uuid of the `project` record and also the one in the
+  URL.
+- **Reviewers:** a `reviewer` is a person within the project. The desktop app creates the local
+  reviewer before it knows the web account. That is why `/reviewers/claim` exists: it links
+  reviewers to the account of the token and fills in `user_uuid`. Permissions (section 6) are
+  checked against the account linked to the reviewer. Only the server writes `user_uuid`.
+- **Installation:** each desktop installation has a uuid (`ALR-Client-Id`), generated once and
+  kept in the settings. It appears in `executor` and in the web app's list of devices.
+- **Executor:** every AI run has an executor:
+  - `server` when it runs in the web queue;
+  - `client:<installation uuid>` when it runs on a desktop;
+  - `null` for human runs.
 
-  Só o executor grava os resultados por estudo, e a fila da web ignora execuções de um
-  `client:`. Assim ninguém processa (nem paga) duas vezes.
-- **Cliente OAuth:** o desktop faz login com o `client_id` fixo
-  `0193a0f0-a1d0-7000-8000-00000000de5c` (cliente público, sem segredo). A web o cria com
-  `php artisan sync:oauth-client`; uma instalação pode trocá-lo por `SYNC_OAUTH_CLIENT_ID`
-  (decidido em 2026-12-12).
-- **Revisor sem conta:** um registro cujo revisor (`reviewer_uuid` das execuções, `created_by`,
-  `approved_by` e `consolidated_by` da calibração) não está ligado a uma conta da web recebe
-  `invalid` com `missingReference`, até a pessoa entrar no projeto e o revisor ser ligado pela
-  conta dela (`/reviewers/claim`). A web exige uma conta responsável em cada execução (decidido
-  em 2026-12-12).
+  Only the executor writes the per-study results, and the web queue ignores the runs of a
+  `client:`. This way nobody processes (or pays for) the same work twice.
+- **OAuth client:** the desktop app signs in with the fixed `client_id`
+  `0193a0f0-a1d0-7000-8000-00000000de5c` (public client, no secret). The web app creates it with
+  `php artisan sync:oauth-client`; an installation can replace it through `SYNC_OAUTH_CLIENT_ID`
+  (decided on 2026-12-12).
+- **Reviewer without an account:** a record whose reviewer (`reviewer_uuid` of the runs;
+  `created_by`, `approved_by` and `consolidated_by` of the calibration) is not linked to a web
+  account gets `invalid` with `missingReference`, until the person joins the project and the
+  reviewer is linked by that person's account (`/reviewers/claim`). The web app requires a
+  responsible account for every run (decided on 2026-12-12).
 
-## 3. Campos
+## 3. Fields
 
-- **Nomes:** os nomes dos campos são as colunas do desktop, em snake_case. A web traduz pelo mapa
-  da seção 9.
-- **Envelope:** as colunas de sincronização (`uuid`, `created_at`, `updated_at`, `updated_by`,
-  `deleted_at`, `server_rev`) não vão em `fields`. Elas viajam no envelope: `uuid`,
-  `createdAt`, `updatedAt`, `updatedBy`, `deleted`/`deletedAt` e `rev`.
-- **Colunas JSON:** viajam como valor JSON (objeto ou lista), nunca como texto com JSON dentro.
-  São elas:
-  - `calibration_settings`, `question_framework_elements`, `prisma_flow` e `prisma_checklist`;
-  - `approval` e `consolidation`;
+- **Names:** field names are the desktop columns, in snake_case. The web app translates them with
+  the map in section 9.
+- **Envelope:** the sync columns (`uuid`, `created_at`, `updated_at`, `updated_by`, `deleted_at`,
+  `server_rev`) do not go in `fields`. They travel in the envelope: `uuid`, `createdAt`,
+  `updatedAt`, `updatedBy`, `deleted`/`deletedAt` and `rev`.
+- **JSON columns:** they travel as a JSON value (object or list), never as text containing JSON.
+  They are:
+  - `calibration_settings`, `question_framework_elements`, `prisma_flow` and `prisma_checklist`;
+  - `approval` and `consolidation`;
   - `evidence`.
-- **`evidence`:** usa o **uuid** do campo de extração ou da questão de qualidade como chave. A web
-  guarda com o id e traduz.
-- **Decisões** (`*_status`, `status`): `0`, `1` ou `null`, nunca booleano. Já
-  `quality_assessment`, `sample_calibration` e `search_date_limit` são booleanos.
-- **Datas:** `date` é `AAAA-MM-DD`. Instantes são RFC 3339 em UTC com `Z`.
-- **Só locais** (`localOnly` em `entities.json`), que não sincronizam:
-  - `studies.pdf_path` e `md_path`;
-  - o `number` das execuções, recalculado pela ordem de criação;
-  - as tabelas `tasks`, `markdown_failures`, `sync_*` e `schema_info`.
-- **PDF:** viaja pelo hash: `pdf_sha256` e `pdf_size` no estudo, e o arquivo por `/files` e
-  `/uploads`.
-- **Markdown:** não sincroniza na v1. Cada lado gera o seu a partir do PDF, e os conversores são
-  diferentes.
-- **Modelo das execuções:** vai como texto (`model_id` e `model_name`). A web resolve
-  `ai_model_id` procurando em `available_models` do responsável e cria a entrada se não existir.
-- **Templates:** só sincronizam os templates do projeto (`templates.project_id` preenchido).
+- **`evidence`:** its keys are the **uuid** of the extraction field or of the quality question.
+  The web app stores it with the id and translates.
+- **Decisions** (`*_status`, `status`): `0`, `1` or `null`, never a boolean. On the other hand,
+  `quality_assessment`, `sample_calibration` and `search_date_limit` are booleans.
+- **Dates:** `date` is `YYYY-MM-DD`. Instants are RFC 3339 in UTC with `Z`.
+- **Local only** (`localOnly` in `entities.json`), not synced:
+  - `studies.pdf_path` and `md_path`;
+  - the `number` of the runs, recalculated from the creation order;
+  - the tables `tasks`, `markdown_failures`, `sync_*` and `schema_info`.
+- **PDF:** it travels by hash: `pdf_sha256` and `pdf_size` in the study, and the file through
+  `/files` and `/uploads`.
+- **Markdown:** not synced in v1. Each side generates its own from the PDF, and the converters are
+  different.
+- **Model of the runs:** sent as text (`model_id` and `model_name`). The web app resolves
+  `ai_model_id` by searching the `available_models` of the responsible person and creates the
+  entry if there is none.
+- **Templates:** only the templates of the project are synced (those with `templates.project_id`
+  filled in).
 
-## 4. Revisões, cursor e pull
+## 4. Revisions, cursor and pull
 
-- **Revisão do projeto:** o servidor mantém um contador por projeto. Toda alteração num registro,
-  pela API ou pela própria web, incrementa o contador e grava o valor em `rev`. Por isso a web
-  precisa de observers nos models.
-- **O pull:** devolve o **estado atual** de cada registro com `rev` maior que o cursor, em ordem
-  de `rev`. Não devolve o histórico.
-  - Um registro alterado três vezes aparece uma vez.
-  - Se ele mudar durante a paginação, aparece de novo numa página seguinte.
-- **Lápides:** um registro apagado vem com `deleted: true`, `deletedAt` e sem `fields`. O
-  servidor guarda as lápides por pelo menos 180 dias.
-  - Um cursor mais velho que isso recebe `409 cursorExpired`.
-  - O cliente então refaz o clone: ele mantém os registros com alteração pendente e descarta o
-    resto.
-- **Cursor:** é opaco (`r18452` é só um exemplo). O cliente guarda o último `cursor` em
+- **Project revision:** the server keeps one counter per project. Every change to a record,
+  through the API or in the web app itself, increments the counter and stores the value in `rev`.
+  That is why the web app needs observers on its models.
+- **The pull:** returns the **current state** of each record whose `rev` is greater than the
+  cursor, ordered by `rev`. It does not return the history.
+  - A record changed three times appears once.
+  - If it changes during pagination, it appears again on a later page.
+- **Tombstones:** a deleted record comes with `deleted: true`, `deletedAt` and no `fields`. The
+  server keeps tombstones for at least 180 days.
+  - A cursor older than that gets `409 cursorExpired`.
+  - The client then clones again: it keeps the records that have pending changes and discards the
+    rest.
+- **Cursor:** it is opaque (`r18452` is only an example). The client keeps the last `cursor` in
   `sync_link.cursor`.
-- **`omit=aiIo`:** deixa de fora `input_ai` e `output_ai`, que podem ser grandes. Os registros
-  trazem `omitted`, e o cliente busca depois em `/records` se quiser.
-- **Aplicar o pull no cliente:**
-  - Um campo com alteração local ainda na outbox não é sobrescrito (isso só acontece com
-    conflitos não resolvidos).
-  - Os demais campos são gravados, junto com `server_rev = rev`, sem gerar outbox.
-- **Apagar em cascata:** ao apagar um registro, o servidor gera as lápides dos dependentes. O
-  cliente aplica as lápides que recebe e não deduz cascatas sozinho. A web hoje apaga em cascata
-  pelo banco; com SoftDeletes, isso passa a ser feito no código.
+- **`omit=aiIo`:** leaves out `input_ai` and `output_ai`, which can be large. The records carry
+  `omitted`, and the client can fetch them later from `/records` if it wants to.
+- **Applying the pull on the client:**
+  - A field with a local change still in the outbox is not overwritten (this only happens with
+    unresolved conflicts).
+  - The other fields are written, together with `server_rev = rev`, without adding to the outbox.
+- **Cascading deletes:** when a record is deleted, the server generates the tombstones of its
+  dependents. The client applies the tombstones it receives and does not work out cascades by
+  itself. The web app currently cascades in the database; with SoftDeletes, this moves to the
+  code.
 
 ## 5. Push
 
-### 5.1 Compactação da outbox
+### 5.1 Compacting the outbox
 
-Antes de enviar, o cliente reduz a outbox a **uma alteração por registro**:
+Before sending, the client reduces the outbox to **one change per record**:
 
-| Pendências do registro | Vai como |
+| Pending changes of the record | Sent as |
 |---|---|
-| insert + updates | `insert` com os valores finais |
-| insert + … + delete | nada (o registro nunca existiu no servidor) |
-| updates | `update` com os valores finais de cada campo alterado e, em `base`, o valor de cada campo **antes da primeira** alteração |
-| updates + delete | `delete` com o `baseRev` da primeira alteração |
+| insert + updates | `insert` with the final values |
+| insert + … + delete | nothing (the record never existed on the server) |
+| updates | `update` with the final value of each changed field and, in `base`, the value of each field **before the first** change |
+| updates + delete | `delete` with the `baseRev` of the first change |
 
-O cliente precisa do valor anterior de cada campo. Na Fase 8, a `sync_outbox` ganha uma coluna
-`base_fields`, que `entity::update` preenche (ele já lê o valor atual antes de alterar).
+The client needs the previous value of each field. In Phase 8, `sync_outbox` gets a
+`base_fields` column, filled in by `entity::update` (which already reads the current value before
+changing it).
 
-### 5.2 Lotes
+### 5.2 Batches
 
-- **Ordem:** as alterações seguem a ordem de `entities.json` (pais antes dos filhos) e, dentro
-  da mesma entidade, a ordem da outbox. Uma referência a um registro que não existe no servidor
-  dá `invalid` com `missingReference`.
-- **Limites:** até `limits.maxBatchChanges` alterações e `limits.maxBatchBytes` bytes por lote.
-- **`batchId`:** é um uuid novo por lote, guardado até a resposta chegar. Se a rede cair, o mesmo
-  lote é reenviado com o mesmo `batchId`, e o servidor devolve a resposta guardada.
-- **PDFs:** o PDF de um estudo sobe antes do lote que traz `pdf_sha256`.
+- **Order:** changes follow the order of `entities.json` (parents before children) and, within the
+  same entity, the order of the outbox. A reference to a record that does not exist on the server
+  gives `invalid` with `missingReference`.
+- **Limits:** up to `limits.maxBatchChanges` changes and `limits.maxBatchBytes` bytes per batch.
+- **`batchId`:** a new uuid per batch, kept until the response arrives. If the network drops, the
+  same batch is sent again with the same `batchId`, and the server returns the stored response.
+- **PDFs:** the PDF of a study is uploaded before the batch that carries `pdf_sha256`.
 
-### 5.3 O que o servidor faz com cada alteração
+### 5.3 What the server does with each change
 
-Cada alteração roda na sua própria transação. A ordem das checagens é: permissão (seção 6),
-schema, regras abaixo.
+Each change runs in its own transaction. The checks happen in this order: permission (section 6),
+schema, then the rules below.
 
 **insert**
-- Uuid que já existe dá `invalid` com `alreadyExists`. Exceção: o `insert` do próprio projeto
-  feito pelo dono, e o de um revisor ligado à conta da requisição, são os registros que o
-  `POST /projects` já criou ao vincular. Nesses casos o servidor aplica os valores e responde
-  `accepted` (decidido em 2026-12-12).
-- O projeto não é criado nem apagado pelo push: `insert` e `delete` de `project` dão `invalid`
-  com `schema`. Ele é criado com `POST /projects` e apagado na web.
-- Os registros antigos da web sem `custom_id` recebem um na primeira sincronização do projeto.
-- Chave única já ocupada por outro uuid (por exemplo, o mesmo critério no mesmo estudo e fase)
-  dá `duplicate` com `existingUuid`.
-- `custom_id` já usado por outro registro vivo: o servidor atribui o próximo livre e responde
-  `accepted` com `normalized: {"custom_id": "S13"}`.
-- Nos demais casos, `accepted` com `rev`.
+- A uuid that already exists gives `invalid` with `alreadyExists`. Exception: the `insert` of the
+  project itself made by the owner, and that of a reviewer linked to the account of the request,
+  are the records that `POST /projects` already created when linking. In those cases the server
+  applies the values and answers `accepted` (decided on 2026-12-12).
+- The project is neither created nor deleted by the push: `insert` and `delete` of `project` give
+  `invalid` with `schema`. It is created with `POST /projects` and deleted in the web app.
+- Old web records without a `custom_id` get one on the first sync of the project.
+- A unique key already taken by another uuid (for example, the same criterion on the same study
+  and phase) gives `duplicate` with `existingUuid`.
+- A `custom_id` already used by another live record: the server assigns the next free one and
+  answers `accepted` with `normalized: {"custom_id": "S13"}`.
+- In every other case, `accepted` with `rev`.
 
 **update**
-- Registro inexistente dá `invalid` com `unknownRecord`.
-- Registro apagado no servidor dá `conflict`, `kind: deletedRemotely`.
-- Fusão campo a campo:
-  - valor no servidor igual a `base[campo]`: aplica;
-  - valor no servidor igual ao novo valor: nada a fazer;
-  - nos demais casos: conflito no campo.
-- Se nenhum campo conflitar, `accepted` com `rev`. Se algum conflitar, `conflict` com
-  `kind: fields`, `fields` (os campos em conflito), `applied` (os campos aplicados mesmo assim),
-  `rev` (se algo foi aplicado) e `server` (o registro atual).
+- A record that does not exist gives `invalid` with `unknownRecord`.
+- A record deleted on the server gives `conflict`, `kind: deletedRemotely`.
+- Field-by-field merge:
+  - server value equal to `base[field]`: apply;
+  - server value equal to the new value: nothing to do;
+  - otherwise: conflict on that field.
+- If no field conflicts, `accepted` with `rev`. If any field conflicts, `conflict` with
+  `kind: fields`, `fields` (the conflicting fields), `applied` (the fields applied anyway), `rev`
+  (if anything was applied) and `server` (the current record).
 
 **delete**
-- Registro inexistente ou já apagado dá `accepted` (idempotente).
-- `rev` atual diferente de `baseRev`, ou seja, alterado por outra pessoa depois da versão em que
-  o cliente se baseou: `conflict` com `kind: editedRemotely` e `server`.
-- Nos demais casos, apaga, gera as lápides em cascata e responde `accepted` com `rev`.
+- A record that does not exist or is already deleted gives `accepted` (idempotent).
+- A current `rev` different from `baseRev`, meaning that someone else changed the record after the
+  version the client was based on: `conflict` with `kind: editedRemotely` and `server`.
+- In every other case, it deletes the record, generates the cascading tombstones and answers
+  `accepted` with `rev`.
 
-**Comparação de valores:** números comparam pelo valor (`2` e `2.0` são iguais); objetos e listas
-JSON comparam pelo conteúdo.
+**Comparing values:** numbers are compared by value (`2` and `2.0` are equal); JSON objects and
+lists are compared by content.
 
-### 5.4 O que o cliente faz com cada resultado
+### 5.4 What the client does with each result
 
-| Status | Cliente |
+| Status | Client |
 |---|---|
-| `accepted` | Grava `server_rev = rev`, aplica `normalized` (sem gerar outbox) e tira da outbox. |
-| `conflict` | Grava em `sync_conflicts` um registro por campo em `fields` (ou um para o registro, em `deletedRemotely`/`editedRemotely`), com o valor local e o do servidor. Aplica `server` nos demais campos. Os campos em conflito ficam fora dos próximos envios até a pessoa resolver. |
-| `duplicate` | Troca o uuid local por `existingUuid` (nas referências também) e tira da outbox. |
-| `forbidden` | Desfaz a alteração local com o valor do servidor (o próximo pull traz) e avisa. Não reenvia. |
-| `invalid` | Mantém na outbox, marca o erro e avisa (bug ou referência faltando; aparece no histórico). |
+| `accepted` | Stores `server_rev = rev`, applies `normalized` (without adding to the outbox) and removes the change from the outbox. |
+| `conflict` | Stores in `sync_conflicts` one entry per field in `fields` (or one for the whole record, for `deletedRemotely`/`editedRemotely`), with the local value and the server value. Applies `server` to the other fields. The conflicting fields stay out of the next pushes until the person resolves them. |
+| `duplicate` | Replaces the local uuid with `existingUuid` (in the references too) and removes the change from the outbox. |
+| `forbidden` | Reverts the local change to the server value (the next pull brings it) and tells the person. Does not send it again. |
+| `invalid` | Keeps the change in the outbox, marks the error and tells the person (a bug or a missing reference; it appears in the history). |
 
-### 5.5 Resolver um conflito (seção 3.7.4 do plano)
+### 5.5 Resolving a conflict (section 3.7.4 of the plan)
 
-- **"Manter o meu":** o cliente envia um `update` com `base` igual ao valor do servidor visto no
-  conflito e `baseRev` igual ao `rev` dele.
-- **"Usar o do servidor":** grava o valor do servidor e descarta a pendência.
-- **"Restaurar"** (registro apagado no servidor e editado aqui): o cliente envia um `insert` com
-  um **uuid novo** e os valores locais. Lápides não ressuscitam.
+- **"Keep mine":** the client sends an `update` with `base` equal to the server value seen in the
+  conflict and `baseRev` equal to its `rev`.
+- **"Use the server's":** stores the server value and discards the pending change.
+- **"Restore"** (record deleted on the server and edited here): the client sends an `insert` with
+  a **new uuid** and the local values. Tombstones do not come back to life.
 
-## 6. Quem pode alterar o quê
+## 6. Who can change what
 
-O servidor checa cada alteração. O desktop só usa estas regras para habilitar ou desabilitar as
-telas. A coluna `writer` de `entities.json` diz a regra de cada entidade:
+The server checks every change. The desktop app only uses these rules to enable or disable
+screens. The `writer` column of `entities.json` gives the rule of each entity:
 
-| `writer` | Entidades | Quem altera |
+| `writer` | Entities | Who can change them |
 |---|---|---|
-| `owner` | `project`, perguntas, critérios, strings, templates, questões e opções de qualidade, campos de extração, `study`, critérios do estudo (`study_*_criterion`), calibração, e as execuções em si (`initial_screening`, `final_screening`, `extraction`, `quality_assessment`) | O dono do projeto. |
-| `run` | Os resultados por estudo de uma execução: `*_screening_study`, `screening_*_criterion`, `extraction_study`, `extraction_value`, `quality_assessment_study`, `quality_score` | Numa execução humana, a conta ligada ao `reviewer_uuid` da execução. Numa execução por IA, só o executor: `client:<id>` igual ao `ALR-Client-Id` da requisição, e a conta precisa ser a do responsável (nem o dono grava por ele). Com `server`, nenhum cliente. |
-| `self` | `reviewer` | Qualquer membro insere um revisor. Só a conta ligada a ele altera nome e iniciais. Um revisor ainda sem conta é alterado pelo dono. |
+| `owner` | `project`, research questions, criteria, search strings, templates, quality questions and options, extraction fields, `study`, study criteria (`study_*_criterion`), calibration, and the runs themselves (`initial_screening`, `final_screening`, `extraction`, `quality_assessment`) | The project owner. |
+| `run` | The per-study results of a run: `*_screening_study`, `screening_*_criterion`, `extraction_study`, `extraction_value`, `quality_assessment_study`, `quality_score` | In a human run, the account linked to the `reviewer_uuid` of the run. In an AI run, only the executor: `client:<id>` equal to the `ALR-Client-Id` of the request, and the account must be that of the responsible person (not even the owner writes on their behalf). With `server`, no client. |
+| `self` | `reviewer` | Any member can insert a reviewer. Only the account linked to the reviewer changes the name and initials. A reviewer that has no account yet is changed by the owner. |
 
-- **Colaboradores:** veem tudo e só escrevem nos resultados das execuções de que são
-  responsáveis. Por isso a dupla avaliação não gera conflito: cada revisor escreve só nos
-  próprios registros.
-- **O executor:** só o dono muda o executor de uma execução, por exemplo para passar a
-  processar na web uma execução criada no desktop.
-- **Criar execuções:** só o dono cria triagens, extrações e avaliações, inclusive as humanas
-  de um colaborador (decidido em 2026-12-10).
-- **Chaves de API:** cada pessoa usa a própria chave, sempre. Uma execução por IA roda com a
-  chave do **responsável** (`reviewer_uuid`): no desktop, só a instalação do responsável pode
-  ser o executor; na web (`server`), a fila usa a chave da conta do responsável. O dono nunca
-  usa a chave de um colaborador, e o colaborador nunca usa a do dono. Se o responsável não tem
-  chave, a execução fica parada até ele cadastrar uma (decidido em 2026-12-10).
-- **Executor no desktop:** o dono só grava `executor: client:<id>` se `<id>` for uma instalação
-  já usada pela conta do responsável. Senão, `forbidden` com `executorMismatch`.
-- **Contas com vários revisores:** se uma conta está ligada a mais de um revisor do projeto, o
-  servidor usa o primeiro como autor quando a alteração não diz qual é.
-- **Códigos:** recusas vêm como `forbidden`, com `notOwner`, `notRunWriter`, `notReviewerOwner`
-  ou `executorMismatch`.
+- **Collaborators:** they see everything and only write the results of the runs they are
+  responsible for. That is why double review does not cause conflicts: each reviewer writes only
+  to their own records.
+- **The executor:** only the owner changes the executor of a run, for example to have the web app
+  process a run created on the desktop.
+- **Creating runs:** only the owner creates screenings, extractions and assessments, including the
+  human ones of a collaborator (decided on 2026-12-10).
+- **API keys:** each person always uses their own key. An AI run uses the key of the **responsible
+  person** (`reviewer_uuid`): on the desktop, only an installation of the responsible person can
+  be the executor; on the web (`server`), the queue uses the key of the responsible person's
+  account. The owner never uses a collaborator's key, and a collaborator never uses the owner's.
+  If the responsible person has no key, the run waits until they add one (decided on 2026-12-10).
+- **Executor on the desktop:** the owner can only store `executor: client:<id>` if `<id>` is an
+  installation already used by the responsible person's account. Otherwise, `forbidden` with
+  `executorMismatch`.
+- **Accounts with several reviewers:** if an account is linked to more than one reviewer of the
+  project, the server uses the first one as the author when the change does not say which.
+- **Codes:** refusals come as `forbidden`, with `notOwner`, `notRunWriter`, `notReviewerOwner` or
+  `executorMismatch`.
 
-## 7. Arquivos
+## 7. Files
 
-- **Identidade:** cada arquivo é identificado pelo SHA-256 (hex minúsculo) dentro do projeto. O
-  mesmo PDF em dois estudos é guardado uma vez.
-- **Upload em partes e retomável:**
-  1. `POST /uploads` devolve `uploadId`, `received` e `chunkBytes`;
-  2. `PUT` das partes, sempre a partir de `received`;
-  3. `POST …/complete`, quando o servidor confere o hash.
+- **Identity:** each file is identified by its SHA-256 (lowercase hex) within the project. The
+  same PDF in two studies is stored once.
+- **Chunked, resumable upload:**
+  1. `POST /uploads` returns `uploadId`, `received` and `chunkBytes`;
+  2. `PUT` of the chunks, always starting from `received`;
+  3. `POST …/complete`, when the server checks the hash.
 
-  Um upload aberto expira em `expiresAt`. Uma parte fora de ordem recebe `409 uploadOffset`, com
-  `received` no corpo do erro.
-- **Download:** `GET /files/{sha256}` com `Range` para retomar. O cliente confere o hash antes
-  de gravar em `pdfs/`.
-- **Limites:** só `application/pdf` na v1, até `limits.maxFileBytes`. O desktop já recusa PDFs
-  acima de 50 MB.
-- **PDF fora da sincronização:** se a pessoa desligou os PDFs ou o arquivo passa do limite, o
-  estudo sobe com `pdf_sha256` mesmo assim. O outro lado mostra que o PDF existe mas não foi
-  baixado.
-- **`missingFile`:** o servidor só responde `invalid` com `missingFile` quando existe um upload
-  daquele hash ainda aberto. O cliente termina o upload e reenvia. Um hash que nunca foi enviado
-  é aceito e o estudo fica sem arquivo na web (decidido em 2026-12-12).
-- **Na web:** o arquivo fica guardado uma vez por projeto, e cada estudo recebe uma cópia
-  própria, porque a web apaga o PDF do estudo ao trocá-lo ou ao apagar o estudo. O hash dos PDFs
-  enviados pela web é calculado na primeira vez que são servidos, o que pode deixar lenta a
-  primeira sincronização de um projeto grande.
+  An open upload expires at `expiresAt`. A chunk out of order gets `409 uploadOffset`, with
+  `received` in the body of the error.
+- **Download:** `GET /files/{sha256}` with `Range` to resume. The client checks the hash before
+  writing to `pdfs/`.
+- **Limits:** only `application/pdf` in v1, up to `limits.maxFileBytes`. The desktop app already
+  refuses PDFs over 50 MB.
+- **PDF left out of the sync:** if the person turned PDFs off or the file is over the limit, the
+  study is still sent with `pdf_sha256`. The other side shows that the PDF exists but was not
+  downloaded.
+- **`missingFile`:** the server only answers `invalid` with `missingFile` when there is still an
+  open upload of that hash. The client finishes the upload and sends the change again. A hash that
+  was never uploaded is accepted and the study has no file on the web (decided on 2026-12-12).
+- **On the web:** the file is stored once per project, and each study gets its own copy, because
+  the web app deletes the study's PDF when it is replaced or the study is deleted. The hash of the
+  PDFs uploaded through the web app is calculated the first time they are served, which can make
+  the first sync of a large project slow.
 
-## 8. Versões
+## 8. Versions
 
-- **Caminho:** `/api/sync/v1`. Mudanças que quebram compatibilidade (mudar o sentido de um campo,
-  tirar um endpoint) vão para `/v2`.
-- **`schemaVersion`:** fica em `entities.json` (hoje `1`) e o cliente a envia em
-  `ALR-Schema-Version`. Ela sobe a cada mudança nas entidades (campo novo, entidade nova).
-- **Servir a versão do cliente:** o servidor responde no formato da versão que o cliente
-  declarou, sem campos de versões mais novas. Isso é necessário porque os schemas não aceitam
-  campos desconhecidos (`additionalProperties: false`). Ao receber de um cliente antigo, o
-  servidor preenche os campos novos com o padrão.
-- **Versão fora da lista:** uma versão fora de `schemaVersions` (de `/meta`) recebe
-  `409 incompatibleVersion`, e o desktop pede para atualizar o app.
+- **Path:** `/api/sync/v1`. Breaking changes (changing the meaning of a field, removing an
+  endpoint) go to `/v2`.
+- **`schemaVersion`:** it lives in `entities.json` (currently `1`) and the client sends it in
+  `ALR-Schema-Version`. It goes up with every change to the entities (new field, new entity).
+- **Serving the client's version:** the server answers in the format of the version the client
+  declared, without fields from newer versions. This is needed because the schemas do not accept
+  unknown fields (`additionalProperties: false`). When receiving from an old client, the server
+  fills in the new fields with their defaults.
+- **Version not in the list:** a version outside `schemaVersions` (from `/meta`) gets
+  `409 incompatibleVersion`, and the desktop app asks the person to update it.
 
-## 9. Mapa para a web
+## 9. Map for the web app
 
-`entities.json` traz a tabela da web de cada entidade. Os campos com nome diferente:
+`entities.json` gives the web table of each entity. The fields with a different name are:
 
-| Entidade | Web → contrato |
+| Entity | Web → contract |
 |---|---|
 | `project` | `objetivo` → `objective` |
-| `study` | `status_duplicados_exclusao` → `duplicates_status`; `status_selecao_inicial` → `initial_status`; `origem_selecao_inicial` → `initial_origin`; `comentario_selecao_inicial` → `initial_comment`; `status_selecao_final` → `final_status`; `comentario_selecao_final` → `final_comment`; `status_extracao` → `extraction_status`; `search_string_id` → `search_string_uuid`; `pdf_path` → `pdf_sha256`/`pdf_size` (hash do arquivo) |
+| `study` | `status_duplicados_exclusao` → `duplicates_status`; `status_selecao_inicial` → `initial_status`; `origem_selecao_inicial` → `initial_origin`; `comentario_selecao_inicial` → `initial_comment`; `status_selecao_final` → `final_status`; `comentario_selecao_final` → `final_comment`; `status_extracao` → `extraction_status`; `search_string_id` → `search_string_uuid`; `pdf_path` → `pdf_sha256`/`pdf_size` (hash of the file) |
 | `initial_screening`, `final_screening` | `nome` → `name`; `tipo` → `kind`; `data` → `date`; `responsavel_id` → `reviewer_uuid`; `ai_model_id` → `model_id`/`model_name`; `template_id` → `template_uuid`; `initial_calibration_id` → `calibration_uuid` |
 | `extraction`, `quality_assessment` | `responsavel_id`/`responsible_id` → `reviewer_uuid`; `type` → `kind`; `ai_model_id` → `model_id`/`model_name` |
-| `*_screening_study`, `extraction_study`, `quality_assessment_study` | `total_duration` → `duration_ms`; `evidence` com uuid no lugar do id |
+| `*_screening_study`, `extraction_study`, `quality_assessment_study` | `total_duration` → `duration_ms`; `evidence` with the uuid instead of the id |
 | `screening_*_criterion` | `study_*_criteria_screening`: `initial_screening_id`/`final_screening_id` → `phase` + `screening_uuid` |
-| `extraction_field` | tabela `extraction_data` |
-| `extraction_value` | tabela `study_extraction_data`; `extraction_data_id` → `field_uuid` |
-| `quality_score` | tabela `study_quality_scores` |
+| `extraction_field` | table `extraction_data` |
+| `extraction_value` | table `study_extraction_data`; `extraction_data_id` → `field_uuid` |
+| `quality_score` | table `study_quality_scores` |
 
-Valores que mudam:
-- **Tipo da execução:** `Human` → `human`, `AI OpenRouter` → `openRouter`, `AI Local` →
-  `ollama`.
-- **Referências a usuário:** colunas como `responsavel_id`, `created_by` e `approved_by` viram o
-  uuid do revisor ligado ao usuário no projeto.
+Values that change:
+- **Type of run:** `Human` → `human`, `AI OpenRouter` → `openRouter`, `AI Local` → `ollama`.
+- **References to users:** columns such as `responsavel_id`, `created_by` and `approved_by` become
+  the uuid of the reviewer linked to the user in the project.
 
-## 10. O que falta em cada lado
+## 10. What is missing on each side
 
-**Desktop (Fase 8):** implementado (2026-12-13).
-- Migration `0009`: `studies.pdf_sha256`/`pdf_size` (calculados ao abrir para os PDFs que já
-  existem), `executor` nas quatro tabelas de execução, `sync_outbox.base_fields` e
-  `last_error`, preferências do vínculo em `sync_link`, `sync_conflicts.kind`/`remote_rev` e a
-  tabela `sync_history`. `notYetInDesktop` saiu de `entities.json`.
-- `ALR-Client-Id` gerado uma vez nas configurações (`installation_id`).
-- Execução por IA: só processa se o executor for vazio ou desta instalação; senão o erro
-  `notExecutor` diz que ela pertence a outro lugar.
-- `alr-sync`: OAuth com PKCE e loopback, cliente HTTP com renovação do token, compactação da
-  outbox, push em lotes reenviáveis, pull, uploads em partes e downloads retomáveis, clonar e
-  vincular. Testado contra um servidor simulado (`crates/alr-sync/tests/engine.rs`).
-- Telas: Configurações → Servidor web, Projeto → Sincronização (conflitos, histórico,
-  preferências), indicador na barra do projeto e "Baixar do servidor" na tela inicial.
-- Outbox antiga: o push manda os valores atuais da linha, então `evidence` gravado como texto
-  sai como objeto.
-- **Lacuna:** a API não tem endpoint de revogação. Desconectar apaga só o token local; a
-  revogação no servidor é feita na web (Configurações → Dispositivos).
+**Desktop (Phase 8):** implemented (2026-12-13).
+- Migration `0009`: `studies.pdf_sha256`/`pdf_size` (calculated on opening for the PDFs that
+  already exist), `executor` in the four run tables, `sync_outbox.base_fields` and `last_error`,
+  link preferences in `sync_link`, `sync_conflicts.kind`/`remote_rev` and the `sync_history`
+  table. `notYetInDesktop` was removed from `entities.json`.
+- `ALR-Client-Id` generated once in the settings (`installation_id`).
+- AI runs: only processed if the executor is empty or is this installation; otherwise the
+  `notExecutor` error says that the run belongs somewhere else.
+- `alr-sync`: OAuth with PKCE and loopback, HTTP client with token renewal, outbox compaction,
+  push in batches that can be resent, pull, chunked uploads and resumable downloads, cloning and
+  linking. Tested against a mock server (`crates/alr-sync/tests/engine.rs`).
+- Screens: Settings → Web server, Project → Sync (conflicts, history, preferences), an indicator
+  in the project bar and "Download from the server" on the home screen.
+- Old outbox entries: the push sends the current values of the row, so `evidence` stored as text
+  is sent as an object.
+- **Gap:** the API has no revocation endpoint. Disconnecting only deletes the local token;
+  revoking it on the server is done in the web app (Settings → Devices).
 
-**Web (seção 3.7.6 do plano, mais o que este contrato pede):**
-- **Tabelas sincronizadas:** precisam de `uuid`, SoftDeletes e `rev`. O projeto precisa do
-  contador de revisão. Os observers incrementam a revisão em toda alteração e geram as lápides
-  em cascata.
-- **Revisores:** uma tabela de revisores por projeto, ligando uuid a `user_id`. A web hoje usa
-  `users` direto.
-- **Respostas por versão:** serializar por `schemaVersion`.
-- **Lotes:** guardar as respostas por `batchId`.
-- **Uploads:** em partes, com armazenamento por hash.
-- **Executor:** coluna `executor` nas execuções; os jobs da fila pulam as execuções de um
-  `client:`.
-- **OAuth:** Passport com PKCE, escopo `sync`, redirecionamento para `127.0.0.1` em qualquer
-  porta e lista de dispositivos.
+**Web (section 3.7.6 of the plan, plus what this contract asks for):**
+- **Synced tables:** they need `uuid`, SoftDeletes and `rev`. The project needs the revision
+  counter. The observers increment the revision on every change and generate the cascading
+  tombstones.
+- **Reviewers:** a table of reviewers per project, linking a uuid to a `user_id`. The web app
+  currently uses `users` directly.
+- **Responses per version:** serialize according to `schemaVersion`.
+- **Batches:** store the responses by `batchId`.
+- **Uploads:** chunked, with storage by hash.
+- **Executor:** `executor` column in the runs; the queue jobs skip the runs of a `client:`.
+- **OAuth:** Passport with PKCE, `sync` scope, redirect to `127.0.0.1` on any port and a list of
+  devices.
 
-## 11. Decisões e pendências
+## 11. Decisions and open points
 
-Decidido (2026-12-10):
-- Só o dono cria execuções (seção 6).
-- Cada pessoa usa a própria chave de API; a execução roda com a chave do responsável (seção 6).
-- Os templates da web sem `project_id` (globais) não sincronizam.
+Decided (2026-12-10):
+- Only the owner creates runs (section 6).
+- Each person uses their own API key; a run uses the key of the responsible person (section 6).
+- Web templates without a `project_id` (global ones) are not synced.
 
-Decidido (2026-12-12):
-- O `client_id` OAuth do desktop é fixo (seção 2).
-- Um revisor sem conta na web não pode ser o responsável nem o autor gravado de um registro
-  enviado: `invalid` com `missingReference` até ser ligado (seção 2).
-- O `insert` do projeto e dos revisores que o `POST /projects` já criou é aceito e aplica os
-  valores, em vez de `alreadyExists` (seção 5.3).
-- `missingFile` só enquanto há um upload daquele hash aberto; um hash nunca enviado é aceito sem
-  arquivo (seção 7).
-- O dono altera os revisores ainda sem conta (seção 6).
-- O projeto não é criado nem apagado pelo push: `invalid` com `schema` (seção 5.3).
-- Um executor `client:<id>` precisa ser uma instalação da conta do responsável; senão,
-  `executorMismatch` (seção 6).
-- Os registros antigos sem `custom_id` recebem um na primeira sincronização (seção 5.3).
-- Os templates da web sem `type` não sincronizam.
-- Uma conta ligada a vários revisores aparece como o primeiro deles (seção 6).
+Decided (2026-12-12):
+- The desktop OAuth `client_id` is fixed (section 2).
+- A reviewer without a web account cannot be the responsible person or the recorded author of a
+  record that is sent: `invalid` with `missingReference` until linked (section 2).
+- The `insert` of the project and of the reviewers that `POST /projects` already created is
+  accepted and applies the values, instead of `alreadyExists` (section 5.3).
+- `missingFile` only while there is an open upload of that hash; a hash that was never uploaded is
+  accepted without a file (section 7).
+- The owner changes the reviewers that have no account yet (section 6).
+- The project is neither created nor deleted by the push: `invalid` with `schema` (section 5.3).
+- An executor `client:<id>` must be an installation of the responsible person's account;
+  otherwise, `executorMismatch` (section 6).
+- Old records without a `custom_id` get one on the first sync (section 5.3).
+- Web templates without a `type` are not synced.
+- An account linked to several reviewers appears as the first of them (section 6).
 
-Em aberto:
-- **Markdown:** fora da v1. Reavaliar se a diferença entre os conversores atrapalhar a comparação
-  de execuções feitas em lados diferentes.
+Open:
+- **Markdown:** out of v1. Reconsider if the difference between the converters gets in the way of
+  comparing runs made on different sides.

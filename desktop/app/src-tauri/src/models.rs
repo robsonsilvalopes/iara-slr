@@ -22,7 +22,7 @@ const MAX_DESCRIPTION: usize = 400;
 impl From<LlmError> for CommandError {
     /// A mensagem leva só o detalhe; a frase vem da tradução.
     fn from(err: LlmError) -> Self {
-        tracing::warn!(error = %err, "erro na chamada de IA");
+        tracing::warn!(error = %err, "AI call error");
         let (code, detail) = match &err {
             LlmError::KeyRequired => ("llmKeyRequired", String::new()),
             LlmError::ModelRequired => ("llmModelRequired", String::new()),
@@ -117,7 +117,7 @@ fn now() -> String {
 fn read_cached(state: &AppState) -> Option<Catalog> {
     let text = std::fs::read_to_string(state.paths.cache_dir.join(CATALOG_FILE)).ok()?;
     serde_json::from_str(&text)
-        .inspect_err(|e| tracing::warn!(error = %e, "cache do catálogo ilegível"))
+        .inspect_err(|e| tracing::warn!(error = %e, "unreadable catalog cache"))
         .ok()
 }
 
@@ -130,7 +130,7 @@ fn write_cached(state: &AppState, catalog: &Catalog) {
         std::fs::rename(&tmp, dir.join(CATALOG_FILE))
     });
     if let Err(e) = result {
-        tracing::warn!(error = %e, "cache do catálogo não gravado");
+        tracing::warn!(error = %e, "catalog cache not saved");
     }
 }
 
@@ -156,10 +156,7 @@ async fn catalog(
                 models,
             };
             write_cached(state, &fresh);
-            tracing::info!(
-                models = fresh.models.len(),
-                "catálogo do OpenRouter atualizado"
-            );
+            tracing::info!(models = fresh.models.len(), "OpenRouter catalog updated");
             *cached = Some(fresh.clone());
             Ok((fresh, None))
         }
@@ -282,7 +279,7 @@ pub async fn add_available_model(
             }
         }
     };
-    tracing::info!(provider = provider.as_str(), model = %model.model_id, "modelo adicionado");
+    tracing::info!(provider = provider.as_str(), model = %model.model_id, "model added");
     Ok(state.models().upsert(model)?.to_vec())
 }
 
@@ -303,7 +300,7 @@ pub fn endpoint_for(state: &AppState, provider: Provider) -> Result<Endpoint, Ll
                 .secrets
                 .get(SecretKey::OpenRouterApiKey)
                 .map_err(|e| {
-                    tracing::warn!(error = %e, "cofre de senhas indisponível");
+                    tracing::warn!(error = %e, "password vault unavailable");
                     LlmError::KeyRequired
                 })?
                 .filter(|k| !k.trim().is_empty())
@@ -362,7 +359,7 @@ pub async fn test_model(
         model = %request.model,
         ms = response.duration_ms,
         tokens = response.total_tokens,
-        "chamada de teste"
+        "test call"
     );
     let pretty = serde_json::from_str::<Value>(&response.raw)
         .ok()

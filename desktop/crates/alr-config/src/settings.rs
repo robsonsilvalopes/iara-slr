@@ -118,25 +118,25 @@ pub struct SettingsUpdate {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    #[error("o nome do revisor é obrigatório")]
+    #[error("the reviewer name is required")]
     ReviewerNameRequired,
-    #[error("as iniciais devem ter no máximo 5 caracteres")]
+    #[error("the initials can have at most 5 characters")]
     InitialsTooLong,
-    #[error("endereço do Ollama inválido: use http:// ou https://")]
+    #[error("invalid Ollama address: use http:// or https://")]
     InvalidOllamaUrl,
-    #[error("e-mail de contato inválido")]
+    #[error("invalid contact e-mail")]
     InvalidEmail,
-    #[error("idioma não suportado: {0}")]
+    #[error("unsupported language: {0}")]
     UnsupportedLanguage(String),
-    #[error("endereço do servidor inválido: use https:// (http:// só em localhost)")]
+    #[error("invalid server address: use https:// (http:// only on localhost)")]
     InvalidServerUrl,
-    #[error("o nome do servidor é obrigatório")]
+    #[error("the server name is required")]
     ServerNameRequired,
-    #[error("este servidor já está na lista")]
+    #[error("this server is already in the list")]
     ServerExists,
-    #[error("servidor não encontrado")]
+    #[error("server not found")]
     ServerNotFound,
-    #[error("erro ao ler ou gravar as configurações: {0}")]
+    #[error("error reading or saving the settings: {0}")]
     Io(#[from] std::io::Error),
 }
 
@@ -207,7 +207,7 @@ impl ConfigStore {
             Ok(text) => match serde_json::from_str::<Settings>(&text) {
                 Ok(s) => (s, false),
                 Err(e) => {
-                    tracing::warn!(error = %e, "settings.json ilegível; usando padrões");
+                    tracing::warn!(error = %e, "unreadable settings.json; using the defaults");
                     fs::copy(&path, dir.join(format!("{FILE}.bak")))?;
                     (Settings::default(), true)
                 }

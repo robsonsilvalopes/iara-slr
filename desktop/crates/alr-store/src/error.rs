@@ -2,21 +2,19 @@ use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    #[error("já existe um arquivo ou pasta em {0}")]
+    #[error("a file or folder already exists at {0}")]
     AlreadyExists(PathBuf),
 
-    #[error("{0} não é uma pasta de projeto do AI LitReview")]
+    #[error("{0} is not an IAra-slr project folder")]
     NotAProject(PathBuf),
 
-    #[error("o projeto em {0} já está aberto em outra janela ou programa")]
+    #[error("the project at {0} is already open in another window or program")]
     InUse(PathBuf),
 
-    #[error(
-        "o projeto foi criado por uma versão mais nova do AI LitReview (migração {0} desconhecida)"
-    )]
+    #[error("the project was created by a newer version of IAra-slr (unknown migration {0})")]
     NewerVersion(i64),
 
-    #[error("o nome do projeto não gera um nome de pasta válido")]
+    #[error("the project name does not produce a valid folder name")]
     InvalidFolderName,
 
     #[error(transparent)]
@@ -52,7 +50,7 @@ pub enum StoreError {
     #[error(transparent)]
     Prisma(#[from] alr_domain::prisma::PrismaError),
 
-    #[error("o item não existe ou foi apagado")]
+    #[error("the item does not exist or was deleted")]
     NotFound,
 
     #[error("{0}")]
@@ -61,16 +59,16 @@ pub enum StoreError {
     #[error("{0}")]
     Sync(String),
 
-    #[error("erro de arquivo: {0}")]
+    #[error("file error: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("erro no banco do projeto: {0}")]
+    #[error("project database error: {0}")]
     Database(#[from] sqlx::Error),
 
-    #[error("erro ao atualizar o banco do projeto: {0}")]
+    #[error("error updating the project database: {0}")]
     Migration(sqlx::migrate::MigrateError),
 
-    #[error("dado inválido no banco do projeto: {0}")]
+    #[error("invalid data in the project database: {0}")]
     Corrupt(String),
 }
 

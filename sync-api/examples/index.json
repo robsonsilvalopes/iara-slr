@@ -1,5 +1,5 @@
 {
-  "$comment": "Exemplos do contrato e o schema de cada um. Os de `valid` precisam passar; os de `invalid`, falhar. Os testes do desktop (crates/alr-sync) e da web usam esta lista.",
+  "$comment": "Examples of the contract and the schema of each one. Those in `valid` must pass; those in `invalid` must fail. The desktop (crates/alr-sync) and web tests use this list.",
   "valid": {
     "meta.json": "api.json#/$defs/meta",
     "projects.json": "api.json#/$defs/projectList",

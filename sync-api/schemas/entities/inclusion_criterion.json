@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "custom_id": {
-      "description": "Código legível (`IC1`).",
+      "description": "Readable code (`IC1`).",
       "type": "string"
     },
     "inclusion_criteria": {

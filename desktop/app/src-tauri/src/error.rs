@@ -31,7 +31,7 @@ impl CommandError {
     }
 
     pub fn no_project() -> Self {
-        Self::new("noProjectOpen", "nenhum projeto aberto")
+        Self::new("noProjectOpen", "no project is open")
     }
 }
 
@@ -139,7 +139,7 @@ impl From<StoreError> for CommandError {
             StoreError::Sync(_) => "sync",
             StoreError::Io(_) => "io",
             StoreError::Database(_) | StoreError::Migration(_) | StoreError::Corrupt(_) => {
-                tracing::error!(error = %err, "erro no banco do projeto");
+                tracing::error!(error = %err, "project database error");
                 "database"
             }
         };
@@ -160,7 +160,7 @@ impl From<ConfigError> for CommandError {
             ConfigError::ServerExists => "serverExists",
             ConfigError::ServerNotFound => "serverNotFound",
             ConfigError::Io(_) => {
-                tracing::error!(error = %err, "erro nas configurações");
+                tracing::error!(error = %err, "settings error");
                 "io"
             }
         };
@@ -175,7 +175,7 @@ impl From<SecretError> for CommandError {
             SecretError::Unavailable(_) => "secretStoreUnavailable",
             SecretError::Other(_) => "secretStore",
         };
-        tracing::warn!(error = %err, "erro no cofre de senhas");
+        tracing::warn!(error = %err, "password vault error");
         Self::new(code, err.to_string())
     }
 }
@@ -194,7 +194,7 @@ impl From<alr_sync::SyncError> for CommandError {
             SyncError::Io(_) => "io",
             SyncError::Other(_) => "sync",
         };
-        tracing::warn!(error = %err, "sincronização");
+        tracing::warn!(error = %err, "sync");
         Self::new(code, err.to_string())
     }
 }

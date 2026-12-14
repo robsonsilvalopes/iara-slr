@@ -100,7 +100,7 @@ async fn tables_have_the_contract_columns() {
         .fetch_all(&store.pool)
         .await
         .unwrap();
-        assert!(!columns.is_empty(), "{name}: tabela {table} não existe");
+        assert!(!columns.is_empty(), "{name}: table {table} does not exist");
         let local = strings(&m["localOnly"]);
         let actual: BTreeSet<String> = columns
             .into_iter()
@@ -110,7 +110,7 @@ async fn tables_have_the_contract_columns() {
 
         assert_eq!(
             actual, expected,
-            "{name}: colunas do desktop (esquerda) e do contrato (direita) diferentes"
+            "{name}: desktop (left) and contract (right) columns differ"
         );
     }
 }
@@ -123,7 +123,7 @@ fn sync_entities_follow_the_manifest() {
         .map(|m| m["name"].as_str().unwrap())
         .collect();
     let ours: Vec<&str> = crate::sync::ENTITIES.iter().map(|e| e.name).collect();
-    assert_eq!(ours, names, "ordem das entidades");
+    assert_eq!(ours, names, "entity order");
     for (m, e) in manifest.iter().zip(crate::sync::ENTITIES) {
         assert_eq!(m["desktopTable"], e.table, "{}: tabela", e.name);
         let local: BTreeSet<String> = e.local_only.iter().map(|s| s.to_string()).collect();

@@ -76,7 +76,7 @@ impl ScreeningRunner {
 
 fn payload(task: &Task) -> Result<ScreeningPayload, Failure> {
     serde_json::from_value(task.payload.clone())
-        .map_err(|e| Failure::permanent(format!("tarefa de triagem inválida: {e}")))
+        .map_err(|e| Failure::permanent(format!("invalid screening task: {e}")))
 }
 
 fn store_failure(err: StoreError) -> Failure {
@@ -111,7 +111,7 @@ impl Runner for ScreeningRunner {
                 }
                 Prepared::TextPending => {
                     return Err(Failure::temporary(
-                        "o texto do PDF ainda está sendo extraído",
+                        "the PDF text is still being extracted",
                         Some(TEXT_PENDING_WAIT),
                     ))
                 }
@@ -119,7 +119,7 @@ impl Runner for ScreeningRunner {
             let provider = work
                 .kind
                 .provider()
-                .ok_or_else(|| Failure::permanent("triagem humana não roda por IA"))?;
+                .ok_or_else(|| Failure::permanent("a human screening is not processed by AI"))?;
             let endpoint = endpoints(provider)?;
             let request = ChatRequest {
                 model: work.model_id.clone(),
@@ -162,7 +162,7 @@ impl Runner for ScreeningRunner {
             let prompt = jobs.prompt(&p.screening, &p.study).await;
             let outcome = ScreeningOutcome::failure(prompt, &message);
             if let Err(e) = jobs.save(&p.screening, &p.study, &outcome).await {
-                tracing::warn!(error = %e, "erro da triagem não gravado no estudo");
+                tracing::warn!(error = %e, "screening error not saved in the study");
             }
         })
     }

@@ -63,7 +63,7 @@ impl ProjectStore {
         if result.is_err() {
             // Não deixa uma pasta pela metade para trás.
             if let Err(e) = std::fs::remove_dir_all(&root) {
-                tracing::warn!(path = %root.display(), error = %e, "não foi possível remover a pasta incompleta");
+                tracing::warn!(path = %root.display(), error = %e, "could not remove the incomplete folder");
             }
         }
         result
@@ -123,7 +123,7 @@ impl ProjectStore {
         .await?;
         tx.commit().await?;
 
-        tracing::info!(path = %root.display(), "projeto criado");
+        tracing::info!(path = %root.display(), "project created");
         Ok(store)
     }
 
@@ -168,7 +168,7 @@ impl ProjectStore {
         let root = self.root.clone();
         self.close().await;
         if let Err(e) = std::fs::remove_dir_all(&root) {
-            tracing::warn!(path = %root.display(), error = %e, "pasta do clone não apagada");
+            tracing::warn!(path = %root.display(), error = %e, "clone folder not deleted");
         }
     }
 
@@ -204,7 +204,7 @@ impl ProjectStore {
         tx.commit().await?;
         store.hash_missing_pdfs().await?;
 
-        tracing::info!(path = %root.display(), "projeto aberto");
+        tracing::info!(path = %root.display(), "project opened");
         Ok(store)
     }
 
@@ -272,10 +272,10 @@ impl ProjectStore {
             None => Ok(()),
             Some(e) if Some(e.as_str()) == self.executor_for(true).as_deref() => Ok(()),
             Some(e) if e == "server" => Err(StoreError::NotExecutor(
-                "esta execução é processada pela fila da versão web".into(),
+                "this run is processed by the web version's queue".into(),
             )),
             Some(_) => Err(StoreError::NotExecutor(
-                "esta execução é processada no computador do responsável por ela".into(),
+                "this run is processed on the computer of the person responsible for it".into(),
             )),
         }
     }
@@ -298,7 +298,7 @@ impl ProjectStore {
                         .execute(&self.pool)
                         .await?;
                 }
-                Err(e) => tracing::warn!(study = %uuid, error = %e, "PDF sem hash"),
+                Err(e) => tracing::warn!(study = %uuid, error = %e, "PDF without a hash"),
             }
         }
         Ok(())
@@ -315,7 +315,7 @@ impl ProjectStore {
     /// Fecha o banco (checkpoint do WAL) e solta a trava.
     pub async fn close(self) {
         self.pool.close().await;
-        tracing::info!(path = %self.root.display(), "projeto fechado");
+        tracing::info!(path = %self.root.display(), "project closed");
     }
 
     pub async fn info(&self) -> Result<ProjectInfo, StoreError> {
@@ -386,7 +386,7 @@ async fn migrate(root: &Path, create: bool) -> Result<(), StoreError> {
         let broken: Option<String> = broken.map(|r| r.try_get(0)).transpose()?;
         match broken {
             Some(table) => Err(StoreError::Corrupt(format!(
-                "referências quebradas em {table} depois de atualizar o banco"
+                "broken references in {table} after updating the database"
             ))),
             None => Ok(()),
         }
@@ -476,7 +476,7 @@ pub(crate) async fn read_info(conn: &mut SqliteConnection) -> Result<ProjectInfo
     )))
     .fetch_optional(conn)
     .await?
-    .ok_or_else(|| StoreError::Corrupt("a linha do projeto não existe".into()))?;
+    .ok_or_else(|| StoreError::Corrupt("the project row does not exist".into()))?;
 
     Ok(ProjectInfo {
         uuid: row.try_get("uuid")?,

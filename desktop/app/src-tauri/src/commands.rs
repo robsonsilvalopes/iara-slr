@@ -134,14 +134,14 @@ pub fn set_secret(
     value: String,
 ) -> CommandResult<SettingsView> {
     state.secrets.set(key, &value)?;
-    tracing::info!(key = key.account(), "chave salva");
+    tracing::info!(key = key.account(), "key saved");
     Ok(settings_view(&state))
 }
 
 #[tauri::command]
 pub fn delete_secret(state: State<'_, AppState>, key: SecretKey) -> CommandResult<SettingsView> {
     state.secrets.delete(key)?;
-    tracing::info!(key = key.account(), "chave removida");
+    tracing::info!(key = key.account(), "key removed");
     Ok(settings_view(&state))
 }
 
@@ -181,7 +181,7 @@ pub async fn create_project(
     if !parent.is_dir() {
         return Err(CommandError::new(
             "parentMissing",
-            "a pasta escolhida não existe",
+            "the chosen folder does not exist",
         ));
     }
     let store = ProjectStore::create(&parent, &name, state.actor()).await?;
@@ -204,7 +204,7 @@ pub async fn open_project(state: State<'_, AppState>, path: String) -> CommandRe
         Err(err @ StoreError::NotAProject(_)) => {
             // Uma pasta de recentes que sumiu ou mudou: tira da lista.
             if let Err(e) = state.config().forget_recent(&path) {
-                tracing::warn!(error = %e, "não foi possível atualizar os recentes");
+                tracing::warn!(error = %e, "could not update the recent projects");
             }
             return Err(err.into());
         }
@@ -238,7 +238,7 @@ pub(crate) async fn replace_open_project(
         .config()
         .touch_recent(Path::new(&view.path), &view.info.name)
     {
-        tracing::warn!(error = %e, "não foi possível atualizar os recentes");
+        tracing::warn!(error = %e, "could not update the recent projects");
     }
     Ok(view)
 }
@@ -272,7 +272,7 @@ pub async fn update_project_info(
         .config()
         .touch_recent(Path::new(&view.path), &view.info.name)
     {
-        tracing::warn!(error = %e, "não foi possível atualizar os recentes");
+        tracing::warn!(error = %e, "could not update the recent projects");
     }
     Ok(view)
 }

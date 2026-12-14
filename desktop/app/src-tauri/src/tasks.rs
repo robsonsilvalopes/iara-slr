@@ -38,7 +38,7 @@ pub(crate) fn open_access_credentials(state: &AppState) -> OaCredentials {
     let core_key = match state.secrets.get(SecretKey::CoreApiKey) {
         Ok(key) => key,
         Err(e) => {
-            tracing::warn!(error = %e, "chave do CORE não lida do cofre");
+            tracing::warn!(error = %e, "CORE key not read from the vault");
             None
         }
     };
@@ -92,20 +92,20 @@ pub async fn start_executor(
     run_jobs: RunJobs,
 ) {
     let Some(app) = state.handle.get().cloned() else {
-        tracing::error!("executor de tarefas sem acesso à janela");
+        tracing::error!("task runner has no access to the window");
         return;
     };
     let runner = match runner(&app, state, jobs, pdf_jobs, run_jobs) {
         Ok(r) => r,
         Err(e) => {
-            tracing::error!(error = %e.message, "executor de tarefas não iniciado");
+            tracing::error!(error = %e.message, "task runner not started");
             return;
         }
     };
     let events = app.clone();
     let on_change = move |group: &str| {
         if let Err(e) = events.emit(TASKS_EVENT, TasksChanged { group_uuid: group }) {
-            tracing::warn!(error = %e, "evento da fila não enviado");
+            tracing::warn!(error = %e, "queue event not sent");
         }
     };
     match Executor::start(tasks, runner, ExecutorConfig::default(), on_change).await {
@@ -115,7 +115,7 @@ pub async fn start_executor(
                 previous.shutdown().await;
             }
         }
-        Err(e) => tracing::error!(error = %e, "executor de tarefas não iniciado"),
+        Err(e) => tracing::error!(error = %e, "task runner not started"),
     }
 }
 

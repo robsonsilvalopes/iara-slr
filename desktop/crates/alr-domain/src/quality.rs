@@ -101,29 +101,29 @@ pub struct QuestionInput {
 #[derive(Debug, Clone, PartialEq, Error, Serialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum QualityError {
-    #[error("a questão precisa de um texto")]
+    #[error("the question needs a text")]
     QuestionRequired,
-    #[error("o código da questão passa de 30 caracteres")]
+    #[error("the question code is longer than 30 characters")]
     QuestionIdTooLong,
-    #[error("a dimensão passa de 255 caracteres")]
+    #[error("the dimension is longer than 255 characters")]
     DimensionTooLong,
-    #[error("o código {custom_id} já é de outra questão")]
+    #[error("the code {custom_id} already belongs to another question")]
     QuestionIdTaken { custom_id: String },
-    #[error("a questão precisa de 1 a 20 notas")]
+    #[error("the question needs 1 to 20 scores")]
     OptionsCount,
-    #[error("as notas vão de -999999 a 999999")]
+    #[error("the scores go from -999999 to 999999")]
     ScoreOutOfRange,
-    #[error("a descrição de uma nota passa de 5000 caracteres")]
+    #[error("a score description is longer than 5000 characters")]
     DescriptionTooLong,
-    #[error("cada nota da questão precisa ser diferente")]
+    #[error("each score of the question must be different")]
     DuplicateScores,
-    #[error("crie as questões de qualidade antes de uma avaliação")]
+    #[error("create the quality questions before an assessment")]
     NoQuestions,
-    #[error("a nota {score} não é uma das notas de {custom_id}")]
+    #[error("the score {score} is not one of the scores of {custom_id}")]
     InvalidScore { score: f64, custom_id: String },
-    #[error("a justificativa passa de 10000 caracteres")]
+    #[error("the justification is longer than 10000 characters")]
     JustificationTooLong,
-    #[error("a avaliação de qualidade não está ligada neste projeto")]
+    #[error("quality assessment is not enabled in this project")]
     Disabled,
 }
 
