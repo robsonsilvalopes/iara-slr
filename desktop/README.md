@@ -64,7 +64,6 @@ IAra-slr follows the established SLR process (planning → execution → reporti
 | Project | Local `.alrproj` folder | Server database |
 | Accounts | None; your reviewer name in Settings | Login and collaborator invitations |
 | PDF → Markdown | PDFium (built in) | pymupdf4llm (Python) |
-| RQ answers | Written by the researcher in the report | Also by RAG over the included PDFs |
 | Pair work | Exchanging files or syncing with the web | Native |
 
 The planning export formats are the same, and "Download from server" brings a project that already exists on the web to the desktop.

@@ -2,7 +2,7 @@
 
 > Web app of [IAra-slr](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). The desktop app is in [desktop/](../desktop/README.md) and the sync contract in [sync-api/](../sync-api/README.md).
 
-**IAra-slr** is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, and **RAG-based report generation**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
+**IAra-slr** is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, **quality assessment**, and **reporting**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
 
 **Live demo of the original AI LitReview:** [https://ailitreview.dzp.net.br](https://ailitreview.dzp.net.br)
 
@@ -32,7 +32,7 @@ IAra-slr follows the established SLR process (planning → execution → reporti
 |-------|---------------------------|
 | **Planning** | Protocol definition: research questions (RQs), search strings, inclusion criteria (ICs), exclusion criteria (ECs), and the data extraction form (extraction fields). |
 | **Execution** | Study import (Excel/CSV, BibTeX/RIS, manual entry, bulk PDF upload), duplicate removal, **initial selection** (title/abstract), **final selection** (full-text PDF), **data extraction**, and an optional **quality assessment** of the included studies. |
-| **Reporting** | Study Flow Diagram (Sankey chart), answers to RQs via **Retrieval-Augmented Generation (RAG)** over included PDFs, and evidence export (including **XLS export** per phase). |
+| **Reporting** | Study Flow Diagram (Sankey chart), RQ answers written by the researchers, PRISMA 2020 flow diagram and checklist, and evidence export (including **XLS export** per phase). |
 
 Searches in bibliographic databases are performed **outside** the tool; candidate studies are then imported into the project.
 
@@ -52,7 +52,7 @@ Searches in bibliographic databases are performed **outside** the tool; candidat
 | **Prompt templates** | Per-project, per-activity templates with dynamic variables (see [Prompt templates](#prompt-templates)). |
 | **Human-in-the-loop** | Compare multiple LLM outputs (e.g. Likert scores per criterion) before include/exclude decisions. |
 | **Transparency** | Per-study **token usage**, **processing time**, and **cost (USD)** for API-based screenings. |
-| **Report & auditability** | RAG-based RQ synthesis, Sankey Study Flow Diagram, XLS export at each phase. |
+| **Report & auditability** | RQ answers recorded in the report, Sankey Study Flow Diagram, PRISMA 2020 flow diagram and checklist, XLS export at each phase. |
 | **LLM providers** | **OpenRouter** (cloud, pay-as-you-go) and **Ollama** (local, privacy-friendly). |
 
 ## What's new
@@ -412,7 +412,7 @@ The planning can be saved and reused at any time with **Export / Import Project*
 
 ### 8. Report generation
 
-- Open **Report** for the protocol summary, **Study Flow Diagram (Sankey)**, and **RAG-based answers** to RQs from included studies.
+- Open **Report** for the protocol summary, **Study Flow Diagram (Sankey)**, and the **answers to the RQs**, written by the researchers from the included studies.
 - Open **Report → PRISMA 2020** for the PRISMA 2020 flow diagram (SVG/PNG) and the filled checklist (XLSX).
 - Generate, print, or export evidence as provided in the UI.
 
