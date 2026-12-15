@@ -1,6 +1,6 @@
-//! Mostra as linhas de uma página como o PDFium as entrega (para depurar a montagem).
+//! Shows the lines of a page as PDFium delivers them (to debug the assembly).
 //!
-//! `cargo run -p alr-pdf --example glyphs -- <biblioteca do PDFium> <PDF> <página (1..)> [texto]`
+//! `cargo run -p alr-pdf --example glyphs -- <PDFium library> <PDF> <page (1..)> [text]`
 
 use std::path::Path;
 
@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pages = converter.pages(Path::new(&args[1]))?;
     let page = &pages[args[2].parse::<usize>()? - 1];
     let filter = args.get(3);
-    println!("página {} x {}", page.width, page.height);
+    println!("page {} x {}", page.width, page.height);
     let mut line = String::new();
     let mut first: Option<&alr_pdf::Glyph> = None;
     let mut last: Option<&alr_pdf::Glyph> = None;

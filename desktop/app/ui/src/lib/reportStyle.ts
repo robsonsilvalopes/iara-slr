@@ -1,6 +1,6 @@
 /**
- * Estilo do documento do relatório: o mesmo na tela, na impressão e no HTML exportado (que não
- * leva o CSS do app). Cores fixas, sem as variáveis do tema.
+ * Style of the report document: the same on screen, in print, and in the exported HTML (which does
+ * not carry the app's CSS). Fixed colors, without the theme variables.
  */
 export const REPORT_CSS = `
 .report-doc {

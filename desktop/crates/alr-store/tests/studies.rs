@@ -69,7 +69,11 @@ async fn manual_and_imported_studies_get_codes_and_databases() {
 
     let page = store.study_page(&StudyQuery::default()).await.unwrap();
     let ids: Vec<_> = page.rows.iter().map(|r| r.custom_id.as_str()).collect();
-    assert_eq!(ids, ["S1", "S2", "S10", "S11"], "ordem natural dos códigos");
+    assert_eq!(
+        ids,
+        ["S1", "S2", "S10", "S11"],
+        "natural order of the codes"
+    );
     assert_eq!(page.total, 4);
     assert_eq!(page.rows[1].database.as_deref(), Some("Scopus"));
 
@@ -91,7 +95,7 @@ async fn manual_and_imported_studies_get_codes_and_databases() {
         .unwrap();
     assert_eq!(searched.filtered, 1);
 
-    // Apagar a string de busca desvincula o estudo; a fonte em texto continua.
+    // Deleting the search string unlinks the study; the text source stays.
     store.delete_search_string(&scopus.uuid).await.unwrap();
     let s2 = store.study(&page.rows[1].uuid).await.unwrap();
     assert_eq!(s2.search_string_uuid, None);
@@ -181,7 +185,8 @@ async fn pdfs_are_copied_and_matched_by_name() {
     let first_pdf = store.root().join(attached.pdf_path.clone().unwrap());
     assert!(first_pdf.exists());
 
-    // s2.pdf é do duplicado excluído: vai para o registro mantido, e o PDF antigo some.
+    // s2.pdf belongs to the excluded duplicate: it goes to the kept record, and the old PDF is
+    // gone.
     let result = store
         .attach_pdfs_by_name(&[write("s2.pdf"), write("S99.pdf")])
         .await
@@ -260,7 +265,7 @@ async fn duplicates_are_marked_with_the_duplicate_criterion() {
         .unwrap();
     assert_eq!(criteria.exclusion, [ec[1].uuid.clone()]);
 
-    // Rodar de novo não cria outro critério nem repete a marcação.
+    // Running again does not create another criterion or repeat the mark.
     store.auto_remove_duplicates().await.unwrap();
     assert_eq!(
         store
@@ -279,7 +284,7 @@ async fn duplicates_are_marked_with_the_duplicate_criterion() {
     let included = store.included_after_duplicates().await.unwrap();
     assert_eq!(included.len(), 2);
 
-    // Trocar a decisão para incluído tira os critérios de exclusão.
+    // Changing the decision to included removes the exclusion criteria.
     let s = store
         .set_duplicates_decision(&excluded.rows[0].uuid, Some(true), &[])
         .await

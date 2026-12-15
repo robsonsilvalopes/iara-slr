@@ -28,8 +28,8 @@ struct Setup {
     studies: Vec<String>,
 }
 
-/// Projeto com `n` estudos mantidos após os duplicados, um template da seleção inicial, um
-/// critério de inclusão e um de exclusão.
+/// Project with `n` studies kept after the duplicates, an initial selection template, one inclusion
+/// criterion, and one exclusion criterion.
 async fn setup(dir: &std::path::Path, n: usize, calibration: bool) -> Setup {
     let store = ProjectStore::create(dir, "RSL", actor()).await.unwrap();
     store
@@ -145,14 +145,14 @@ fn ai(name: &str, scope: Scope, template: &str, temperature: f64) -> NewScreenin
     }
 }
 
-/// Uma resposta do Ollama com decisão e notas.
+/// An Ollama response with a decision and scores.
 fn answer(status: Option<bool>, ec_score: i64) -> ScreeningOutcome {
     let content = match status {
         Some(s) => format!(
             "{{\"status\": {}, \"criteria\": [{{\"id\": \"EC1\", \"score\": {ec_score}}}]}}",
             u8::from(s)
         ),
-        None => "não sei".into(),
+        None => "I don't know".into(),
     };
     ScreeningOutcome {
         status,
@@ -171,7 +171,7 @@ async fn screenings_record_decisions_and_criteria() {
     let s = setup(dir.path(), 3, false).await;
     let store = &s.store;
 
-    // Validações do `store` da web.
+    // Validations of the web's `store`.
     let mut no_template = ai("x", Scope::All, &s.template, 0.1);
     no_template.input.template_uuid = None;
     assert!(matches!(
@@ -182,7 +182,7 @@ async fn screenings_record_decisions_and_criteria() {
     ));
     assert!(matches!(
         store
-            .add_screening(ScreeningPhase::Initial, human("amostra", Scope::Sample))
+            .add_screening(ScreeningPhase::Initial, human("sample", Scope::Sample))
             .await,
         Err(StoreError::Screening(ScreeningError::SampleRequired))
     ));
@@ -212,7 +212,7 @@ async fn screenings_record_decisions_and_criteria() {
         )
         .await
         .unwrap();
-    // Critério de outro tipo não vale para a decisão.
+    // A criterion of another type does not count for the decision.
     assert!(store
         .set_screening_decision(
             &h.uuid,
@@ -223,10 +223,10 @@ async fn screenings_record_decisions_and_criteria() {
         .await
         .is_err());
 
-    // A tarefa monta o prompt com o estudo e os critérios.
+    // The task builds the prompt with the study and the criteria.
     let jobs = store.screening_jobs();
     let Prepared::Ready(work) = jobs.prepare(&a.uuid, &s.studies[0]).await.unwrap() else {
-        panic!("tarefa sem prompt")
+        panic!("task without a prompt")
     };
     assert!(work
         .prompt
@@ -241,7 +241,7 @@ async fn screenings_record_decisions_and_criteria() {
     jobs.save(
         &a.uuid,
         &s.studies[1],
-        &ScreeningOutcome::failure(None, "sem conexão"),
+        &ScreeningOutcome::failure(None, "no connection"),
     )
     .await
     .unwrap();
@@ -270,10 +270,11 @@ async fn screenings_record_decisions_and_criteria() {
         .study_screenings(ScreeningPhase::Initial, &s.studies[1])
         .await
         .unwrap();
-    assert_eq!(failed[1].error.as_deref(), Some("sem conexão"));
+    assert_eq!(failed[1].error.as_deref(), Some("no connection"));
     assert!(failed[1].answered);
 
-    // Pendentes: só o estudo sem decisão desta triagem (o com erro conta como pendente).
+    // Pending: only the study without a decision in this screening (the one with an error counts as
+    // pending).
     assert_eq!(
         store.screening_targets(&a.uuid, true).await.unwrap(),
         vec![s.studies[1].clone(), s.studies[2].clone()]
@@ -283,13 +284,13 @@ async fn screenings_record_decisions_and_criteria() {
         Vec::<String>::new()
     );
 
-    // Planilha da triagem.
+    // Spreadsheet of the screening.
     let (sc, rows) = store.screening_export(&a.uuid).await.unwrap();
     assert_eq!(sc.name, "Llama");
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].custom_id, "S1");
 
-    // Só a data muda; apagar leva respostas e critérios.
+    // Only the date changes; deleting takes the responses and criteria.
     let moved = store
         .update_screening_date(&a.uuid, "2026-12-01")
         .await
@@ -311,7 +312,7 @@ async fn screenings_record_decisions_and_criteria() {
         )
         .await
         .unwrap();
-    assert_eq!(again.number, 3, "números não voltam");
+    assert_eq!(again.number, 3, "numbers do not come back");
 }
 
 #[tokio::test]
@@ -342,14 +343,14 @@ async fn initial_decisions_follow_the_origin_rules() {
         vec![s.ic.clone()]
     );
 
-    // Comentário vazio apaga.
+    // An empty comment deletes it.
     store
         .set_initial_decision(&s.studies[0], Some(true), &[], Some("  "))
         .await
         .unwrap();
     assert_eq!(store.initial_note(&s.studies[0]).await.unwrap().1, None);
 
-    // "Incluir todos os N/A".
+    // "Include all N/A".
     assert_eq!(
         store.include_initial_na(false).await.unwrap(),
         IncludeNaOutcome::Included { count: 2 }
@@ -397,7 +398,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
         Err(StoreError::Calibration(CalibrationError::AlreadyDrawn))
     ));
 
-    // Mesma semente, mesmos estudos; aumentar mantém os sorteados.
+    // Same seed, same studies; enlarging keeps those already drawn.
     let flags = store.calibration_flags().await.unwrap();
     assert_eq!(flags.sample.len(), 5);
     assert_eq!(store.enlarge_calibration(0.5).await.unwrap(), 5);
@@ -417,7 +418,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
         .collect();
     assert_eq!(sample.len(), 10);
 
-    // Duas pessoas triam a amostra; a decisão de referência é a do estudo.
+    // Two people screen the sample; the reference decision is the study's.
     let h1 = store
         .add_screening(ScreeningPhase::Initial, human("Ana", Scope::Sample))
         .await
@@ -432,7 +433,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
             .set_screening_decision(&h1.uuid, study, Some(include), &[])
             .await
             .unwrap();
-        // Bia diverge no primeiro estudo.
+        // Bia disagrees on the first study.
         let other = if i == 0 { !include } else { include };
         store
             .set_screening_decision(&h2.uuid, study, Some(other), &[])
@@ -450,7 +451,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
     assert_eq!(state.step, CalibrationStep::Ai);
     assert_eq!(store.calibration_flags().await.unwrap().divergent.len(), 1);
 
-    // Uma configuração de IA acerta tudo na amostra.
+    // One AI configuration gets everything right on the sample.
     let cfg = store
         .add_screening(
             ScreeningPhase::Initial,
@@ -479,7 +480,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
         Err(StoreError::Calibration(CalibrationError::NotAConfig))
     ));
 
-    // Aplicada ao resto em duas execuções.
+    // Applied to the rest in two runs.
     let runs = store.apply_calibration(&cfg.uuid, false, 2).await.unwrap();
     assert_eq!(runs.len(), 2);
     let run1 = store.screening(&runs[0]).await.unwrap();
@@ -491,8 +492,8 @@ async fn sample_calibration_from_draw_to_consolidation() {
         CalibrationStep::Consolidate
     );
 
-    // Resto: incluído, exclusão firme, exclusão fraca, divergência, ilegível, decidido por uma
-    // pessoa e sem resposta.
+    // Rest: included, firm exclusion, weak exclusion, disagreement, unreadable, decided by a
+    // person, and without a response.
     let both = |status: Option<bool>, score: i64| (answer(status, score), answer(status, score));
     let cases = [
         both(Some(true), 1),
@@ -506,17 +507,17 @@ async fn sample_calibration_from_draw_to_consolidation() {
         jobs.save(&runs[0], study, a).await.unwrap();
         jobs.save(&runs[1], study, b).await.unwrap();
     }
-    // Estudo 6: decidido por uma pessoa antes da consolidação.
+    // Study 6: decided by a person before the consolidation.
     store
         .set_initial_decision(&rest[5], Some(false), &[], None)
         .await
         .unwrap();
-    // Nota numa decisão em aberto fica no fim do comentário.
+    // A note on an open decision stays at the end of the comment.
     store
-        .set_initial_decision(&rest[2], None, &[], Some("ler o texto completo"))
+        .set_initial_decision(&rest[2], None, &[], Some("read the full text"))
         .await
         .unwrap();
-    // Os mesmos critérios da IA nas duas execuções.
+    // The same AI criteria in both runs.
     let ec_uuid = s.ec.clone();
     let mut firm = answer(Some(false), 7);
     firm.criteria = vec![ec_uuid.clone()];
@@ -550,14 +551,14 @@ async fn sample_calibration_from_draw_to_consolidation() {
     assert_eq!(origin.map(|o| o.as_str()), Some("review"));
     let comment = comment.unwrap();
     assert!(comment.contains("weak exclusion (no criterion with an extreme score)"));
-    assert!(comment.ends_with("\nler o texto completo"));
+    assert!(comment.ends_with("\nread the full text"));
     assert_eq!(store.pending_review().await.unwrap(), 3);
     assert_eq!(
         store.calibration_state().await.unwrap().step,
         CalibrationStep::Done
     );
 
-    // Tabela da seleção inicial: recortes da calibração e a decisão de uma triagem.
+    // Initial selection table: calibration views and the decision of a screening.
     let page = |q: alr_store::StudyQuery| async move { store.study_page(&q).await.unwrap() };
     let base = alr_store::StudyQuery {
         initial_phase: true,
@@ -584,7 +585,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
     .await;
     assert_eq!(
         excluded_by_bia.filtered, 6,
-        "5 exclusões de Ana e a divergência"
+        "Ana's 5 exclusions and the disagreement"
     );
     assert_eq!(excluded_by_bia.rows[0].screening_status, Some(false));
     let ai = page(alr_store::StudyQuery {
@@ -595,7 +596,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
     assert_eq!(ai.filtered, 2);
     assert_eq!(ai.rows[0].initial_origin.as_deref(), Some("ai"));
 
-    // Revisar um caso marcado o torna "revisado"; incluir os N/A pede confirmação.
+    // Reviewing a flagged case makes it "reviewed"; including the N/A asks for confirmation.
     store
         .set_initial_decision(&rest[2], Some(true), &[], None)
         .await
@@ -618,7 +619,7 @@ async fn sample_calibration_from_draw_to_consolidation() {
         IncludeNaOutcome::Included { count: 6 }
     );
 
-    // A etapa "Seleção inicial" fica completa.
+    // The "Initial selection" step is complete.
     let steps = store.step_statuses().await.unwrap();
     let initial = steps
         .iter()
@@ -627,8 +628,8 @@ async fn sample_calibration_from_draw_to_consolidation() {
     assert!(initial.done);
 }
 
-/// Um projeto criado antes da Fase 4 (migrations 1 a 5) com estudos e critérios marcados abre,
-/// migra sem quebrar referências e passa a aceitar a origem `na_bulk`.
+/// A project created before Phase 4 (migrations 1 to 5) with studies and marked criteria opens,
+/// migrates without breaking references, and now accepts the source `na_bulk`.
 #[tokio::test]
 async fn projects_from_before_phase_4_are_migrated() {
     use sqlx::{ConnectOptions, Connection};
@@ -644,7 +645,7 @@ async fn projects_from_before_phase_4_are_migrated() {
         let _ = std::fs::remove_file(root.join(name));
     }
 
-    // Banco só com as migrations 1 a 5.
+    // Database with only migrations 1 to 5.
     let old = tempfile::tempdir().unwrap();
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
     for entry in std::fs::read_dir(&source).unwrap() {
@@ -709,7 +710,7 @@ async fn projects_from_before_phase_4_are_migrated() {
             .map(|o| o.as_str()),
         Some("na_bulk")
     );
-    // O rowid (base do sorteio da amostra) é o mesmo de antes.
+    // The rowid (basis of the sample draw) is the same as before.
     let order = store
         .study_uuids(&alr_store::StudyQuery::default())
         .await
@@ -718,8 +719,8 @@ async fn projects_from_before_phase_4_are_migrated() {
     assert_eq!(rowid, 2);
 }
 
-/// Duas pessoas com cópias separadas do projeto: a triagem de uma vai para a outra pelo arquivo
-/// de troca, achando os estudos pelo DOI ou título e os critérios pelo código.
+/// Two people with separate copies of the project: one's screening goes to the other through the
+/// exchange file, matching the studies by DOI or title and the criteria by code.
 #[tokio::test]
 async fn screenings_travel_between_reviewers() {
     let dir_a = tempfile::tempdir().unwrap();
@@ -731,7 +732,7 @@ async fn screenings_travel_between_reviewers() {
         name: "Revisora B".into(),
         initials: Some("RB".into()),
     };
-    // A cópia de B é aberta por Bia.
+    // B's copy is opened by Bia.
     let root_b = b.store.root().to_path_buf();
     b.store.close().await;
     let store_b = ProjectStore::open(&root_b, bia).await.unwrap();
@@ -740,7 +741,7 @@ async fn screenings_travel_between_reviewers() {
         .add_screening(ScreeningPhase::Initial, human("Bia", Scope::All))
         .await
         .unwrap();
-    // Os uuids dos estudos são diferentes nas duas cópias: vale o título.
+    // The uuids of the studies differ in the two copies: the title is used.
     let b_studies = store_b
         .study_uuids(&alr_store::StudyQuery::default())
         .await
@@ -787,7 +788,7 @@ async fn screenings_travel_between_reviewers() {
     assert_eq!(per_study[0].status, Some(false));
     assert_eq!(per_study[0].criteria.exclusion, vec![a.ec.clone()]);
 
-    // Bia continua e manda de novo: a mesma triagem é atualizada.
+    // Bia continues and sends it again: the same screening is updated.
     store_b
         .set_screening_decision(&mine.uuid, &b_studies[2], Some(true), &[])
         .await
@@ -805,7 +806,7 @@ async fn screenings_travel_between_reviewers() {
         1
     );
 
-    // Kappa entre Ana e Bia.
+    // Kappa between Ana and Bia.
     let ana = a
         .store
         .add_screening(ScreeningPhase::Initial, human("Ana", Scope::All))

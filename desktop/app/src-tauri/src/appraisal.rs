@@ -1,5 +1,5 @@
-//! Comandos da extração de dados e da avaliação de qualidade (Fase 6): campos e questões,
-//! extrações e avaliações humanas e por IA, o que cada estudo recebeu e as planilhas.
+//! Commands for data extraction and quality assessment (Phase 6): fields and questions, human and
+//! AI extractions and assessments, what each study got, and the spreadsheets.
 
 use std::path::PathBuf;
 
@@ -27,8 +27,8 @@ fn io(e: impl std::fmt::Display) -> CommandError {
     CommandError::new("io", e.to_string())
 }
 
-/// Põe na fila os estudos de uma execução por IA: todos ou só os sem resposta. Devolve
-/// quantos entraram.
+/// Queues the studies of an AI run: all of them or only those without an answer. Returns how many
+/// were queued.
 async fn enqueue(state: &AppState, run: &str, only_pending: bool) -> CommandResult<u64> {
     let (targets, provider, phase) = {
         let guard = state.project.lock().await;
@@ -53,7 +53,7 @@ async fn enqueue(state: &AppState, run: &str, only_pending: bool) -> CommandResu
     with_executor(state, async |e| Ok(e.requeue(&tasks).await?)).await
 }
 
-// ---------------------------------------------------------------- campos de extração
+// ---------------------------------------------------------------- extraction fields
 
 #[tauri::command]
 pub async fn list_extraction_fields(state: State<'_, AppState>) -> CommandResult<Vec<FieldView>> {
@@ -91,7 +91,7 @@ pub async fn delete_extraction_field(
     Ok(store_of(&guard)?.delete_extraction_field(&uuid).await?)
 }
 
-// ---------------------------------------------------------------- questões de qualidade
+// ---------------------------------------------------------------- quality questions
 
 #[tauri::command]
 pub async fn list_quality_questions(
@@ -131,7 +131,7 @@ pub async fn delete_quality_question(
     Ok(store_of(&guard)?.delete_quality_question(&uuid).await?)
 }
 
-// ---------------------------------------------------------------- extrações e avaliações
+// ---------------------------------------------------------------- extractions and assessments
 
 #[tauri::command]
 pub async fn list_runs(
@@ -148,7 +148,7 @@ pub async fn get_run(state: State<'_, AppState>, uuid: String) -> CommandResult<
     Ok(store_of(&guard)?.run(&uuid).await?)
 }
 
-/// Cria a extração ou avaliação; uma por IA começa a rodar na hora, como na web.
+/// Creates the extraction or assessment; an AI one starts running right away, as on the web.
 #[tauri::command]
 pub async fn add_run(
     state: State<'_, AppState>,
@@ -171,7 +171,7 @@ pub async fn add_run(
     Ok(run)
 }
 
-/// Apaga a execução: as tarefas dela saem da fila primeiro.
+/// Deletes the run: its tasks leave the queue first.
 #[tauri::command]
 pub async fn delete_run(state: State<'_, AppState>, uuid: String) -> CommandResult<()> {
     with_executor(&state, async |e| {
@@ -184,7 +184,7 @@ pub async fn delete_run(state: State<'_, AppState>, uuid: String) -> CommandResu
     Ok(store_of(&guard)?.delete_run(&uuid).await?)
 }
 
-/// Roda a IA de novo: em todos os estudos ou só nos sem resposta.
+/// Runs the AI again: on every study or only on those without an answer.
 #[tauri::command]
 pub async fn process_run(
     state: State<'_, AppState>,
@@ -233,7 +233,7 @@ pub async fn get_quality_study(
     Ok(store_of(&guard)?.quality_detail(&run, &study).await?)
 }
 
-/// Grava as notas da pessoa e devolve o total do estudo.
+/// Saves the person's scores and returns the study's total.
 #[tauri::command]
 pub async fn save_quality_scores(
     state: State<'_, AppState>,
@@ -247,7 +247,7 @@ pub async fn save_quality_scores(
         .await?)
 }
 
-/// Caminho sugerido para a planilha da execução, na pasta `exports/` do projeto.
+/// Suggested path for the run's spreadsheet, in the project's `exports/` folder.
 #[tauri::command]
 pub async fn run_export_path(state: State<'_, AppState>, uuid: String) -> CommandResult<PathBuf> {
     let guard = state.project.lock().await;
@@ -264,8 +264,8 @@ fn cell(v: &Value) -> String {
     }
 }
 
-/// A planilha da execução: na extração, a aba "Extraction Data" (`downloadExtractionData`); na
-/// qualidade, "Quality assessment" e "Questions" (`download`). Devolve quantos estudos.
+/// The run's spreadsheet: for extraction, the "Extraction Data" sheet (`downloadExtractionData`);
+/// for quality, "Quality assessment" and "Questions" (`download`). Returns how many studies.
 #[tauri::command]
 pub async fn export_run(
     state: State<'_, AppState>,

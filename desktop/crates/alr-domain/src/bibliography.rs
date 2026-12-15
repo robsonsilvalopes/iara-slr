@@ -1,8 +1,8 @@
-//! Leitura de exportações BibTeX e RIS (Scopus, Web of Science, IEEE, ACM, PubMed...) em campos
-//! de estudo, como `app/Services/BibliographyParser.php` da web.
+//! Reads BibTeX and RIS exports (Scopus, Web of Science, IEEE, ACM, PubMed...) into study fields,
+//! like the web's `app/Services/BibliographyParser.php`.
 //!
-//! O PHP trabalha com bytes e expressões sem a flag `u`; por isso `\s`, `trim()` e `strtolower()`
-//! aqui só tratam ASCII.
+//! The PHP works with bytes and expressions without the `u` flag; that is why `\s`, `trim()`, and
+//! `strtolower()` only handle ASCII here.
 
 use std::sync::LazyLock;
 
@@ -19,7 +19,7 @@ pub enum BibFormat {
 }
 
 impl BibFormat {
-    /// Valor de `registration_method` dos estudos importados.
+    /// Value of `registration_method` for imported studies.
     pub fn registration_method(self) -> &'static str {
         match self {
             BibFormat::Bibtex => "BibTeX",
@@ -28,7 +28,7 @@ impl BibFormat {
     }
 }
 
-/// Um estudo lido do arquivo. Campos vazios ficam `None`.
+/// A study read from the file. Empty fields are `None`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BibRecord {
@@ -43,7 +43,7 @@ pub struct BibRecord {
     pub document_type: Option<String>,
 }
 
-#[allow(clippy::unwrap_used)] // expressões fixas, testadas
+#[allow(clippy::unwrap_used)] // fixed expressions, tested
 fn re(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap()
 }
@@ -71,7 +71,7 @@ static ACCENT: LazyLock<Regex> = LazyLock::new(|| {
 });
 static COMMAND: LazyLock<Regex> = LazyLock::new(|| re(r"\\[a-zA-Z]+(?-u:\s)*"));
 
-/// Formato pelo conteúdo (para exportações `.txt`) ou, se não der, pela extensão.
+/// Format from the content (for `.txt` exports) or, failing that, from the extension.
 pub fn detect_format(content: &str, extension: &str) -> Option<BibFormat> {
     if RIS_DETECT.is_match(content) {
         return Some(BibFormat::Ris);
@@ -86,7 +86,7 @@ pub fn detect_format(content: &str, extension: &str) -> Option<BibFormat> {
     }
 }
 
-/// Lê o conteúdo no formato dado. Referências sem título são ignoradas.
+/// Reads the content in the given format. References without a title are ignored.
 pub fn parse(content: &str, format: BibFormat) -> Vec<BibRecord> {
     let content = content.strip_prefix('\u{feff}').unwrap_or(content);
     let content = content.replace("\r\n", "\n").replace('\r', "\n");
@@ -134,7 +134,7 @@ fn parse_ris(content: &str) -> Vec<BibRecord> {
             ris_push(record, tag, value);
             last_tag = Some(tag.to_string());
         } else if let (Some(record), Some(tag)) = (current.as_mut(), last_tag.as_deref()) {
-            // Linha de continuação (resumos longos quebrados por algumas bases).
+            // Continuation line (long abstracts broken by some databases).
             if !php::trim(line).is_empty() {
                 if let Some(last) = record
                     .iter_mut()
@@ -218,7 +218,7 @@ fn ris_type(kind: &str) -> String {
 
 // ------------------------------------------------------------- BibTeX
 
-/// `substr` do PHP com limites tolerantes, em bytes, voltando a texto.
+/// PHP's `substr` with tolerant limits, in bytes, back to text.
 fn slice(bytes: &[u8], start: usize, end: usize) -> String {
     let end = end.min(bytes.len());
     let start = start.min(end);
@@ -245,7 +245,7 @@ fn parse_bibtex(content: &str) -> Vec<BibRecord> {
         let close = if open == b'{' { b'}' } else { b')' };
         let body_start = at + m[0].len();
 
-        // Delimitador de fechamento correspondente, respeitando chaves aninhadas.
+        // Matching closing delimiter, respecting nested braces.
         let mut depth = 1;
         let mut i = body_start;
         while i < len && depth > 0 {
@@ -274,7 +274,7 @@ fn parse_bibtex(content: &str) -> Vec<BibRecord> {
     studies
 }
 
-/// Lê `chave, campo = {valor}, campo = "valor", campo = 2020` em pares (campo, valor).
+/// Reads `key, field = {value}, field = "value", field = 2020` into (field, value) pairs.
 fn bibtex_fields(body: &str) -> Vec<(String, String)> {
     let mut fields: Vec<(String, String)> = Vec::new();
     let bytes = body.as_bytes();
@@ -293,7 +293,7 @@ fn bibtex_fields(body: &str) -> Vec<(String, String)> {
         i += m[0].len();
 
         let mut value = String::new();
-        // Um valor pode ser várias partes unidas por "#".
+        // A value can be several parts joined by "#".
         while i < len {
             let ch = bytes[i];
             if ch == b'{' {
@@ -332,7 +332,7 @@ fn bibtex_fields(body: &str) -> Vec<(String, String)> {
                 value.push_str(&slice(bytes, start, i));
                 i += 1;
             } else if let Some(bare) = body.get(i..).and_then(|s| BARE_VALUE.find(s)) {
-                // Número ou macro @string (a macro fica como texto).
+                // Number or @string macro (the macro is kept as text).
                 value.push_str(bare.as_str());
                 i += bare.len();
             }
@@ -355,7 +355,7 @@ fn bibtex_fields(body: &str) -> Vec<(String, String)> {
 
 fn bibtex_to_study(kind: &str, f: &[(String, String)]) -> Option<BibRecord> {
     let get = |key: &str| f.iter().find(|(n, _)| n == key).map(|(_, v)| v.clone());
-    // `$a ?? $b`: o primeiro campo presente, mesmo vazio.
+    // `$a ?? $b`: the first field present, even if empty.
     let first = |keys: &[&str]| keys.iter().find_map(|k| get(k));
 
     let title = get("title").filter(|t| !t.is_empty())?;
@@ -492,7 +492,7 @@ fn accent(mark: &str, letter: &str) -> Option<&'static str> {
     })
 }
 
-/// Pares do `strtr` do PHP; ele troca sempre a chave mais longa possível, numa passada só.
+/// Pairs of PHP's `strtr`; it always replaces the longest possible key, in a single pass.
 const REPLACEMENTS: &[(&str, &str)] = &[
     ("---", "—"),
     ("\\ss", "ß"),
@@ -530,23 +530,23 @@ fn strtr(value: &str) -> String {
     out
 }
 
-/// LaTeX comum em texto: acentos, caracteres escapados e chaves de agrupamento.
+/// Common LaTeX to text: accents, escaped characters, and grouping braces.
 pub fn clean_latex(value: &str) -> String {
-    // \'{e}, {\'e}, \'e, \~{\i}, \c{c}, \c c (comandos de letra precisam de chave ou espaço,
-    // para \cite e \verb não virarem acentos).
+    // \'{e}, {\'e}, \'e, \~{\i}, \c{c}, \c c (letter commands need a brace or a space, so that
+    // \cite and \verb do not become accents).
     let value = ACCENT.replace_all(value, |m: &Captures| {
         let mark = m.get(1).or_else(|| m.get(2)).map_or("", |g| g.as_str());
         let letter = if &m[3] == "\\i" { "i" } else { &m[3] };
         accent(mark, letter).unwrap_or(letter).to_string()
     });
     let value = strtr(&value);
-    // Comandos restantes como \textit{...} ou \emph{...}: fica o texto.
+    // Remaining commands such as \textit{...} or \emph{...}: the text is kept.
     let value = COMMAND.replace_all(&value, "");
     let value = value.replace(['{', '}'], "");
     php::trim(&php::collapse_ws(&value)).to_string()
 }
 
-// ------------------------------------------------------------- comum
+// ------------------------------------------------------------- common
 
 fn year(value: Option<&str>) -> Option<i64> {
     YEAR.captures(value?).and_then(|m| m[1].parse().ok())
@@ -563,8 +563,8 @@ fn clean(value: Option<String>, max: Option<usize>) -> Option<String> {
     })
 }
 
-/// Valores sem espaços nas pontas, vazios viram `None`, DOI sem prefixo de URL e tamanhos das
-/// colunas da tabela de estudos.
+/// Values trimmed, empty ones become `None`, DOI without the URL prefix, and the column sizes of
+/// the studies table.
 fn study(r: BibRecord) -> BibRecord {
     let doi = clean(r.doi, None)
         .map(|d| DOI_PREFIX.replace(&d, "").into_owned())
@@ -663,7 +663,7 @@ mod tests {
         assert_eq!(
             clean_latex(r"\c c and"),
             "çand",
-            "o PHP também consome o espaço"
+            "PHP also consumes the space"
         );
         assert_eq!(clean_latex(r"{\'e}t\'e \~{\i}"), "étéi");
         assert_eq!(clean_latex(r"\cite{x} 50\% \ss"), "x 50% ß");

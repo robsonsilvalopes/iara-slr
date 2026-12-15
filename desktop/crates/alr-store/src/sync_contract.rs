@@ -1,5 +1,5 @@
-//! Confere o banco do desktop contra o contrato de sincronização (`sync-api/entities.json` e os
-//! schemas das entidades): nomes das entidades na outbox e colunas de cada tabela.
+//! Checks the desktop database against the sync contract (`sync-api/entities.json` and the entity
+//! schemas): names of the entities in the outbox and columns of each table.
 
 #![allow(clippy::unwrap_used)]
 
@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::{entity, Actor, ProjectStore};
 
-/// Colunas de sincronização: viajam no envelope, não em `fields`.
+/// Sync columns: they travel in the envelope, not in `fields`.
 const ENVELOPE: &[&str] = &[
     "uuid",
     "created_at",

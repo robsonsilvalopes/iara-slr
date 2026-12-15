@@ -1,4 +1,4 @@
-//! Gravação segura dos arquivos de configuração.
+//! Safe writing of the configuration files.
 
 use std::fs;
 use std::io::Write;
@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-/// Grava o JSON num arquivo temporário e renomeia, para nunca deixar um arquivo pela metade.
+/// Writes the JSON to a temporary file and renames it, so that a file is never left half-written.
 pub(crate) fn write_json_atomic(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");

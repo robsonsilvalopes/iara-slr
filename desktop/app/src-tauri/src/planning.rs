@@ -1,5 +1,5 @@
-//! Comandos do planejamento (Fase 1): listas numeradas, strings de busca, templates,
-//! framework da pergunta e exportação/importação do JSON da web.
+//! Planning commands (Phase 1): numbered lists, search strings, templates, question framework, and
+//! export/import of the web's JSON.
 
 use std::path::{Path, PathBuf};
 
@@ -18,14 +18,14 @@ use crate::commands::{project_view, replace_open_project, ProjectView};
 use crate::error::{CommandError, CommandResult};
 use crate::state::AppState;
 
-/// Tamanho máximo do arquivo de importação, como na web (10 MiB).
+/// Maximum size of the import file, as on the web (10 MiB).
 const MAX_IMPORT_BYTES: u64 = 10 * 1024 * 1024;
 
 fn store_of(guard: &Option<ProjectStore>) -> CommandResult<&ProjectStore> {
     guard.as_ref().ok_or_else(CommandError::no_project)
 }
 
-// ---------------------------------------------------------------- listas numeradas
+// ---------------------------------------------------------------- numbered lists
 
 #[tauri::command]
 pub async fn list_numbered(
@@ -64,7 +64,7 @@ pub async fn delete_numbered(
     Ok(store.numbered_items(kind).await?)
 }
 
-// ---------------------------------------------------------------- strings de busca
+// ---------------------------------------------------------------- search strings
 
 #[tauri::command]
 pub async fn list_search_strings(state: State<'_, AppState>) -> CommandResult<Vec<SearchString>> {
@@ -115,7 +115,7 @@ pub struct TemplateTypeInfo {
 pub struct TemplateView {
     #[serde(flatten)]
     template: Template,
-    /// Variável obrigatória que falta (a web avisa, sem bloquear).
+    /// Missing required variable (the web warns, without blocking).
     missing_variable: Option<&'static str>,
 }
 
@@ -184,8 +184,8 @@ pub struct CopyableTemplate {
     template: String,
 }
 
-/// Templates do tipo pedido nos projetos recentes (e, se dado, num projeto escolhido pela
-/// pessoa), sem o projeto aberto. Projetos que não abrem são ignorados.
+/// Templates of the requested type in the recent projects (and, if given, in a project chosen by
+/// the person), excluding the open project. Projects that do not open are ignored.
 #[tauri::command]
 pub async fn copyable_templates(
     state: State<'_, AppState>,
@@ -276,7 +276,7 @@ pub async fn copy_template(
 #[serde(rename_all = "camelCase")]
 pub struct FrameworkView {
     framework: ProjectFramework,
-    /// Texto que entra nos prompts como `{framework}` (vazio sem elementos preenchidos).
+    /// Text that goes into the prompts as `{framework}` (empty when no element is filled in).
     text: String,
     drafts: SearchDrafts,
 }
@@ -311,7 +311,7 @@ pub async fn save_framework(
     ))
 }
 
-// ---------------------------------------------------------------- etapas
+// ---------------------------------------------------------------- steps
 
 #[tauri::command]
 pub async fn refresh_project(state: State<'_, AppState>) -> CommandResult<ProjectView> {
@@ -319,9 +319,9 @@ pub async fn refresh_project(state: State<'_, AppState>) -> CommandResult<Projec
     project_view(store_of(&guard)?).await
 }
 
-// ---------------------------------------------------------------- exportar e importar
+// ---------------------------------------------------------------- export and import
 
-/// Caminho sugerido para salvar: `exports/<slug>-export-AAAA-MM-DD.json` dentro do projeto.
+/// Suggested path for saving: `exports/<slug>-export-YYYY-MM-DD.json` inside the project.
 #[tauri::command]
 pub async fn export_default_path(state: State<'_, AppState>) -> CommandResult<String> {
     let guard = state.project.lock().await;
@@ -400,7 +400,7 @@ pub async fn import_planning(
     })
 }
 
-/// Cria um projeto novo com tudo o que o arquivo traz (como "New project from file" na web).
+/// Creates a new project with everything in the file (like "New project from file" on the web).
 #[tauri::command]
 pub async fn create_project_from_export(
     state: State<'_, AppState>,
@@ -428,7 +428,7 @@ pub async fn create_project_from_export(
     let summary = match store.import_planning(&data, &sections).await {
         Ok(summary) => summary,
         Err(e) => {
-            // Não deixa um projeto vazio para trás.
+            // Does not leave an empty project behind.
             let root = store.root().to_path_buf();
             store.close().await;
             if let Err(err) = std::fs::remove_dir_all(&root) {

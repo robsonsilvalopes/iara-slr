@@ -1,5 +1,5 @@
-//! Chamadas a `/api/sync/v1` (`sync-api/openapi.yaml`), com o token de acesso renovado
-//! automaticamente pelo token de renovação guardado no cofre do sistema.
+//! Calls to `/api/sync/v1` (`sync-api/openapi.yaml`), with the access token renewed automatically
+//! by the refresh token kept in the system vault.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -14,12 +14,12 @@ use tokio::io::AsyncWriteExt;
 use crate::oauth::{self, normalize_server_url};
 use crate::{SyncError, API_PATH, SCHEMA_VERSION};
 
-/// Onde o token de renovação fica (o app usa o cofre do sistema). O servidor troca o token de
-/// renovação a cada uso, então o novo precisa ser gravado.
+/// Where the refresh token is kept (the app uses the system vault). The server changes the refresh
+/// token on each use, so the new one must be saved.
 pub trait TokenStore: Send + Sync {
     fn refresh_token(&self) -> Option<String>;
     fn save_refresh_token(&self, token: &str);
-    /// A conexão acabou (token revogado ou expirado).
+    /// The connection is over (token revoked or expired).
     fn clear(&self);
 }
 
@@ -71,7 +71,7 @@ impl Meta {
 pub struct ProjectSummary {
     pub uuid: String,
     pub name: String,
-    /// `owner` ou `collaborator`.
+    /// `owner` or `collaborator`.
     pub role: String,
     pub owner: User,
     pub rev: i64,
@@ -99,7 +99,7 @@ pub struct PushResponse {
     pub results: Vec<Value>,
 }
 
-/// Estado de um upload.
+/// State of an upload.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Upload {
@@ -126,7 +126,7 @@ struct Problem {
     received: Option<u64>,
 }
 
-/// Cliente de um servidor, para uma conta (a do token) e esta instalação.
+/// Client of a server, for one account (the token's) and this installation.
 pub struct SyncClient {
     http: reqwest::Client,
     server: String,
@@ -158,7 +158,7 @@ impl SyncClient {
         })
     }
 
-    /// Com um token de acesso já obtido (logo depois do login).
+    /// With an access token already obtained (right after signing in).
     pub async fn with_access_token(self, token: &str, expires_in: Option<u64>) -> Self {
         let until = Instant::now() + Duration::from_secs(expires_in.unwrap_or(3600));
         *self.access.lock().await = Some((token.to_string(), until));
@@ -173,7 +173,7 @@ impl SyncClient {
         format!("{}{API_PATH}{path}", self.server)
     }
 
-    /// Token de acesso válido, renovado se faltar menos de um minuto.
+    /// Valid access token, renewed if less than a minute is left.
     async fn token(&self, force_refresh: bool) -> Result<String, SyncError> {
         let mut access = self.access.lock().await;
         if !force_refresh {
@@ -201,7 +201,7 @@ impl SyncClient {
         Ok(tokens.access_token)
     }
 
-    /// Envia com os cabeçalhos do contrato; um 401 renova o token e tenta mais uma vez.
+    /// Sends with the contract's headers; a 401 renews the token and tries once more.
     async fn send(&self, build: impl Fn() -> RequestBuilder) -> Result<Response, SyncError> {
         let mut refreshed = false;
         loop {
@@ -272,7 +272,7 @@ impl SyncClient {
         self.json(Method::POST, "/projects", Some(&body)).await
     }
 
-    /// Liga revisores locais à conta do token; devolve os registros dos revisores.
+    /// Links local reviewers to the token's account; returns the reviewers' records.
     pub async fn claim_reviewers(
         &self,
         project: &str,
@@ -300,7 +300,7 @@ impl SyncClient {
         limit: usize,
         omit_ai_io: bool,
     ) -> Result<ChangesPage, SyncError> {
-        // O `Serializer` não é `Send`: fica fora do `await`.
+        // The `Serializer` is not `Send`: it stays outside the `await`.
         let query = {
             let mut query = url::form_urlencoded::Serializer::new(String::new());
             if let Some(since) = since {
@@ -325,7 +325,7 @@ impl SyncClient {
         .await
     }
 
-    /// Estado atual de um registro; `None` se o servidor não o tem.
+    /// Current state of a record; `None` if the server does not have it.
     pub async fn record(
         &self,
         project: &str,
@@ -397,7 +397,8 @@ impl SyncClient {
         .await
     }
 
-    /// Baixa um arquivo para `part`, continuando de onde parou. `false` se o servidor não tem.
+    /// Downloads a file to `part`, continuing from where it stopped. `false` if the server does not
+    /// have it.
     pub async fn download(
         &self,
         project: &str,
@@ -424,7 +425,8 @@ impl SyncClient {
             return Ok(false);
         }
         if status == StatusCode::RANGE_NOT_SATISFIABLE {
-            // O arquivo parcial já está completo (ou passou do tamanho): quem chama confere o hash.
+            // The partial file is already complete (or went over the size): the caller checks the
+            // hash.
             return Ok(true);
         }
         let mut response = check(response).await?;
@@ -448,7 +450,7 @@ impl SyncClient {
     }
 }
 
-/// Erros no formato RFC 9457 viram `SyncError::Problem` (ou `Incompatible`).
+/// Errors in the RFC 9457 format become `SyncError::Problem` (or `Incompatible`).
 async fn check(response: Response) -> Result<Response, SyncError> {
     let status = response.status();
     if status.is_success() {
@@ -481,8 +483,8 @@ async fn check(response: Response) -> Result<Response, SyncError> {
     }
 }
 
-/// `GET /meta` sem token: confirma que o endereço tem a API de sincronização (responde 401 no
-/// formato do contrato). Devolve o status HTTP.
+/// `GET /meta` without a token: confirms that the address has the sync API (it answers 401 in the
+/// contract's format). Returns the HTTP status.
 pub async fn probe_api(server: &str) -> Result<u16, SyncError> {
     let server = normalize_server_url(server)?;
     let response = crate::http_client()?

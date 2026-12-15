@@ -29,7 +29,7 @@ async fn task_lifecycle() {
         .unwrap();
     let tasks = store.tasks();
 
-    // Alvo repetido no mesmo grupo é ignorado.
+    // A repeated target in the same group is ignored.
     let added = tasks
         .enqueue(&[
             task("g1", "openRouter", "s1"),
@@ -41,7 +41,7 @@ async fn task_lifecycle() {
         .unwrap();
     assert_eq!(added, 3);
 
-    // Ordem da fila, por provedor.
+    // Queue order, by provider.
     let a = tasks.claim("openRouter").await.unwrap().unwrap();
     assert_eq!(
         (a.target.as_deref(), a.state, a.attempts),
@@ -53,14 +53,14 @@ async fn task_lifecycle() {
     assert!(tasks.claim("openRouter").await.unwrap().is_none());
 
     assert!(tasks.complete(a.id, &json!({"ok": true})).await.unwrap());
-    // Um resultado repetido não muda nada.
+    // A repeated result changes nothing.
     assert!(!tasks.complete(a.id, &json!({"ok": false})).await.unwrap());
     assert_eq!(
         tasks.task(a.id).await.unwrap().result,
         Some(json!({"ok": true}))
     );
 
-    // Adiada: não sai antes da hora.
+    // Postponed: does not leave before its time.
     let later = now_ms() + 1_500;
     assert!(tasks.retry_later(b.id, later, "HTTP 429").await.unwrap());
     assert!(tasks.claim("openRouter").await.unwrap().is_none());
@@ -68,7 +68,7 @@ async fn task_lifecycle() {
         tasks.next_not_before("openRouter").await.unwrap(),
         Some(later)
     );
-    // Pelo reset de abertura do projeto ela não muda (não estava rodando).
+    // The reset on opening the project does not change it (it was not running).
     assert_eq!(tasks.reset_interrupted().await.unwrap(), 0);
     tasks
         .enqueue(&[task("g3", "openRouter", "s9")])
@@ -79,7 +79,7 @@ async fn task_lifecycle() {
     assert_eq!(
         tasks.delete_group("g3").await.unwrap(),
         0,
-        "rodando não apaga"
+        "running is not deleted"
     );
     assert!(tasks
         .retry_later(other.id, now_ms() - 1, "HTTP 503")
@@ -92,7 +92,7 @@ async fn task_lifecycle() {
     );
     assert!(tasks.complete(due.id, &json!(null)).await.unwrap());
     assert_eq!(tasks.delete_group("g3").await.unwrap(), 1);
-    // Já pendente: um segundo adiamento não se aplica.
+    // Already pending: a second postponement does not apply.
     assert!(!tasks.retry_later(b.id, now_ms(), "x").await.unwrap());
     tokio::time::sleep(std::time::Duration::from_millis(1_600)).await;
     let again = tasks.claim("openRouter").await.unwrap().unwrap();
@@ -110,7 +110,7 @@ async fn task_lifecycle() {
     );
     assert_eq!(g1.last_error.as_deref(), Some("HTTP 401"));
 
-    // Reprocessar: a que falhou volta, com tentativas zeradas.
+    // Reprocess: the failed one comes back, with its attempts reset to zero.
     assert_eq!(tasks.retry_group("g1").await.unwrap(), 1);
     let retried = tasks.claim("openRouter").await.unwrap().unwrap();
     assert_eq!(
@@ -118,14 +118,14 @@ async fn task_lifecycle() {
         (b.id, 1, None)
     );
 
-    // Projeto fechado no meio: a tarefa volta para a fila sem gastar tentativa.
+    // Project closed midway: the task goes back to the queue without using an attempt.
     assert_eq!(tasks.reset_interrupted().await.unwrap(), 1);
     let resumed = tasks.claim("openRouter").await.unwrap().unwrap();
     assert_eq!((resumed.id, resumed.attempts), (b.id, 1));
     assert!(tasks.release(resumed.id).await.unwrap());
     assert_eq!(tasks.task(b.id).await.unwrap().attempts, 0);
 
-    // Cancelar: as pendentes param; uma que rodava não volta a "done" depois.
+    // Cancel: the pending ones stop; one that was running does not become "done" afterwards.
     let running = tasks.claim("ollama").await.unwrap().unwrap();
     assert_eq!(tasks.cancel_pending("g1").await.unwrap(), 1);
     assert!(tasks.mark_cancelled(running.id).await.unwrap());

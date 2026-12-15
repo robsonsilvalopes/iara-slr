@@ -1,12 +1,13 @@
-//! Calibração por amostra da seleção inicial (`SampleCalibration.php`): limites, sorteio da
-//! amostra, métricas com intervalo por bootstrap, selos e as regras da consolidação.
+//! Sample calibration of the initial selection (`SampleCalibration.php`): thresholds, sample draw,
+//! metrics with bootstrap intervals, seals, and the consolidation rules.
 //!
-//! 1. Sorteia-se uma amostra dos estudos mantidos após os duplicados (fração e semente gravadas).
-//! 2. Pessoas triam a amostra; a decisão do próprio estudo é a referência.
-//! 3. Configurações de IA rodam só na amostra.
-//! 4. Cada uma é comparada com a referência e ganha um selo.
-//! 5. Uma configuração aprovada roda no resto.
-//! 6. A consolidação grava as decisões da IA no resto e manda os casos duvidosos para revisão.
+//! 1. A sample of the studies kept after the duplicates is drawn (fraction and seed recorded).
+//! 2. People screen the sample; the study's own decision is the reference.
+//! 3. AI configurations run only on the sample.
+//! 4. Each one is compared with the reference and gets a seal.
+//! 5. An approved configuration runs on the rest.
+//! 6. The consolidation records the AI's decisions on the rest and sends the doubtful cases to
+//!    review.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,7 +17,7 @@ use crate::php;
 use crate::random::Randomizer;
 use crate::screening::Origin;
 
-/// Referência do fluxo e dos limites padrão (item 8 do PRISMA).
+/// Reference for the workflow and the default thresholds (PRISMA item 8).
 pub const REFERENCE: &str = "Heller F, Ziegler A, Stoeger H. Systematically evaluating LLM-based title-abstract screening configurations: toward a workflow for systematic reviews. Systematic Reviews. 2026;15:314. doi:10.1186/s13643-026-03397-2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -26,7 +27,7 @@ pub struct CalibrationSettings {
     pub min_included: i64,
     pub margin: f64,
     pub fraction: f64,
-    /// Exige também o limite inferior do intervalo de 95%.
+    /// Also requires the lower bound of the 95% interval.
     pub require_ci: bool,
 }
 
@@ -44,7 +45,7 @@ impl Default for CalibrationSettings {
 }
 
 impl CalibrationSettings {
-    /// Só valores válidos, completados com os padrões e limitados às faixas aceitas.
+    /// Only valid values, completed with the defaults and limited to the accepted ranges.
     pub fn sanitize(input: Option<&Value>) -> Self {
         let mut out = Self::default();
         let Some(Value::Object(map)) = input else {
@@ -64,7 +65,7 @@ impl CalibrationSettings {
             out.fraction = v;
         }
         if let Some(v) = num("min_included") {
-            // (int) do PHP: trunca em direção a zero
+            // PHP's (int): truncates toward zero
             out.min_included = v.trunc().clamp(i64::MIN as f64, i64::MAX as f64) as i64;
         }
         if let Some(v) = map.get("require_ci") {
@@ -79,7 +80,7 @@ impl CalibrationSettings {
     }
 }
 
-/// Pedidos da calibração que a web recusa.
+/// Calibration requests that the web refuses.
 #[derive(Debug, Clone, PartialEq, Error, Serialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum CalibrationError {
@@ -107,22 +108,22 @@ pub enum CalibrationError {
     NothingToConsolidate,
 }
 
-// ---------------------------------------------------------------- sorteio
+// ---------------------------------------------------------------- draw
 
-/// Reamostragens do intervalo de 95% por bootstrap.
+/// Resamples of the 95% bootstrap interval.
 pub const BOOTSTRAP_RESAMPLES: usize = 1000;
 
-/// Ordem sorteada dos estudos elegíveis: os ids em ordem crescente, embaralhados pela semente
-/// como o `Randomizer(new Mt19937($seed))->shuffleArray()` da web.
+/// Drawn order of the eligible studies: the ids in ascending order, shuffled by the seed like the
+/// web's `Randomizer(new Mt19937($seed))->shuffleArray()`.
 pub fn permutation(ids: &[i64], seed: i64) -> Vec<i64> {
     let mut ids = ids.to_vec();
     ids.sort_unstable();
-    // `new Mt19937($seed)` usa os 32 bits de baixo da semente.
+    // `new Mt19937($seed)` uses the low 32 bits of the seed.
     Randomizer::new(seed as u32).shuffle(&mut ids);
     ids
 }
 
-/// Tamanho da amostra: a fração dos elegíveis, arredondada para cima, ao menos um.
+/// Sample size: the fraction of the eligible studies, rounded up, at least one.
 pub fn sample_size(eligible: usize, fraction: f64) -> usize {
     if eligible == 0 {
         return 0;
@@ -136,9 +137,9 @@ pub fn sample_size(eligible: usize, fraction: f64) -> usize {
     size.min(eligible)
 }
 
-// ---------------------------------------------------------------- métricas
+// ---------------------------------------------------------------- metrics
 
-/// Tabela 2×2 da IA (positivo = incluído) contra a referência humana.
+/// 2×2 table of the AI (positive = included) against the human reference.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counts {
     pub tp: u32,
@@ -153,7 +154,7 @@ impl Counts {
         self.tp + self.fp + self.fn_ + self.tn
     }
 
-    /// Soma um par (referência ou primeira triagem, IA ou segunda triagem).
+    /// Adds a pair (reference or first screening, AI or second screening).
     pub fn add(&mut self, reference: bool, other: bool) {
         match (reference, other) {
             (true, true) => self.tp += 1,
@@ -181,7 +182,7 @@ impl Metrics {
     }
 }
 
-/// Kappa de Cohen de uma tabela 2×2.
+/// Cohen's kappa of a 2×2 table.
 pub fn kappa(c: Counts) -> Option<f64> {
     let n = f64::from(c.total());
     if n == 0.0 {
@@ -201,7 +202,7 @@ pub fn kappa(c: Counts) -> Option<f64> {
     Some((po - pe) / (1.0 - pe))
 }
 
-/// Recall, precisão, kappa e acurácia.
+/// Recall, precision, kappa, and accuracy.
 pub fn metrics(c: Counts) -> Metrics {
     let ratio = |a: u32, b: u32| (b > 0).then(|| f64::from(a) / f64::from(b));
     Metrics {
@@ -218,7 +219,7 @@ pub struct Interval {
     pub high: Option<f64>,
 }
 
-/// Intervalos de 95% por bootstrap de percentis.
+/// 95% percentile bootstrap intervals.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Ci {
     pub recall: Interval,
@@ -243,8 +244,8 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower as f64)
 }
 
-/// Bootstrap de percentis sobre os estudos: só depende das contagens da tabela e da semente
-/// (a da calibração mais o número da triagem), com o sorteio do PHP.
+/// Percentile bootstrap over the studies: depends only on the table's counts and on the seed (the
+/// calibration's plus the screening's number), with PHP's random draw.
 pub fn bootstrap(counts: Counts, seed: i64) -> Ci {
     let n = counts.total();
     let bounds = [
@@ -299,9 +300,9 @@ pub fn bootstrap(counts: Counts, seed: i64) -> Ci {
     }
 }
 
-// ---------------------------------------------------------------- selos
+// ---------------------------------------------------------------- seals
 
-/// As métricas com limite.
+/// The metrics with a threshold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Metric {
@@ -331,16 +332,16 @@ pub enum Seal {
     Approved,
     Borderline,
     Rejected,
-    /// Menos estudos incluídos na amostra que o mínimo.
+    /// Fewer included studies in the sample than the minimum.
     Insufficient,
-    /// A referência humana da amostra ainda não está completa.
+    /// The human reference of the sample is not complete yet.
     WaitingReference,
-    /// A IA ainda não respondeu para todos os estudos da amostra.
+    /// The AI has not answered for every study of the sample yet.
     Processing,
 }
 
 impl Seal {
-    /// Chave da web (`SampleCalibration::SEALS`).
+    /// Web key (`SampleCalibration::SEALS`).
     pub fn web_key(self) -> &'static str {
         match self {
             Seal::Approved => "approved",
@@ -357,7 +358,7 @@ impl Seal {
     }
 }
 
-/// Por que uma configuração não foi aprovada.
+/// Why a configuration was not approved.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SealReason {
@@ -383,7 +384,7 @@ pub enum SealReason {
     },
 }
 
-/// `number_format($v, 3)` do PHP (arredonda metade para longe do zero).
+/// PHP's `number_format($v, 3)` (rounds half away from zero).
 pub fn fmt3(value: Option<f64>) -> String {
     match value {
         None => "n/a".into(),
@@ -400,7 +401,7 @@ pub fn fmt3(value: Option<f64>) -> String {
 }
 
 impl SealReason {
-    /// O texto da web, guardado na aprovação.
+    /// The web's text, kept in the approval.
     pub fn web_text(&self) -> String {
         match self {
             SealReason::Below {
@@ -442,7 +443,7 @@ impl SealReason {
     }
 }
 
-/// Selo de uma configuração com estudos incluídos suficientes na amostra.
+/// Seal of a configuration with enough included studies in the sample.
 pub fn seal(
     metrics: &Metrics,
     ci: Option<&Ci>,
@@ -496,21 +497,21 @@ pub fn seal(
     (seal, reasons)
 }
 
-/// Resposta de uma configuração de IA para um estudo da amostra.
+/// Answer of an AI configuration for a study of the sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AiAnswer {
     pub status: Option<bool>,
-    /// A IA respondeu (mesmo que sem decisão legível, ou com erro).
+    /// The AI answered (even without a readable decision, or with an error).
     pub has_output: bool,
 }
 
-/// Avaliação de uma configuração de IA na amostra.
+/// Evaluation of an AI configuration on the sample.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigEvaluation {
     pub processed: usize,
     pub total: usize,
-    /// Respostas sem decisão legível (contam como inclusão, iriam para revisão humana).
+    /// Answers without a readable decision (they count as inclusion and would go to human review).
     pub unparsed: usize,
     pub counts: Option<Counts>,
     pub metrics: Option<Metrics>,
@@ -519,8 +520,8 @@ pub struct ConfigEvaluation {
     pub reasons: Vec<SealReason>,
 }
 
-/// Compara uma configuração de IA com a referência humana (`evaluateConfig`). `sample` traz,
-/// para cada estudo da amostra, a decisão de referência e a resposta da IA, se houver.
+/// Compares an AI configuration with the human reference (`evaluateConfig`). `sample` has, for each
+/// study of the sample, the reference decision and the AI's answer, if any.
 pub fn evaluate_config(
     sample: &[(Option<bool>, Option<AiAnswer>)],
     settings: &CalibrationSettings,
@@ -555,7 +556,7 @@ pub fn evaluate_config(
         let Some(reference) = reference else {
             continue;
         };
-        // Resposta não interpretável conta como inclusão (iria para a revisão humana).
+        // An answer that cannot be interpreted counts as inclusion (it would go to human review).
         let ai = answer.and_then(|a| a.status).unwrap_or(true);
         counts.add(*reference, ai);
     }
@@ -582,8 +583,8 @@ pub fn evaluate_config(
     out
 }
 
-/// A configuração a sugerir: aprovada (depois limítrofe) com maior recall, depois kappa, depois
-/// o menor custo. Devolve o índice em `configs` (pares de avaliação e custo).
+/// The configuration to suggest: approved (then borderline) with the highest recall, then kappa,
+/// then the lowest cost. Returns the index in `configs` (pairs of evaluation and cost).
 pub fn suggested(configs: &[(&ConfigEvaluation, f64)]) -> Option<usize> {
     let mut candidates: Vec<usize> = (0..configs.len())
         .filter(|&i| configs[i].0.seal.applicable())
@@ -608,18 +609,18 @@ pub fn suggested(configs: &[(&ConfigEvaluation, f64)]) -> Option<usize> {
     candidates.first().copied()
 }
 
-/// Concordância entre duas triagens humanas nos estudos que as duas decidiram.
+/// Agreement between two human screenings on the studies that both decided.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Agreement {
     pub kappa: Option<f64>,
     pub compared: u32,
     pub counts: Counts,
-    /// Estudos em que as duas divergem, na ordem da primeira.
+    /// Studies on which the two disagree, in the order of the first.
     pub divergent: Vec<String>,
 }
 
-/// `humanAgreement`: compara as decisões das duas triagens (só as dadas nas duas).
+/// `humanAgreement`: compares the decisions of the two screenings (only those given in both).
 pub fn agreement(first: &[(String, bool)], second: &[(String, bool)]) -> Agreement {
     let mut counts = Counts::default();
     let mut divergent = Vec::new();
@@ -640,17 +641,17 @@ pub fn agreement(first: &[(String, bool)], second: &[(String, bool)]) -> Agreeme
     }
 }
 
-// ---------------------------------------------------------------- consolidação
+// ---------------------------------------------------------------- consolidation
 
-/// Por que a consolidação mandou um estudo para a revisão humana.
+/// Why the consolidation sent a study to human review.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ReviewReason {
-    /// Exclusão sem nenhum critério com nota extrema.
+    /// Exclusion without any criterion with an extreme score.
     WeakExclusion,
-    /// A resposta da IA não pôde ser interpretada.
+    /// The AI's answer could not be interpreted.
     Unparsed,
-    /// As execuções repetidas divergem.
+    /// The repeated runs disagree.
     Disagreement,
 }
 
@@ -679,22 +680,22 @@ impl ReviewReason {
     }
 }
 
-/// O que a consolidação faz com um estudo do resto.
+/// What the consolidation does with a study of the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Consolidated {
     Decided(bool),
     Review(ReviewReason),
 }
 
-/// Uma resposta da IA para o estudo numa das execuções.
+/// An answer of the AI for the study in one of the runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunResult {
     pub status: Option<bool>,
-    /// Ao menos um critério com nota extrema (ver `CriteriaMap::is_firm_exclusion`).
+    /// At least one criterion with an extreme score (see `CriteriaMap::is_firm_exclusion`).
     pub firm_exclusion: bool,
 }
 
-/// Decisão da consolidação para um estudo com resposta em todas as execuções.
+/// Consolidation decision for a study with an answer in every run.
 pub fn consolidate_study(results: &[RunResult]) -> Consolidated {
     let Some(first) = results.first() else {
         return Consolidated::Review(ReviewReason::Unparsed);
@@ -711,7 +712,7 @@ pub fn consolidate_study(results: &[RunResult]) -> Consolidated {
     }
 }
 
-/// A decisão do estudo foi dada por uma pessoa e a consolidação não a toca.
+/// The study's decision was given by a person and the consolidation does not touch it.
 pub fn is_human_decision(origin: Option<Origin>, status: Option<bool>) -> bool {
     matches!(
         origin,
@@ -771,14 +772,14 @@ mod tests {
         let mut sorted = a.clone();
         sorted.sort_unstable();
         assert_eq!(sorted, vec![1, 3, 5, 7, 9]);
-        // Aumentar a amostra segue a mesma ordem.
+        // Enlarging the sample follows the same order.
         let longer = permutation(&(1..=100).collect::<Vec<_>>(), 7);
         assert_eq!(longer, permutation(&(1..=100).rev().collect::<Vec<_>>(), 7));
     }
 
     #[test]
     fn kappa_and_metrics() {
-        // Exemplo clássico: 20 sim/sim, 5 sim/não, 10 não/sim, 15 não/não → kappa 0,4.
+        // Classic example: 20 yes/yes, 5 yes/no, 10 no/yes, 15 no/no → kappa 0.4.
         let c = counts(20, 10, 5, 15);
         let k = kappa(c).expect("kappa");
         assert!((k - 0.4).abs() < 1e-12);
@@ -787,7 +788,7 @@ mod tests {
         assert_eq!(m.precision, Some(20.0 / 30.0));
         assert_eq!(m.accuracy, Some(35.0 / 50.0));
         assert_eq!(kappa(Counts::default()), None);
-        // Concordância total num só valor: pe = 1.
+        // Full agreement on a single value: pe = 1.
         assert_eq!(kappa(counts(4, 0, 0, 0)), Some(1.0));
         assert_eq!(metrics(counts(0, 2, 0, 3)).recall, None);
     }
@@ -933,7 +934,7 @@ mod tests {
         let g = agreement(&a, &b);
         assert_eq!(g.compared, 2);
         assert_eq!(g.divergent, vec!["s2".to_string()]);
-        // s1: as duas incluem (tp); s2: a primeira exclui e a segunda inclui (fp).
+        // s1: both include (tp); s2: the first excludes and the second includes (fp).
         assert_eq!(g.counts, counts(1, 1, 0, 0));
     }
 

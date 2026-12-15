@@ -35,7 +35,7 @@
     void load();
   });
 
-  // O estilo do documento vale na tela, na impressão e no HTML exportado.
+  // The document style applies on screen, in print, and in the exported HTML.
   $effect(() => {
     const style = document.createElement("style");
     style.dataset.report = "";
@@ -72,7 +72,7 @@
     return docHost?.querySelector(".report-doc") ?? null;
   }
 
-  /** Imprime só o documento: uma cópia vai para fora do app e o resto some na impressão. */
+  /** Prints only the document: a copy goes outside the app and the rest is hidden in print. */
   function print() {
     const doc = docElement();
     if (!doc) return;

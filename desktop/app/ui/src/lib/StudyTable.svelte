@@ -8,14 +8,14 @@
 
   interface Props {
     query: Filters;
-    /** Muda para recarregar as linhas mantendo a rolagem. */
+    /** Changes to reload the rows while keeping the scroll position. */
     version?: number;
     selected?: string | null;
     onopen: (row: StudyRow) => void;
     onsort: (key: SortKey) => void;
     onstats?: (total: number, filtered: number) => void;
-    /** "initial": a coluna de decisão é a da seleção inicial, com origem e marcas da amostra. */
-    /** "final": a coluna de decisão é a da seleção final. */
+    /** "initial": the decision column is the initial selection's, with the source and sample marks. */
+    /** "final": the decision column is the final selection's. */
     mode?: "duplicates" | "initial" | "final";
   }
 
@@ -52,7 +52,7 @@
     }
   }
 
-  // Filtros ou versão mudaram: recomeça do primeiro bloco.
+  // Filters or version changed: start again from the first block.
   $effect(() => {
     JSON.stringify(query);
     void version;
@@ -66,7 +66,7 @@
   const last = $derived(Math.min(filtered, Math.ceil((scrollTop + height) / ROW) + OVERSCAN));
   const HEAD = 37;
 
-  // Carrega os blocos que a área visível alcança.
+  // Loads the blocks that the visible area reaches.
   $effect(() => {
     if (!loaded) return;
     const gen = generation;
@@ -82,7 +82,7 @@
     }),
   );
 
-  /** Sobe o selecionado para a área visível quando muda por navegação. */
+  /** Scrolls the selected row into the visible area when it changes by navigation. */
   export function reveal(index: number) {
     if (!body) return;
     const top = index * ROW;

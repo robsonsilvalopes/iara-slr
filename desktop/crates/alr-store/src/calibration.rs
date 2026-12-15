@@ -1,5 +1,5 @@
-//! Calibração por amostra da seleção inicial (`SampleCalibration.php`): sorteio, avaliação das
-//! configurações de IA contra a referência humana, aplicação ao resto e consolidação.
+//! Sample calibration of the initial selection (`SampleCalibration.php`): draw, evaluation of the
+//! AI configurations against the human reference, application to the rest, and consolidation.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,7 +23,7 @@ use crate::screening::{
 use crate::studies::{set_criteria, CriteriaPhase};
 use crate::{ProjectStore, StoreError};
 
-/// Em que passo a calibração está.
+/// Which step the calibration is at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CalibrationStep {
@@ -55,7 +55,7 @@ pub struct HumanScreening {
     pub decided: usize,
 }
 
-/// Concordância entre as duas primeiras triagens humanas da amostra.
+/// Agreement between the first two human screenings of the sample.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HumanAgreement {
@@ -67,7 +67,7 @@ pub struct HumanAgreement {
     pub divergent_studies: Vec<String>,
 }
 
-/// Uma configuração de IA testada na amostra.
+/// An AI configuration tested on the sample.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigView {
@@ -82,7 +82,7 @@ pub struct ConfigView {
 pub struct RestScreening {
     pub uuid: String,
     pub name: String,
-    /// É uma das execuções da aprovação atual.
+    /// It is one of the runs of the current approval.
     pub current: bool,
     pub processed: u32,
     pub total: u32,
@@ -113,7 +113,7 @@ pub struct CalibrationView {
     pub has_screenings: bool,
 }
 
-/// Tudo o que o cartão da calibração mostra (`SampleCalibration::state`).
+/// Everything the calibration card shows (`SampleCalibration::state`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalibrationState {
@@ -125,15 +125,15 @@ pub struct CalibrationState {
     pub calibration: Option<CalibrationView>,
 }
 
-/// Estudos da amostra e os em que as duas primeiras triagens humanas divergem (destaques da
-/// tabela de estudos).
+/// Studies of the sample and those on which the first two human screenings disagree (highlights of
+/// the studies table).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CalibrationFlags {
     pub sample: HashSet<String>,
     pub divergent: HashSet<String>,
 }
 
-// ---------------------------------------------------------------- leitura
+// ---------------------------------------------------------------- reading
 
 struct CalibrationRow {
     uuid: String,
@@ -209,7 +209,7 @@ async fn current(conn: &mut SqliteConnection) -> Result<Option<CalibrationRow>, 
     }))
 }
 
-/// Estudos elegíveis (mantidos após os duplicados): `rowid` e uuid, em ordem de `rowid`.
+/// Eligible studies (kept after the duplicates): `rowid` and uuid, ordered by `rowid`.
 async fn eligible(conn: &mut SqliteConnection) -> Result<Vec<(i64, String)>, StoreError> {
     Ok(sqlx::query_as(
         "SELECT rowid, uuid FROM studies WHERE deleted_at IS NULL AND duplicates_status = 1 \
@@ -219,7 +219,8 @@ async fn eligible(conn: &mut SqliteConnection) -> Result<Vec<(i64, String)>, Sto
     .await?)
 }
 
-/// Estudos da amostra ainda elegíveis, na ordem do sorteio, com a decisão de referência.
+/// Studies of the sample that are still eligible, in the order of the draw, with the reference
+/// decision.
 async fn sample(
     conn: &mut SqliteConnection,
     calibration: &str,
@@ -235,7 +236,7 @@ async fn sample(
     .await?)
 }
 
-/// status, há resposta, custo e tokens de cada estudo numa triagem.
+/// status, whether there is a response, cost, and tokens of each study in a screening.
 type ScreeningRow = (Option<bool>, bool, Option<f64>, Option<i64>);
 type ScreeningRows = HashMap<String, ScreeningRow>;
 
@@ -266,7 +267,7 @@ struct Evaluation {
     settings: CalibrationSettings,
 }
 
-/// Compara cada triagem por IA da amostra com a referência humana (`evaluate`).
+/// Compares each AI screening of the sample with the human reference (`evaluate`).
 async fn evaluate(
     conn: &mut SqliteConnection,
     calibration: &CalibrationRow,
@@ -292,7 +293,7 @@ async fn evaluate(
         })
         .collect();
 
-    // Triagens humanas: decisões na amostra e a concordância das duas primeiras.
+    // Human screenings: decisions on the sample and the agreement of the first two.
     let mut humans = HumanAgreement {
         screenings: Vec::new(),
         kappa: None,
@@ -406,7 +407,7 @@ async fn require(conn: &mut SqliteConnection) -> Result<CalibrationRow, StoreErr
         .ok_or_else(|| CalibrationError::NoSample.into())
 }
 
-/// Uma semente nova entre 1 e 2³¹−1, como o `random_int` da web.
+/// A new seed between 1 and 2³¹−1, like the web's `random_int`.
 fn new_seed() -> i64 {
     let bytes = uuid::Uuid::now_v7().into_bytes();
     let tail = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
@@ -438,7 +439,7 @@ fn uuids_in_order(order: &[i64], by_rowid: &HashMap<i64, String>) -> Vec<String>
         .collect()
 }
 
-/// Respostas de uma execução do resto: status e a resposta bruta, por estudo.
+/// Responses of a run on the rest: status and the raw response, by study.
 async fn run_rows(
     conn: &mut SqliteConnection,
     screening: &str,
@@ -453,7 +454,7 @@ async fn run_rows(
     Ok(rows.into_iter().map(|(s, st, o)| (s, (st, o))).collect())
 }
 
-/// Critérios que a primeira execução marcou no estudo viram os critérios da seleção inicial.
+/// Criteria that the first run marked on the study become the initial selection criteria.
 async fn copy_criteria(
     conn: &mut SqliteConnection,
     study: &str,
@@ -562,7 +563,8 @@ impl ProjectStore {
         })
     }
 
-    /// Sorteia a amostra (`draw`): a fração dos elegíveis na ordem sorteada pela semente.
+    /// Draws the sample (`draw`): the fraction of the eligible studies in the order drawn by the
+    /// seed.
     pub async fn draw_calibration(
         &self,
         fraction: f64,
@@ -599,8 +601,8 @@ impl ProjectStore {
         self.calibration_state().await
     }
 
-    /// Aumenta a amostra (`enlarge`) mantendo os já sorteados: entram os próximos da mesma
-    /// ordem sorteada. Devolve quantos estudos entraram.
+    /// Enlarges the sample (`enlarge`) keeping those already drawn: the next ones of the same drawn
+    /// order are added. Returns how many studies were added.
     pub async fn enlarge_calibration(&self, fraction: f64) -> Result<usize, StoreError> {
         let actor = self.actor.uuid.clone();
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -654,7 +656,7 @@ impl ProjectStore {
         Ok(added.len())
     }
 
-    /// Apaga a amostra; só sem triagens da amostra ou do resto.
+    /// Deletes the sample; only without screenings of the sample or of the rest.
     pub async fn delete_calibration(&self) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -685,7 +687,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Grava os limites do projeto (já limitados às faixas aceitas).
+    /// Saves the project's thresholds (already limited to the accepted ranges).
     pub async fn save_calibration_settings(
         &self,
         settings: CalibrationSettings,
@@ -708,9 +710,9 @@ impl ProjectStore {
         Ok(settings)
     }
 
-    /// Aplica uma configuração aprovada (limítrofe só com confirmação) ao resto, uma vez ou,
-    /// com temperatura acima de zero, duas ou três. Devolve os uuids das triagens criadas, que
-    /// o chamador põe na fila.
+    /// Applies an approved configuration (a borderline one only with confirmation) to the rest,
+    /// once or, with a temperature above zero, two or three times. Returns the uuids of the
+    /// screenings created, which the caller puts in the queue.
     pub async fn apply_calibration(
         &self,
         screening: &str,
@@ -766,7 +768,7 @@ impl ProjectStore {
                 ),
                 ("scope", json!(Scope::Rest.as_str())),
                 ("calibration_uuid", json!(row.uuid)),
-                // O responsável da configuração de origem, como na web.
+                // The responsible person of the source configuration, as on the web.
                 ("reviewer_uuid", json!(source.reviewer_uuid)),
                 ("date", json!(date)),
             ];
@@ -832,7 +834,7 @@ impl ProjectStore {
                 ("approved_by", json!(actor)),
                 ("approved_at", json!(now)),
                 ("approval", approval),
-                // Uma nova aplicação invalida o resumo da consolidação anterior.
+                // A new application invalidates the summary of the previous consolidation.
                 ("consolidation", Value::Null),
                 ("consolidated_at", Value::Null),
                 ("consolidated_by", Value::Null),
@@ -844,8 +846,8 @@ impl ProjectStore {
         Ok(created)
     }
 
-    /// Grava as decisões da IA no resto (`consolidate`). Nunca sobrescreve uma decisão dada por
-    /// uma pessoa; os casos duvidosos ficam sem decisão e marcados para revisão humana.
+    /// Records the AI's decisions on the rest (`consolidate`). Never overwrites a decision given by
+    /// a person; doubtful cases are left without a decision and flagged for human review.
     pub async fn consolidate_calibration(&self) -> Result<Value, StoreError> {
         let actor = self.actor.uuid.clone();
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -945,7 +947,7 @@ impl ProjectStore {
                     )
                 }
             };
-            // Mantém uma nota que uma pessoa escreveu num estudo sem decisão.
+            // Keeps a note that a person wrote on a study without a decision.
             if let Some(previous) = comment.filter(|c| origin.is_none() && !c.trim().is_empty()) {
                 new_comment.push('\n');
                 new_comment.push_str(&previous);
@@ -1000,7 +1002,7 @@ impl ProjectStore {
         Ok(summary)
     }
 
-    /// Amostra e divergências humanas, para os destaques e filtros da tabela.
+    /// Sample and human disagreements, for the table's highlights and filters.
     pub async fn calibration_flags(&self) -> Result<CalibrationFlags, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let Some(row) = current(&mut conn).await? else {
@@ -1011,7 +1013,7 @@ impl ProjectStore {
             sample: sample.into_iter().map(|(s, _)| s).collect(),
             divergent: HashSet::new(),
         };
-        // Só a concordância humana interessa aqui: as configurações de IA ficam de fora.
+        // Only the human agreement matters here: the AI configurations are left out.
         let humans: Vec<Screening> = list_screenings(&mut conn, ScreeningPhase::Initial)
             .await?
             .into_iter()
@@ -1041,7 +1043,7 @@ impl ProjectStore {
         Ok(flags)
     }
 
-    /// Onde está a calibração, para a etapa "Seleção inicial" (`summary`).
+    /// Where the calibration is, for the "Initial selection" step (`summary`).
     pub(crate) async fn calibration_stage(&self) -> Result<CalibrationStage, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let Some(row) = current(&mut conn).await? else {

@@ -11,7 +11,7 @@
 
   interface Props {
     onclose: () => void;
-    /** Um PDF entrou no projeto (busca ou envio em lote). */
+    /** A PDF was added to the project (search or bulk upload). */
     onchange: () => void;
   }
 

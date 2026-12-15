@@ -1,13 +1,13 @@
 import { language } from "../i18n/index.svelte";
 
-/** Preço em dólares por milhão de tokens: "$2.50/M", "grátis" fica com quem chama. */
+/** Price in dollars per million tokens: "$2.50/M"; "free" is left to the caller. */
 export function formatPrice(perMillion: number | null): string {
   if (perMillion === null) return "—";
   const digits = perMillion > 0 && perMillion < 0.1 ? 3 : 2;
   return `$${perMillion.toFixed(digits)}/M`;
 }
 
-/** Tamanho do contexto: 128K, 1M. */
+/** Context size: 128K, 1M. */
 export function formatContext(tokens: number | null): string {
   if (!tokens) return "—";
   if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;
@@ -31,7 +31,7 @@ export function formatNumber(n: number | null): string {
   return n === null ? "—" : n.toLocaleString(language());
 }
 
-/** Custo em dólares com casas suficientes para centavos de centavo. */
+/** Cost in dollars with enough decimals for fractions of a cent. */
 export function formatCost(dollars: number | null): string {
   if (dollars === null) return "—";
   if (dollars === 0) return "$0";

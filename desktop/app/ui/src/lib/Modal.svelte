@@ -6,7 +6,7 @@
     onclose: () => void;
     children: Snippet;
     footer: Snippet;
-    /** Largura máxima em px (padrão 560). */
+    /** Maximum width in px (default 560). */
     width?: number;
   }
 

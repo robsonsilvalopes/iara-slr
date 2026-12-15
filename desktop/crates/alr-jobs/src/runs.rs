@@ -1,7 +1,7 @@
-//! Tarefas da extração de dados e da avaliação de qualidade por IA: um estudo numa extração
-//! (`ProcessExtractionOpenRouterStudy`, `ProcessExtractionOllamaStudy`) ou numa avaliação
-//! (`ProcessQualityAssessmentStudy`). O prompt leva o texto completo do estudo e os campos ou as
-//! questões atuais; a resposta, os trechos e os valores ou as notas vão para o banco.
+//! AI data extraction and quality assessment tasks: a study in an extraction
+//! (`ProcessExtractionOpenRouterStudy`, `ProcessExtractionOllamaStudy`) or in an assessment
+//! (`ProcessQualityAssessmentStudy`). The prompt carries the study's full text and the current
+//! fields or questions; the response, the passages, and the values or scores go to the database.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use crate::{BoxFuture, EndpointResolver, Failure, Runner};
 pub const EXTRACTION_KIND: &str = "extraction";
 pub const QUALITY_KIND: &str = "qualityAssessment";
 
-/// Espera por PDFs ainda em conversão para Markdown.
+/// Wait for PDFs still being converted to Markdown.
 const TEXT_PENDING_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,7 +28,7 @@ pub struct RunPayload {
     pub study: String,
 }
 
-/// A tarefa de um estudo numa extração ou avaliação por IA. O grupo é a execução.
+/// The task of a study in an AI extraction or assessment. The group is the run.
 pub fn run_task(phase: RunPhase, run: &str, study: &str, provider: &str) -> NewTask {
     let kind = match phase {
         RunPhase::Extraction => EXTRACTION_KIND,
@@ -69,7 +69,7 @@ fn payload(task: &Task) -> Result<RunPayload, Failure> {
 
 fn store_failure(err: StoreError) -> Failure {
     match err {
-        // Execução ou estudo apagados: não há o que tentar de novo.
+        // Run or study deleted: there is nothing to try again.
         StoreError::NotFound | StoreError::Screening(_) | StoreError::Corrupt(_) => {
             Failure::permanent(err.to_string())
         }

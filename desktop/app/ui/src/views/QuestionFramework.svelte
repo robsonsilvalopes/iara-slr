@@ -80,7 +80,7 @@
     return { key, label, description: "", keywords: "", not_applicable: false, search };
   }
 
-  /** Troca de framework: os elementos de mesma chave são mantidos. */
+  /** Changing the framework: elements with the same key are kept. */
   function frameworkChanged() {
     const previous = form.elements;
     if (form.framework === "custom") {

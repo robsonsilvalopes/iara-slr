@@ -16,7 +16,7 @@ pub enum SyncError {
         status: u16,
         code: String,
         message: String,
-        /// `uploadOffset`: bytes que o servidor já tem.
+        /// `uploadOffset`: bytes the server already has.
         received: Option<u64>,
     },
 
@@ -37,7 +37,7 @@ pub enum SyncError {
 }
 
 impl SyncError {
-    /// Código do erro no formato RFC 9457 (`problem.code`), se houver.
+    /// Error code in the RFC 9457 format (`problem.code`), if any.
     pub fn code(&self) -> Option<&str> {
         match self {
             SyncError::Problem { code, .. } => Some(code),

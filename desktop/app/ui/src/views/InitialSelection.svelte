@@ -15,7 +15,7 @@
   let exclusion = $state<NumberedItem[]>([]);
   let screenings = $state<ScreeningSummary[]>([]);
   let groups = $state<TaskGroup[]>([]);
-  /** Sobe quando a fila grava respostas ou uma aba muda dados: as outras recarregam. */
+  /** Goes up when the queue saves answers or a tab changes data: the others reload. */
   let version = $state(0);
 
   const calibrationEnabled = $derived(app.project?.info.sampleCalibration ?? false);
@@ -52,7 +52,7 @@
     version += 1;
   }
 
-  // A fila avisa a cada tarefa: junta os avisos num recarregamento a cada 700 ms.
+  // The queue notifies on every task: groups the notifications into one reload every 700 ms.
   $effect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;

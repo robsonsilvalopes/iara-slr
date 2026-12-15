@@ -1,7 +1,7 @@
 /**
- * Mostra o Markdown extraído do PDF como documento legível. O texto vem do artigo, não é
- * confiável: os nós são criados um a um com textContent, sem innerHTML. Cobre o que a
- * conversão do PDF produz: títulos, parágrafos, listas, tabelas, blocos de código e ênfase.
+ * Shows the Markdown extracted from the PDF as a readable document. The text comes from the article
+ * and is not trusted: the nodes are created one by one with textContent, without innerHTML. Covers
+ * what the PDF conversion produces: headings, paragraphs, lists, tables, code blocks, and emphasis.
  */
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
@@ -22,7 +22,7 @@ function cells(line: string): string[] {
   return s.split("|").map((c) => c.trim());
 }
 
-/** Ênfase e código em linha: **negrito**, *itálico* / _itálico_ e `código`. */
+/** Inline emphasis and code: **bold**, *italic* / _italic_, and `code`. */
 function appendInline(parent: Node, text: string) {
   const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*\*|<br\s*\/?>|<su[pb]>[^<]{1,40}<\/su[pb]>)/gi;
   let last = 0;
@@ -34,7 +34,7 @@ function appendInline(parent: Node, text: string) {
     if (/^<br/i.test(token)) {
       el = document.createElement("br");
     } else if (/^<su[pb]>/i.test(token)) {
-      // Notas e índices do PDF: só o texto, num elemento criado aqui.
+      // Notes and indices from the PDF: only the text, in an element created here.
       el = document.createElement(token.slice(1, 4).toLowerCase());
       el.textContent = token.slice(5, -6);
     } else if (token.startsWith("**") || token.startsWith("__")) {
@@ -59,7 +59,7 @@ function block(tag: string, text: string): HTMLElement {
   return el;
 }
 
-/** Monta o documento do artigo dentro de `root`, trocando o que houver. */
+/** Builds the article document inside `root`, replacing whatever is there. */
 export function renderMarkdown(root: HTMLElement, markdown: string) {
   root.replaceChildren();
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");

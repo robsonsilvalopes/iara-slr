@@ -1,4 +1,4 @@
-//! Exportar e importar o planejamento no JSON da web (`ai-litreview-project`, versão 1).
+//! Export and import of the planning in the web's JSON (`ai-litreview-project`, version 1).
 
 use alr_domain::exchange::{self, ExchangeError, Section, SectionResult};
 use alr_domain::planning::ApiSource;
@@ -14,8 +14,8 @@ use crate::planning::{
 use crate::store::read_info;
 use crate::{ProjectStore, StoreError};
 
-/// JSON com 4 espaços de recuo, como o `JSON_PRETTY_PRINT` do PHP (o serde_json já não escapa
-/// barras nem caracteres fora do ASCII).
+/// JSON with 4-space indentation, like PHP's `JSON_PRETTY_PRINT` (serde_json already does not
+/// escape slashes or non-ASCII characters).
 pub fn to_pretty_json(value: &Value) -> Result<String, StoreError> {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
@@ -24,7 +24,7 @@ pub fn to_pretty_json(value: &Value) -> Result<String, StoreError> {
     String::from_utf8(out).map_err(|e| StoreError::Corrupt(e.to_string()))
 }
 
-/// Nome do arquivo como na web: `<slug>-export-AAAA-MM-DD.json`.
+/// File name as on the web: `<slug>-export-YYYY-MM-DD.json`.
 pub fn export_file_name(project_name: &str) -> String {
     let slug = slug(project_name);
     let slug = if slug.is_empty() {
@@ -38,7 +38,7 @@ pub fn export_file_name(project_name: &str) -> String {
     )
 }
 
-/// Nome de um arquivo do PRISMA ou do relatório: `<prefixo>-<slug>.<ext>` (`filename` da web).
+/// Name of a PRISMA or report file: `<prefix>-<slug>.<ext>` (the web's `filename`).
 pub fn report_file_name(project_name: &str, prefix: &str, ext: &str) -> String {
     let slug = slug(project_name);
     let slug = if slug.is_empty() {
@@ -49,7 +49,8 @@ pub fn report_file_name(project_name: &str, prefix: &str, ext: &str) -> String {
     format!("{prefix}-{slug}.{ext}")
 }
 
-/// Aproximação do `Str::slug` do Laravel: tira acentos comuns, minúsculas, separa com hífen.
+/// Approximation of Laravel's `Str::slug`: removes common accents, lowercase, separates with a
+/// hyphen.
 fn slug(name: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
@@ -98,7 +99,7 @@ fn fold_accent(c: char) -> String {
     s.to_string()
 }
 
-/// Resultado de uma seção importada.
+/// Result of an imported section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportedSection {
@@ -107,7 +108,7 @@ pub struct ImportedSection {
 }
 
 impl ProjectStore {
-    /// O documento de exportação com as seções escolhidas, na ordem da web.
+    /// The export document with the chosen sections, in the web's order.
     pub async fn export_planning(&self, sections: &[Section]) -> Result<Value, StoreError> {
         let sections = Section::ordered(sections);
         let mut conn = self.pool.acquire().await?;
@@ -223,7 +224,8 @@ impl ProjectStore {
         Ok(Value::Object(data))
     }
 
-    /// Importa as seções escolhidas numa transação só, com as regras do `ProjectImporter` da web.
+    /// Imports the chosen sections in a single transaction, with the rules of the web's
+    /// `ProjectImporter`.
     pub async fn import_planning(
         &self,
         data: &Map<String, Value>,

@@ -1,8 +1,8 @@
-//! Busca nas APIs das bases bibliográficas (IEEE Xplore, Scopus, OpenAlex, PubMed).
+//! Search in the APIs of the bibliographic databases (IEEE Xplore, Scopus, OpenAlex, PubMed).
 //!
-//! Porta do `App\Services\DatabaseSearch` da versão web: mesmos tamanhos de página, mesmos
-//! limites de paginação e o mesmo mapeamento de campos para os estudos. A leitura das
-//! respostas fica em [`parse`], sem rede, para ser testada com respostas gravadas.
+//! Port of the web version's `App\Services\DatabaseSearch`: same page sizes, same pagination
+//! limits, and the same mapping of fields to the studies. The reading of the responses is in
+//! [`parse`], without network, so that it can be tested with recorded responses.
 
 mod client;
 pub mod open_access;
@@ -19,7 +19,7 @@ pub use open_access::{
     normalize_doi, NotFound, OaCredentials, OaEndpoints, OaLink, OaOutcome, OaPdf, OpenAccessClient,
 };
 
-/// Resultados que vêm numa página de cada API (a visão COMPLETE do Scopus aceita 25).
+/// Results that come in a page of each API (Scopus's COMPLETE view accepts 25).
 pub fn page_size(source: ApiSource) -> u32 {
     match source {
         ApiSource::Scopus => 25,
@@ -27,7 +27,7 @@ pub fn page_size(source: ApiSource) -> u32 {
     }
 }
 
-/// Até onde cada API pagina com a paginação simples.
+/// How far each API goes with simple pagination.
 pub fn max_results(source: ApiSource) -> u32 {
     match source {
         ApiSource::Ieee | ApiSource::Openalex => 10_000,
@@ -36,7 +36,7 @@ pub fn max_results(source: ApiSource) -> u32 {
     }
 }
 
-/// Chaves lidas do cofre na hora da busca.
+/// Keys read from the vault at search time.
 #[derive(Debug, Clone, Default)]
 pub struct ApiKeys {
     pub ieee: Option<String>,
@@ -45,7 +45,7 @@ pub struct ApiKeys {
     pub pubmed: Option<String>,
 }
 
-/// Um resultado, com os campos que o BibTeX/RIS também preenchem.
+/// A result, with the fields that BibTeX/RIS also fill in.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchItem {
@@ -79,7 +79,7 @@ pub enum SearchError {
     PastLimit { max: u32 },
     #[error("{} needs an API key", .0.label())]
     KeyRequired(ApiSource),
-    #[error("{}: a API recusou a busca (HTTP {status}){}", api.label(), detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default())]
+    #[error("{}: the API refused the search (HTTP {status}){}", api.label(), detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default())]
     Refused {
         api: ApiSource,
         status: u16,
@@ -97,12 +97,12 @@ static TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<[^>]*>").expec
 static DOI_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(https?://(dx\.)?doi\.org/|doi:\s*)").expect("regex"));
 
-/// `trim` do PHP: só espaço, tab, quebras, NUL e tab vertical.
+/// PHP's `trim`: only space, tab, line breaks, NUL, and vertical tab.
 fn php_trim(s: &str) -> &str {
     s.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0B'])
 }
 
-/// Tira marcação e entidades HTML; vazio vira `None` (o `study()` da web).
+/// Removes HTML markup and entities; empty becomes `None` (the web's `study()`).
 pub(crate) fn clean(value: Option<String>) -> Option<String> {
     let value = value?;
     let stripped = TAGS.replace_all(&value, "");
@@ -119,8 +119,8 @@ fn limit(value: Option<String>, max: usize) -> Option<String> {
 }
 
 impl SearchItem {
-    /// Normaliza como a web: texto limpo, DOI sem prefixo, ano plausível e os limites de
-    /// tamanho das colunas da tabela de estudos.
+    /// Normalizes like the web: clean text, DOI without a prefix, plausible year, and the size
+    /// limits of the studies table columns.
     pub fn normalized(self) -> Self {
         let doi = clean(self.doi).map(|d| DOI_PREFIX.replace(&d, "").into_owned());
         Self {

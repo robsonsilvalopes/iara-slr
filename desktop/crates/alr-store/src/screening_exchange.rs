@@ -1,8 +1,9 @@
-//! Troca de triagens entre revisores (`.alr-screening.json`): cada pessoa tria no próprio
-//! computador e manda o arquivo; quem recebe importa a triagem para comparar (kappa) e decidir.
+//! Exchange of screenings between reviewers (`.alr-screening.json`): each person screens on their
+//! own computer and sends the file; whoever receives it imports the screening to compare (kappa)
+//! and decide.
 //!
-//! Os estudos são achados pelo uuid, depois pelo DOI e por fim pelo título (as cópias do
-//! projeto podem ter importado os mesmos estudos separadamente); os critérios, pelo código.
+//! The studies are matched by uuid, then by DOI, and finally by title (the copies of the project
+//! may have imported the same studies separately); the criteria, by code.
 
 use std::collections::HashMap;
 
@@ -22,7 +23,7 @@ use crate::{time, Actor, ProjectStore, StoreError};
 
 pub const SCREENING_FILE_FORMAT: &str = "alr-screening";
 pub const SCREENING_FILE_VERSION: u32 = 1;
-/// Extensão do arquivo de troca.
+/// Extension of the exchange file.
 pub const SCREENING_FILE_EXTENSION: &str = "alr-screening.json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -57,7 +58,7 @@ pub struct FileReviewer {
 #[serde(rename_all = "camelCase")]
 pub struct FileScreening {
     pub uuid: String,
-    /// Arquivos da Fase 4 não têm o campo: são da seleção inicial.
+    /// Files from Phase 4 do not have the field: they are from the initial selection.
     #[serde(default)]
     pub phase: ScreeningPhase,
     pub name: String,
@@ -93,7 +94,7 @@ pub struct FileStudy {
     pub title: String,
     pub doi: Option<String>,
     pub status: Option<bool>,
-    /// Códigos dos critérios marcados.
+    /// Codes of the marked criteria.
     pub inclusion: Vec<String>,
     pub exclusion: Vec<String>,
     pub input_ai: Option<String>,
@@ -106,21 +107,21 @@ pub struct FileStudy {
     pub cost: Option<f64>,
 }
 
-/// Resultado de uma importação.
+/// Result of an import.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreeningImportResult {
     pub screening: Screening,
-    /// A triagem já existia (importada antes): as respostas foram atualizadas.
+    /// The screening already existed (imported before): the responses were updated.
     pub updated: bool,
     pub matched: u32,
-    /// Estudos do arquivo que não existem neste projeto (código e título).
+    /// Studies of the file that do not exist in this project (code and title).
     pub unmatched: Vec<String>,
-    /// Códigos de critérios do arquivo que este projeto não tem.
+    /// Codes of criteria in the file that this project does not have.
     pub missing_criteria: Vec<String>,
 }
 
-/// Nome sugerido: `<triagem>.alr-screening.json`, sem caracteres proibidos em nomes de arquivo.
+/// Suggested name: `<screening>.alr-screening.json`, without characters forbidden in file names.
 pub fn screening_file_name(screening_name: &str) -> String {
     let clean: String = screening_name
         .chars()
@@ -147,7 +148,7 @@ fn doi_key(doi: Option<&str>) -> Option<String> {
     (!doi.is_empty() && doi != "n/a").then_some(doi)
 }
 
-/// Lê e confere um arquivo de troca.
+/// Reads and checks an exchange file.
 pub fn parse_screening_file(text: &str) -> Result<ScreeningFile, ScreeningError> {
     let file: ScreeningFile =
         serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| {
@@ -168,7 +169,7 @@ pub fn parse_screening_file(text: &str) -> Result<ScreeningFile, ScreeningError>
     Ok(file)
 }
 
-/// Códigos dos critérios que a triagem marcou no estudo.
+/// Codes of the criteria the screening marked on the study.
 async fn marked_codes(
     conn: &mut sqlx::SqliteConnection,
     table: &str,
@@ -190,7 +191,7 @@ async fn marked_codes(
 }
 
 impl ProjectStore {
-    /// A triagem com as decisões, critérios e respostas, para mandar a outro revisor.
+    /// The screening with its decisions, criteria, and responses, to send to another reviewer.
     pub async fn export_screening(&self, uuid: &str) -> Result<ScreeningFile, StoreError> {
         type Row = (
             String,
@@ -315,8 +316,8 @@ impl ProjectStore {
         })
     }
 
-    /// Importa a triagem de outro revisor. Importar de novo o mesmo arquivo (ou uma versão
-    /// mais nova dele) atualiza as respostas.
+    /// Imports another reviewer's screening. Importing the same file again (or a newer version of
+    /// it) updates the responses.
     pub async fn import_screening(
         &self,
         file: &ScreeningFile,
@@ -344,7 +345,7 @@ impl ProjectStore {
         let (uuid, updated) = match existing {
             Some(None) => (file.screening.uuid.clone(), true),
             other => {
-                // Apagada aqui antes: entra como uma triagem nova.
+                // Deleted here before: it comes in as a new screening.
                 let uuid = if other.is_some() {
                     entity::new_uuid()
                 } else {
@@ -399,7 +400,7 @@ impl ProjectStore {
             }
         };
 
-        // Índices dos estudos e critérios deste projeto.
+        // Indexes of this project's studies and criteria.
         let local: Vec<(String, String, Option<String>)> =
             sqlx::query_as("SELECT uuid, name, doi FROM studies WHERE deleted_at IS NULL")
                 .fetch_all(&mut *tx)

@@ -1,6 +1,6 @@
-//! Extração de dados (Fase 6): os campos do projeto, o prompt com `[[jsondata]]` e a leitura da
-//! resposta da IA com as respostas e os trechos do estudo que as sustentam (`_evidence`), como o
-//! `ExtractionEvidence` e os `ProcessExtraction*Study` da web.
+//! Data extraction (Phase 6): the project's fields, the prompt with `[[jsondata]]`, and the reading
+//! of the AI's response with the answers and the passages of the study that support them
+//! (`_evidence`), like the web's `ExtractionEvidence` and `ProcessExtraction*Study`.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -14,30 +14,30 @@ use crate::php;
 use crate::quality::natural_cmp;
 use crate::screening::str_ireplace;
 
-/// Chave dos trechos na resposta da IA.
+/// Key of the passages in the AI's response.
 pub const EVIDENCE_KEY: &str = "_evidence";
-/// No máximo tantos trechos por campo, cada um cortado em tantos caracteres.
+/// At most this many passages per field, each cut to this many characters.
 pub const MAX_QUOTES: usize = 5;
 pub const MAX_QUOTE_LENGTH: usize = 600;
-/// Contexto do Ollama na extração e na qualidade (`num_ctx` da web).
+/// Ollama context for extraction and quality (the web's `num_ctx`).
 pub const OLLAMA_CONTEXT: u32 = 20000;
 
 pub const NAME_LIMIT: usize = 255;
 pub const CUSTOM_ID_LIMIT: usize = 20;
 
-/// Um campo de extração (`extraction_data` da web).
+/// An extraction field (the web's `extraction_data`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtractionField {
     pub uuid: String,
     pub custom_id: String,
     pub name: String,
-    /// O que a IA deve responder (o tipo ou o formato do valor).
+    /// What the AI must answer (the type or format of the value).
     pub value: Option<String>,
     pub note: Option<String>,
 }
 
-/// Um campo como vem do formulário.
+/// A field as it comes from the form.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldInput {
@@ -66,7 +66,7 @@ pub enum ExtractionError {
 }
 
 impl FieldInput {
-    /// Aparado; textos vazios viram `None`. O código vazio é gerado depois (`ED1`, `ED2`...).
+    /// Trimmed; empty texts become `None`. An empty code is generated later (`ED1`, `ED2`...).
     pub fn normalized(self) -> Result<Self, ExtractionError> {
         let name = php::trim(&self.name).to_string();
         if name.is_empty() {
@@ -95,12 +95,12 @@ impl FieldInput {
     }
 }
 
-/// Próximo código `ED<n>` (`ExtractionData::generateNextCustomId`): o maior `ED<n>` mais um.
+/// Next `ED<n>` code (`ExtractionData::generateNextCustomId`): the highest `ED<n>` plus one.
 pub fn next_field_id<'a>(existing: impl IntoIterator<Item = &'a str>) -> String {
     next_code("ED", existing, false)
 }
 
-/// O maior `<prefixo><n>` mais um; `ignore_case` aceita o prefixo em minúsculas.
+/// The highest `<prefix><n>` plus one; `ignore_case` accepts the prefix in lowercase.
 pub(crate) fn next_code<'a>(
     prefix: &str,
     existing: impl IntoIterator<Item = &'a str>,
@@ -125,14 +125,14 @@ pub(crate) fn next_code<'a>(
     format!("{prefix}{}", max + 1)
 }
 
-/// Os campos em ordem natural do código, como a web monta o JSON.
+/// The fields in natural order of the code, as the web builds the JSON.
 pub fn sorted(fields: &[ExtractionField]) -> Vec<&ExtractionField> {
     let mut out: Vec<_> = fields.iter().collect();
     out.sort_by(|a, b| natural_cmp(&key_for(a), &key_for(b)));
     out
 }
 
-/// A chave do campo no JSON: o código (`ED1`), ou o nome num campo sem código.
+/// The field's key in the JSON: the code (`ED1`), or the name in a field without a code.
 pub fn key_for(field: &ExtractionField) -> String {
     let id = php::trim(&field.custom_id);
     if id.is_empty() {
@@ -142,8 +142,8 @@ pub fn key_for(field: &ExtractionField) -> String {
     }
 }
 
-/// `json_encode($v, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)`: quatro
-/// espaços de recuo, sem escapar barras nem acentos.
+/// `json_encode($v, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)`:
+/// four-space indentation, without escaping slashes or accents.
 pub fn pretty_json(value: &Value) -> String {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
@@ -152,7 +152,7 @@ pub fn pretty_json(value: &Value) -> String {
     String::from_utf8(out).expect("UTF-8 JSON")
 }
 
-/// `json_encode($v)` sem opções: barras e caracteres fora do ASCII escapados.
+/// `json_encode($v)` without options: slashes and non-ASCII characters escaped.
 pub fn php_json_encode(value: &Value) -> String {
     let compact = value.to_string();
     let mut out = String::with_capacity(compact.len());
@@ -171,8 +171,8 @@ pub fn php_json_encode(value: &Value) -> String {
     out
 }
 
-/// O que entra no lugar de `[[jsondata]]` (`ExtractionEvidence::jsonData`): o esqueleto do JSON
-/// (respostas e `_evidence`) e as instruções.
+/// What replaces `[[jsondata]]` (`ExtractionEvidence::jsonData`): the JSON skeleton (answers and
+/// `_evidence`) and the instructions.
 pub fn json_data(fields: &[ExtractionField]) -> String {
     let fields = sorted(fields);
     let mut template = Map::new();
@@ -217,8 +217,8 @@ pub fn json_data(fields: &[ExtractionField]) -> String {
     )
 }
 
-/// O prompt da extração: o template com as variáveis trocadas, na ordem da web (`[[pico]]` antes
-/// do texto do estudo, para um `[[pico]]` dentro do artigo ficar como está).
+/// The extraction prompt: the template with the variables replaced, in the web's order (`[[pico]]`
+/// before the study's text, so that a `[[pico]]` inside the article stays as it is).
 pub fn build_prompt(
     template: &str,
     custom_id: &str,
@@ -234,20 +234,20 @@ pub fn build_prompt(
     str_ireplace(&prompt, "[[jsondata]]", &json_data(fields))
 }
 
-// ---------------------------------------------------------------- resposta
+// ---------------------------------------------------------------- response
 
 static CODE_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)```(?:json)?\s*(\{[\s\S]*\})\s*```").expect("code block regex")
 });
 static COMMENTS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/"#).expect("regex dos comentários")
+    Regex::new(r#"("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/"#).expect("comments regex")
 });
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(not reported|not applicable|nr|na|n/a|none|not stated|not available|-)\.?$")
-        .expect("regex dos marcadores")
+        .expect("markers regex")
 });
 
-/// Tira comentários `//` e `/* */` fora das strings (alguns modelos locais os põem no JSON).
+/// Removes `//` and `/* */` comments outside strings (some local models put them in the JSON).
 fn without_comments(json: &str) -> String {
     COMMENTS
         .replace_all(json, |c: &regex::Captures| {
@@ -256,8 +256,9 @@ fn without_comments(json: &str) -> String {
         .into_owned()
 }
 
-/// O objeto JSON da resposta (`parseJson`): um bloco ```json ou o `{...}` mais externo. Os
-/// comentários só saem se o JSON não for válido como está, porque os trechos podem ter URLs.
+/// The JSON object of the response (`parseJson`): a ```json block or the outermost `{...}`.
+/// Comments are only removed if the JSON is not valid as it is, because the passages may contain
+/// URLs.
 pub fn parse_json(content: Option<&str>) -> Option<Map<String, Value>> {
     let content = content?;
     if php::trim(content).is_empty() {
@@ -282,14 +283,14 @@ pub fn parse_json(content: Option<&str>) -> Option<Map<String, Value>> {
     None
 }
 
-/// Um item de `output[key] ?? output[name] ?? null`: o primeiro não nulo.
+/// An item of `output[key] ?? output[name] ?? null`: the first non-null one.
 fn lookup<'a>(map: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
     keys.iter()
         .filter_map(|k| map.get(*k))
         .find(|v| !v.is_null())
 }
 
-/// A resposta da IA a um campo, pelo código ou, em respostas antigas, pelo nome (`answerFor`).
+/// The AI's answer to a field, by code or, in old responses, by name (`answerFor`).
 pub fn answer_for<'a>(
     output: &'a Map<String, Value>,
     field: &ExtractionField,
@@ -297,7 +298,7 @@ pub fn answer_for<'a>(
     lookup(output, &[&key_for(field), &field.name])
 }
 
-/// O valor gravado de uma resposta: texto como o `(string)` do PHP; listas e objetos em JSON.
+/// The stored value of an answer: text like PHP's `(string)`; lists and objects as JSON.
 pub fn value_text(value: &Value) -> Option<String> {
     match value {
         Value::Null => None,
@@ -306,7 +307,7 @@ pub fn value_text(value: &Value) -> Option<String> {
     }
 }
 
-/// As respostas da IA por campo (uuid → valor), só dos campos que ela respondeu.
+/// The AI's answers by field (uuid → value), only for the fields it answered.
 pub fn answers(output: &Map<String, Value>, fields: &[ExtractionField]) -> Vec<(String, String)> {
     fields
         .iter()
@@ -314,7 +315,7 @@ pub fn answers(output: &Map<String, Value>, fields: &[ExtractionField]) -> Vec<(
         .collect()
 }
 
-/// Só letras e dígitos, em minúsculas: para comparar um trecho com a resposta.
+/// Only letters and digits, in lowercase: to compare a passage with the answer.
 fn normalized(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_alphanumeric())
@@ -322,15 +323,15 @@ fn normalized(text: &str) -> String {
         .collect()
 }
 
-/// Um item que se lê como trecho: a chave (o código) e, se faltar, o nome.
+/// An item that reads as a passage: the key (the code) and, if missing, the name.
 pub struct EvidenceKey<'a> {
     pub uuid: &'a str,
     pub key: String,
     pub name: &'a str,
 }
 
-/// Os trechos por item (uuid → trechos), só dos itens que têm algum (`fromOutput`). Saem os
-/// marcadores ("not reported", "N/A"...) e a própria resposta repetida.
+/// The passages by item (uuid → passages), only for items that have any (`fromOutput`). Markers
+/// ("not reported", "N/A"...) and the repeated answer itself are removed.
 pub fn evidence_from_output(
     output: &Map<String, Value>,
     items: &[EvidenceKey],
@@ -376,7 +377,7 @@ pub fn evidence_from_output(
     out
 }
 
-/// Os trechos dos campos de extração.
+/// The passages of the extraction fields.
 pub fn field_evidence(
     output: &Map<String, Value>,
     fields: &[ExtractionField],
@@ -392,7 +393,7 @@ pub fn field_evidence(
     evidence_from_output(output, &keys)
 }
 
-/// Como a pessoa preenche o campo na extração humana, pelo que se espera no valor.
+/// How a person fills in the field in a human extraction, from what is expected in the value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FieldInputKind {
@@ -402,9 +403,9 @@ pub enum FieldInputKind {
 }
 
 static YES_NO: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\byes\b|\bno\b").expect("regex sim/não"));
+    LazyLock::new(|| Regex::new(r"(?i)\byes\b|\bno\b").expect("yes/no regex"));
 
-/// "Yes/No" (ou só "yes"/"no") vira uma escolha; "number", um número; o resto, texto livre.
+/// "Yes/No" (or just "yes"/"no") becomes a choice; "number", a number; the rest, free text.
 pub fn input_kind(value: Option<&str>) -> FieldInputKind {
     let Some(v) = value else {
         return FieldInputKind::Text;
@@ -494,7 +495,7 @@ In the json, in the 'ED10' key (Country), include the answer: the country\n\n";
         ))
         .unwrap();
         assert_eq!(out["ED2"], json!("a // b"));
-        assert!(parse_json(Some("no json")).is_none());
+        assert!(parse_json(Some("in the json")).is_none());
         assert!(parse_json(Some("  ")).is_none());
     }
 

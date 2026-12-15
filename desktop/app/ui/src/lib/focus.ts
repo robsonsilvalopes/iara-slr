@@ -1,4 +1,4 @@
-/** Foca o elemento quando ele aparece (o atributo `autofocus` não vale para elementos inseridos depois do carregamento). */
+/** Focuses the element when it appears (the `autofocus` attribute does not work for elements inserted after loading). */
 export function focusOnMount(node: HTMLElement): void {
   requestAnimationFrame(() => node.focus());
 }

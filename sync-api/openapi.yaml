@@ -4,7 +4,7 @@ info:
   version: "1.0"
   summary: Sync between the IAra-slr desktop app and the web version (Laravel).
   description: |
-    Sync contract (section 3.7 of PLANO_IMPLEMENTACAO.md). The rules that do not fit in
+    Sync contract (section 3.7 of IMPLEMENTATION_PLAN.md). The rules that do not fit in
     OpenAPI (field-by-field merge, who can change what, order of the operations, outbox
     compaction) are in `README.md`. The bodies are described by the JSON Schemas in `schemas/`.
 

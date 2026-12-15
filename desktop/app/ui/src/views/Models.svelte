@@ -60,7 +60,7 @@
     return list.sort(by[sort]);
   });
 
-  // Filtro novo: volta para a primeira página.
+  // New filter: back to the first page.
   $effect(() => {
     void search;
     void sort;
@@ -150,7 +150,7 @@
     <button class="btn" onclick={goBack}>{t("common.back")}</button>
   </div>
 
-  <!-- Meus modelos -->
+  <!-- My models -->
   <section class="card">
     <h2>{t("models.mine")}</h2>
     {#if mineError}<p class="error" role="alert">{mineError}</p>{/if}

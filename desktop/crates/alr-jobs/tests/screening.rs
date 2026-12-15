@@ -47,7 +47,7 @@ async fn until(store: &TaskStore, group: &str, done: impl Fn(&TaskCounts) -> boo
 #[tokio::test]
 async fn ai_screening_tasks_record_decisions_criteria_and_errors() {
     let server = MockServer::start().await;
-    // "Study 1" é excluído com EC1 nota 7; "Study 2" recebe 400 (falha de vez).
+    // "Study 1" is excluded with EC1 at score 7; "Study 2" gets a 400 (fails for good).
     Mock::given(method("POST"))
         .and(path("/chat/completions"))
         .and(body_string_contains("Study 1"))
@@ -135,7 +135,7 @@ async fn ai_screening_tasks_record_decisions_criteria_and_errors() {
             Provider::OpenRouter => Ok(Endpoint::OpenRouter {
                 api_key: "sk-test".into(),
             }),
-            Provider::Ollama => Err(Failure::permanent("sem Ollama")),
+            Provider::Ollama => Err(Failure::permanent("no Ollama")),
         }),
         store.screening_jobs(),
     );
@@ -191,7 +191,7 @@ async fn ai_screening_tasks_record_decisions_criteria_and_errors() {
     assert_eq!(summary.progress.answered, 2);
     assert_eq!(summary.progress.unparsed, 1);
 
-    // Processar de novo só os pendentes devolve a falha à fila.
+    // Processing only the pending ones again puts the failure back in the queue.
     let pending = store
         .screening_targets(&screening.uuid, true)
         .await
@@ -209,8 +209,8 @@ async fn ai_screening_tasks_record_decisions_criteria_and_errors() {
     executor.shutdown().await;
 }
 
-/// Seleção final no Ollama: o prompt leva o Markdown do PDF, com contexto de 32768; o estudo sem
-/// PDF fica pendente sem chamar a IA.
+/// Final selection with Ollama: the prompt carries the PDF's Markdown, with a context of 32768; the
+/// study without a PDF stays pending without calling the AI.
 #[tokio::test]
 async fn final_screening_sends_the_full_text_to_ollama() {
     let server = MockServer::start().await;
@@ -293,7 +293,7 @@ async fn final_screening_sends_the_full_text_to_ollama() {
         LlmClient::new().unwrap(),
         Arc::new(move |provider| match provider {
             Provider::Ollama => Ok(Endpoint::Ollama { url: url.clone() }),
-            Provider::OpenRouter => Err(Failure::permanent("sem OpenRouter")),
+            Provider::OpenRouter => Err(Failure::permanent("no OpenRouter")),
         }),
         store.screening_jobs(),
     );
@@ -328,7 +328,7 @@ async fn final_screening_sends_the_full_text_to_ollama() {
         .study_screenings(ScreeningPhase::Final, &studies[1])
         .await
         .unwrap();
-    assert!(!second[0].answered, "sem PDF: pendente");
+    assert!(!second[0].answered, "no PDF: pending");
     assert_eq!(
         store
             .screening(&screening.uuid)

@@ -1,7 +1,7 @@
-//! Conversão de PDFs de verdade com o PDFium.
+//! Conversion of real PDFs with PDFium.
 //!
-//! Precisa da biblioteca: `ALR_PDFIUM=<caminho>` ou a baixada por `scripts/fetch-pdfium.sh`
-//! (em `app/src-tauri/pdfium/`). Sem ela, os testes avisam e passam sem rodar.
+//! Needs the library: `ALR_PDFIUM=<path>` or the one downloaded by `scripts/fetch-pdfium.sh` (in
+//! `app/src-tauri/pdfium/`). Without it, the tests warn and pass without running.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -18,15 +18,13 @@ fn library() -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-/// O PDFium só carrega uma vez por processo.
+/// PDFium only loads once per process.
 fn converter() -> Option<&'static PdfConverter> {
     static CONVERTER: OnceLock<Option<PdfConverter>> = OnceLock::new();
     CONVERTER
         .get_or_init(|| {
             let Some(path) = library() else {
-                eprintln!(
-                    "PDFium não encontrado: rode scripts/fetch-pdfium.sh ou defina ALR_PDFIUM"
-                );
+                eprintln!("PDFium not found: run scripts/fetch-pdfium.sh or set ALR_PDFIUM");
                 return None;
             };
             Some(PdfConverter::load(&path).expect("PDFium carrega"))
@@ -34,14 +32,14 @@ fn converter() -> Option<&'static PdfConverter> {
         .as_ref()
 }
 
-/// Um texto na página: fonte (F1 Helvetica, F2 Helvetica-Bold), tamanho, x e y (a partir de baixo).
+/// A text on the page: font (F1 Helvetica, F2 Helvetica-Bold), size, x, and y (from the bottom).
 struct Text<'a>(&'a str, f32, f32, f32, &'a str);
 
-/// Um PDF mínimo com uma página A4 por lista de textos.
+/// A minimal PDF with one A4 page per list of texts.
 fn pdf(pages: &[Vec<Text>]) -> Vec<u8> {
     let mut objects: Vec<String> = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".into(),
-        String::new(), // páginas, preenchido abaixo
+        String::new(), // pages, filled in below
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>".into(),
     ];
@@ -97,9 +95,9 @@ fn pdf(pages: &[Vec<Text>]) -> Vec<u8> {
 
 fn write_temp(name: &str, bytes: &[u8]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("alr-pdf-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("pasta temporária");
+    std::fs::create_dir_all(&dir).expect("temporary folder");
     let path = dir.join(name);
-    std::fs::write(&path, bytes).expect("grava o PDF");
+    std::fs::write(&path, bytes).expect("writes the PDF");
     path
 }
 

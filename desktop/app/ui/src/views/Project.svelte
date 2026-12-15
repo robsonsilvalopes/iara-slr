@@ -30,7 +30,7 @@
 
   let { project }: { project: ProjectView } = $props();
 
-  /** Fase do plano que já tem tela; as etapas seguintes aparecem desabilitadas. */
+  /** Phase of the plan that already has a screen; the following steps appear disabled. */
   const CURRENT_PHASE = 8;
   const groups: StepGroup[] = ["planning", "conducting", "reporting"];
   const numbered: Partial<Record<string, NumberedKind>> = {
@@ -62,7 +62,7 @@
 
   onDestroy(() => unlisten.forEach((u) => u()));
 
-  // Recarrega o estado quando o projeto muda (edições mudam o número de pendências).
+  // Reloads the state when the project changes (edits change the number of pending items).
   $effect(() => {
     void project.pendingChanges;
     void project.info.uuid;
@@ -85,7 +85,7 @@
     groups.map((group) => ({ group, steps: project.steps.filter((s) => s.group === group) })),
   );
 
-  // Se a etapa aberta sumiu (ex.: a avaliação de qualidade foi desligada), volta ao início.
+  // If the open step is gone (e.g. the quality assessment was turned off), go back to the start.
   $effect(() => {
     if (app.step !== "sync" && !project.steps.some((s) => s.key === app.step)) {
       app.step = "projectInfo";

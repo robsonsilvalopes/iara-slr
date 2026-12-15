@@ -1,5 +1,5 @@
-//! Erros devolvidos à interface: um `code` estável (traduzido pela interface) e uma
-//! mensagem de detalhe para quando não houver tradução.
+//! Errors returned to the interface: a stable `code` (translated by the interface) and a detail
+//! message for when there is no translation.
 
 use alr_config::{ConfigError, SecretError};
 use alr_domain::calibration::CalibrationError;
@@ -47,8 +47,8 @@ impl From<StoreError> for CommandError {
             StoreError::InvalidFolderName => "invalidFolderName",
             StoreError::Validation(alr_domain::ValidationError::NameRequired) => "nameRequired",
             StoreError::Validation(alr_domain::ValidationError::NameTooLong) => "nameTooLong",
-            // Erros de regra de negócio: a mensagem do próprio erro já diz o que
-            // corrigir, e a UI mostra err.message quando o código não tem tradução.
+            // Business rule errors: the error's own message already says what to fix, and the UI
+            // shows err.message when the code has no translation.
             StoreError::Planning(e) => match e {
                 PlanningError::TextRequired => "textRequired",
                 PlanningError::CustomIdTooLong => "customIdTooLong",

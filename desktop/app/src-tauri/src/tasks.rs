@@ -1,6 +1,6 @@
-//! Fila de tarefas do projeto aberto (Fase 3): o executor nasce quando o projeto abre e para
-//! antes de ele fechar. As triagens e extrações por IA (Fases 4 a 6) põem tarefas aqui; a
-//! interface acompanha pelo evento [`TASKS_EVENT`].
+//! Task queue of the open project (Phase 3): the executor starts when the project opens and stops
+//! before it closes. AI screenings and extractions (Phases 4 to 6) put tasks here; the interface
+//! follows them through the [`TASKS_EVENT`] event.
 
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ struct TasksChanged<'a> {
     group_uuid: &'a str,
 }
 
-/// E-mail de contato e chave do CORE, lidos quando cada busca de PDF roda.
+/// Contact e-mail and CORE key, read when each PDF search runs.
 pub(crate) fn open_access_credentials(state: &AppState) -> OaCredentials {
     let email = state
         .config()
@@ -69,7 +69,7 @@ fn runner(
     let credentials: alr_jobs::CredentialsResolver =
         Arc::new(move || open_access_credentials(&handle.state::<AppState>()));
     let handle = app.clone();
-    // Um PDF novo entra na conversão para Markdown.
+    // A new PDF goes into the Markdown conversion.
     let on_added: alr_jobs::PdfAdded = Arc::new(move || handle.state::<AppState>().markdown.wake());
     let open_access = OpenAccessRunner::new(oa_client, pdf_jobs, credentials, on_added);
     Ok(Arc::new(
@@ -83,7 +83,7 @@ fn runner(
     ))
 }
 
-/// Inicia o executor da fila do projeto (as tarefas interrompidas voltam a rodar).
+/// Starts the executor of the project's queue (interrupted tasks run again).
 pub async fn start_executor(
     state: &AppState,
     tasks: TaskStore,
@@ -128,13 +128,13 @@ pub(crate) async fn with_executor<T>(
     f(executor).await
 }
 
-/// Os grupos de tarefas do projeto, com as contagens.
+/// The project's task groups, with their counts.
 #[tauri::command]
 pub async fn task_groups(state: State<'_, AppState>) -> CommandResult<Vec<TaskGroup>> {
     with_executor(&state, async |e| Ok(e.store().groups().await?)).await
 }
 
-/// Cancela as tarefas do grupo (as que rodam são interrompidas).
+/// Cancels the group's tasks (the running ones are interrupted).
 #[tauri::command]
 pub async fn cancel_task_group(
     state: State<'_, AppState>,
@@ -143,7 +143,7 @@ pub async fn cancel_task_group(
     with_executor(&state, async |e| Ok(e.cancel_group(&group_uuid).await?)).await
 }
 
-/// Põe de volta na fila as tarefas do grupo que falharam ou foram canceladas.
+/// Puts the group's failed or canceled tasks back in the queue.
 #[tauri::command]
 pub async fn retry_task_group(
     state: State<'_, AppState>,

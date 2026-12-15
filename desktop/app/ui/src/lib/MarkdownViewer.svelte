@@ -22,7 +22,7 @@
   });
 </script>
 
-<!-- O texto aparece cru, como a IA o recebe. -->
+<!-- The text appears raw, as the AI receives it. -->
 <Modal title={t("markdown.title", { code })} {onclose} width={900}>
   <p class="hint">{t("markdown.hint")}</p>
   {#if error}

@@ -1,7 +1,8 @@
-//! Texto dos PDFs em Markdown (Fase 2c): o que falta converter, onde gravar e as falhas.
+//! Text of the PDFs in Markdown (Phase 2c): what is left to convert, where to write, and the
+//! failures.
 //!
-//! `studies.md_path` é gravado sem passar pelo registro de alterações (como na web, que não
-//! mexe no `updated_at`): o Markdown sai do PDF e é refeito em cada computador.
+//! `studies.md_path` is written without going through the change log (as on the web, which does not
+//! touch `updated_at`): the Markdown comes from the PDF and is rebuilt on each computer.
 
 use std::path::Path;
 
@@ -11,23 +12,23 @@ use serde::Serialize;
 use crate::studies::remove_file;
 use crate::{time, ProjectStore, StoreError};
 
-/// Um PDF esperando conversão.
+/// A PDF waiting for conversion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownJob {
     pub uuid: String,
     pub custom_id: String,
-    /// Caminho do PDF, relativo à pasta do projeto.
+    /// Path of the PDF, relative to the project folder.
     pub pdf_path: String,
 }
 
-/// Por que um PDF não virou Markdown.
+/// Why a PDF did not become Markdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkdownFailure {
-    /// Sem camada de texto (escaneado).
+    /// No text layer (scanned).
     NoText,
     Encrypted,
     Unreadable,
-    /// O arquivo sumiu da pasta do projeto.
+    /// The file disappeared from the project folder.
     Missing,
 }
 
@@ -42,11 +43,11 @@ impl MarkdownFailure {
     }
 }
 
-/// Situação do texto dos PDFs do projeto.
+/// State of the text of the project's PDFs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkdownCounts {
-    /// PDFs ainda sem Markdown e sem falha registrada.
+    /// PDFs still without Markdown and without a recorded failure.
     pub pending: u32,
     pub done: u32,
     pub failed: u32,
@@ -57,7 +58,7 @@ const PENDING_WHERE: &str = "s.deleted_at IS NULL AND s.pdf_path IS NOT NULL \
 const FROM: &str = "studies s LEFT JOIN markdown_failures mf \
      ON mf.study_uuid = s.uuid AND mf.pdf_path = s.pdf_path";
 
-/// `pdfs/abc.pdf` → `markdown/abc.md` (o mesmo nome do PDF, como o `pathFor` da web).
+/// `pdfs/abc.pdf` → `markdown/abc.md` (the same name as the PDF, like the web's `pathFor`).
 fn markdown_path_for(pdf_path: &str) -> String {
     let stem = Path::new(pdf_path)
         .file_stem()
@@ -67,7 +68,7 @@ fn markdown_path_for(pdf_path: &str) -> String {
 }
 
 impl ProjectStore {
-    /// O próximo PDF a converter, na ordem de cadastro.
+    /// The next PDF to convert, in the order of registration.
     pub async fn next_markdown_job(&self) -> Result<Option<MarkdownJob>, StoreError> {
         let row: Option<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.custom_id, s.pdf_path FROM {FROM} WHERE {PENDING_WHERE} \
@@ -101,8 +102,8 @@ impl ProjectStore {
         })
     }
 
-    /// Grava o Markdown do PDF do trabalho. Devolve `false` (e não grava nada) se, enquanto a
-    /// conversão rodava, o PDF foi trocado ou removido, ou o estudo foi excluído.
+    /// Writes the Markdown of the job's PDF. Returns `false` (and writes nothing) if, while the
+    /// conversion was running, the PDF was replaced or removed, or the study was deleted.
     pub async fn save_markdown(
         &self,
         job: &MarkdownJob,
@@ -136,7 +137,7 @@ impl ProjectStore {
         Ok(saved)
     }
 
-    /// Registra que o PDF do trabalho não virou Markdown (não é tentado de novo sozinho).
+    /// Records that the job's PDF did not become Markdown (it is not retried on its own).
     pub async fn record_markdown_failure(
         &self,
         job: &MarkdownJob,
@@ -160,7 +161,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// O Markdown do estudo.
+    /// The study's Markdown.
     pub async fn study_markdown(&self, uuid: &str) -> Result<String, StoreError> {
         let study = self.study(uuid).await?;
         let rel = study.md_path.ok_or(StoreError::NotFound)?;
@@ -171,7 +172,7 @@ impl ProjectStore {
         }
     }
 
-    /// Descarta o Markdown e a falha do estudo, para converter o PDF de novo.
+    /// Discards the study's Markdown and failure, to convert the PDF again.
     pub async fn reset_markdown(&self, uuid: &str) -> Result<Study, StoreError> {
         let study = self.study(uuid).await?;
         sqlx::query("DELETE FROM markdown_failures WHERE study_uuid = ?")
@@ -186,7 +187,7 @@ impl ProjectStore {
         self.study(uuid).await
     }
 
-    /// Apaga todas as falhas registradas: os PDFs voltam para a fila.
+    /// Deletes all the recorded failures: the PDFs go back to the queue.
     pub async fn retry_markdown_failures(&self) -> Result<u64, StoreError> {
         Ok(sqlx::query("DELETE FROM markdown_failures")
             .execute(&self.pool)

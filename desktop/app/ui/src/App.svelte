@@ -10,7 +10,7 @@
 
   onMount(async () => {
     await boot();
-    // Em desenvolvimento não há release para comparar.
+    // In development there is no release to compare with.
     if (import.meta.env.PROD) void checkForUpdates(true);
   });
 
@@ -71,7 +71,7 @@
 
   <main>
     {#if !app.ready}
-      <!-- carregando -->
+      <!-- loading -->
     {:else if app.view === "settings"}
       <Settings />
     {:else if app.view === "models"}

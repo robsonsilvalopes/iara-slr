@@ -13,7 +13,7 @@
   let cloning = $state(false);
   let busy = $state(false);
 
-  /** Pasta-mãe do projeto mais recente, sugerida para o próximo. */
+  /** Parent folder of the most recent project, suggested for the next one. */
   const suggestedParent = $derived.by(() => {
     const path = recent.find((r) => r.available)?.path;
     if (!path) return "";

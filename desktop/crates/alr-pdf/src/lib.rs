@@ -1,10 +1,10 @@
-//! PDF → Markdown sem Python (plano, seção 3.5).
+//! PDF → Markdown without Python (plan, section 3.5).
 //!
-//! O PDFium (biblioteca do Chromium, licença BSD/Apache) lê os caracteres de cada página com
-//! posição, tamanho e estilo da fonte; [`layout`] monta o Markdown a partir deles.
+//! PDFium (Chromium's library, BSD/Apache license) reads the characters of each page with their
+//! position, size, and font style; [`layout`] builds the Markdown from them.
 //!
-//! A biblioteca do PDFium é carregada em tempo de execução (`pdfium.dll` / `libpdfium.so`) e só
-//! pode ser carregada uma vez por processo: crie um [`PdfConverter`] e reaproveite.
+//! The PDFium library is loaded at run time (`pdfium.dll` / `libpdfium.so`) and can only be loaded
+//! once per process: create one [`PdfConverter`] and reuse it.
 
 mod extract;
 pub mod layout;
@@ -18,14 +18,14 @@ pub use layout::{Glyph, NoText, PageGlyphs};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PdfError {
-    /// A biblioteca do PDFium não foi encontrada ou não abriu.
+    /// The PDFium library was not found or did not open.
     #[error("PDFium unavailable: {0}")]
     Library(String),
     #[error("the PDF is password-protected")]
     Encrypted,
     #[error("the PDF could not be read: {0}")]
     Unreadable(String),
-    /// Sem camada de texto (PDF escaneado ou só imagens).
+    /// No text layer (scanned PDF or only images).
     #[error("the PDF has no text (it may be scanned)")]
     NoText,
 }
@@ -45,13 +45,13 @@ fn load_error(err: PdfiumError) -> PdfError {
     }
 }
 
-/// O conversor, com o PDFium carregado.
+/// The converter, with PDFium loaded.
 pub struct PdfConverter {
     pdfium: Pdfium,
 }
 
 impl PdfConverter {
-    /// Carrega o PDFium do arquivo indicado (`.../pdfium.dll` ou `.../libpdfium.so`).
+    /// Loads PDFium from the given file (`.../pdfium.dll` or `.../libpdfium.so`).
     pub fn load(library: &Path) -> Result<Self, PdfError> {
         let bindings = Pdfium::bind_to_library(library)
             .map_err(|e| PdfError::Library(format!("{}: {e}", library.display())))?;
@@ -60,12 +60,12 @@ impl PdfConverter {
         })
     }
 
-    /// Nome do arquivo da biblioteca nesta plataforma (`pdfium.dll`, `libpdfium.so`).
+    /// Name of the library file on this platform (`pdfium.dll`, `libpdfium.so`).
     pub fn library_file_name() -> std::ffi::OsString {
         Pdfium::pdfium_platform_library_name()
     }
 
-    /// Os caracteres de cada página.
+    /// The characters of each page.
     pub fn pages(&self, pdf: &Path) -> Result<Vec<PageGlyphs>, PdfError> {
         let document = self
             .pdfium
@@ -80,10 +80,10 @@ impl PdfConverter {
             .collect()
     }
 
-    /// O Markdown do PDF.
+    /// The PDF's Markdown.
     pub fn to_markdown(&self, pdf: &Path) -> Result<String, PdfError> {
         let pages = self.pages(pdf)?;
-        // Sem nenhuma página, o arquivo está quebrado (não é um PDF escaneado).
+        // Without any page, the file is broken (it is not a scanned PDF).
         if pages.is_empty() {
             return Err(PdfError::Unreadable("the PDF has no pages".into()));
         }

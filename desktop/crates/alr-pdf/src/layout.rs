@@ -1,9 +1,9 @@
-//! De caracteres posicionados a Markdown: linhas, colunas, parágrafos, títulos e tabelas simples.
+//! From positioned characters to Markdown: lines, columns, paragraphs, headings, and simple tables.
 //!
-//! Não depende do PDFium: recebe as páginas como listas de [`Glyph`], o que permite testar cada
-//! regra com páginas montadas à mão.
+//! Does not depend on PDFium: it receives the pages as lists of [`Glyph`], which makes it possible
+//! to test each rule with pages built by hand.
 
-/// Um caractere da página, em pontos, com a origem no canto superior esquerdo.
+/// A character of the page, in points, with the origin at the top left corner.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Glyph {
     pub ch: char,
@@ -11,7 +11,7 @@ pub struct Glyph {
     pub x1: f32,
     pub top: f32,
     pub bottom: f32,
-    /// Linha de base (cresce para baixo, como `top`).
+    /// Baseline (grows downwards, like `top`).
     pub baseline: f32,
     pub size: f32,
     pub bold: bool,
@@ -19,7 +19,7 @@ pub struct Glyph {
 }
 
 impl Glyph {
-    /// Um espaço: só marca a separação entre palavras, a posição não conta.
+    /// A space: only marks the separation between words, its position does not count.
     pub fn space() -> Self {
         Self {
             ch: ' ',
@@ -35,7 +35,7 @@ impl Glyph {
     }
 }
 
-/// Uma página, com os caracteres na ordem em que aparecem no PDF.
+/// A page, with the characters in the order they appear in the PDF.
 #[derive(Debug, Clone, Default)]
 pub struct PageGlyphs {
     pub width: f32,
@@ -43,18 +43,18 @@ pub struct PageGlyphs {
     pub glyphs: Vec<Glyph>,
 }
 
-/// Abaixo disso (letras e números por página, em média) o PDF é tratado como imagem.
+/// Below this (letters and numbers per page, on average) the PDF is treated as an image.
 const MIN_ALNUM_PER_PAGE: usize = 100;
-/// Distância horizontal, em tamanhos de fonte, que separa dois trechos na mesma linha.
+/// Horizontal distance, in font sizes, that separates two spans on the same line.
 const SPAN_GAP: f32 = 1.2;
-/// Faixa do topo e da base da página onde ficam cabeçalhos, rodapés e números de página.
+/// Band at the top and bottom of the page where headers, footers, and page numbers are.
 const MARGIN_BAND: f32 = 0.09;
 
-/// O PDF não tem texto suficiente (escaneado ou só imagens).
+/// The PDF does not have enough text (scanned or only images).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoText;
 
-/// Markdown das páginas, ou [`NoText`] quando quase não há texto.
+/// Markdown of the pages, or [`NoText`] when there is almost no text.
 pub fn markdown(pages: &[PageGlyphs]) -> Result<String, NoText> {
     let alnum: usize = pages
         .iter()
@@ -97,9 +97,9 @@ pub fn markdown(pages: &[PageGlyphs]) -> Result<String, NoText> {
     Ok(out)
 }
 
-// ------------------------------------------------------------------ trechos (spans)
+// ------------------------------------------------------------------ spans
 
-/// Um caractere já dentro de um trecho.
+/// A character already inside a span.
 #[derive(Debug, Clone, Copy)]
 struct Ch {
     ch: char,
@@ -108,7 +108,7 @@ struct Ch {
     sup: bool,
 }
 
-/// Uma sequência de caracteres na mesma linha, sem grandes vãos.
+/// A sequence of characters on the same line, without large gaps.
 #[derive(Debug, Clone)]
 struct Span {
     x0: f32,
@@ -167,7 +167,7 @@ fn spans_of(page: &PageGlyphs) -> Vec<Span> {
             pending_space = true;
             continue;
         }
-        // Fora da folha não aparece (texto de figuras recortadas, páginas embutidas).
+        // Outside the sheet it does not show (text of cropped figures, embedded pages).
         let (cx, cy) = ((g.x0 + g.x1) / 2.0, (g.top + g.bottom) / 2.0);
         if cx < 0.0 || cx > page.width || cy < 0.0 || cy > page.height {
             continue;
@@ -177,8 +177,8 @@ fn spans_of(page: &PageGlyphs) -> Vec<Span> {
             let same_line = (g.baseline - cur.baseline).abs() < 0.6 * size
                 || (g.size < 0.85 * cur.size && g.bottom > cur.top && g.top < cur.bottom);
             let gap = g.x0 - cur.x1;
-            // Ligaduras ("ﬁ" lido como "f" + "i") dão dois caracteres na mesma caixa: o segundo
-            // sobrepõe o primeiro, mas não volta para trás dele.
+            // Ligatures ("ﬁ" read as "f" + "i") give two characters in the same box: the second
+            // overlaps the first, but does not go back behind it.
             let last_x0 = list
                 .iter()
                 .rev()
@@ -187,7 +187,7 @@ fn spans_of(page: &PageGlyphs) -> Vec<Span> {
             let forward = gap > -0.5 * size || g.x0 >= last_x0 - 0.1 * size;
             let other_size = (g.size - cur.size).abs() > 0.15 * size
                 && !(g.size < 0.85 * cur.size && gap < 0.3 * size);
-            // Letra capitular ao lado do texto: tamanhos muito diferentes não se juntam.
+            // Drop cap next to the text: very different sizes do not join.
             let cap_size = g.size.max(cur.size) >= 1.8 * g.size.min(cur.size).max(0.1);
             if same_line
                 && forward
@@ -215,7 +215,7 @@ fn spans_of(page: &PageGlyphs) -> Vec<Span> {
         pending_space = false;
     }
     for (span, list) in spans.iter_mut().zip(glyphs) {
-        // A base do trecho é a da fonte maior: marcas de nota e de afiliação ficam acima dela.
+        // The span's baseline is that of the largest font: note and affiliation marks sit above it.
         for g in list {
             let sup = g.ch != ' '
                 && g.size < 0.85 * span.size
@@ -241,7 +241,7 @@ fn spans_of(page: &PageGlyphs) -> Vec<Span> {
     spans
 }
 
-/// Letra capitular: uma letra grande e solta, à esquerda do começo do parágrafo, volta para ele.
+/// Drop cap: a large, loose letter to the left of the start of the paragraph goes back to it.
 fn join_drop_caps(spans: &mut Vec<Span>) {
     let mut k = 0;
     while k + 1 < spans.len() {
@@ -280,9 +280,9 @@ static SPACE: Glyph = Glyph {
     italic: false,
 };
 
-// ------------------------------------------------------------------ cabeçalhos e rodapés
+// ------------------------------------------------------------------ headers and footers
 
-/// O texto sem números nem espaços, para reconhecer o mesmo cabeçalho em páginas diferentes.
+/// The text without numbers or spaces, to recognize the same header on different pages.
 fn signature(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_alphabetic())
@@ -309,7 +309,7 @@ fn is_page_number(text: &str) -> bool {
             .all(|w| w.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// Tira números de página e o que se repete nas margens (nome da revista, título curto, licença).
+/// Removes page numbers and what repeats in the margins (journal name, short title, license).
 fn remove_margins(pages: &[PageGlyphs], spans: &mut [Vec<Span>]) {
     use std::collections::HashMap;
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -343,7 +343,7 @@ fn remove_margins(pages: &[PageGlyphs], spans: &mut [Vec<Span>]) {
     }
 }
 
-/// Numeração de linhas de manuscritos: números soltos numa margem lateral, em muitas linhas.
+/// Line numbering of manuscripts: loose numbers in a side margin, on many lines.
 fn remove_line_numbers(pages: &[PageGlyphs], spans: &mut [Vec<Span>]) {
     for (page, list) in pages.iter().zip(spans.iter_mut()) {
         let is_number = |s: &Span| {
@@ -359,8 +359,8 @@ fn remove_line_numbers(pages: &[PageGlyphs], spans: &mut [Vec<Span>]) {
     }
 }
 
-/// Uma linha longa igual a outra de uma página anterior é cópia (página antiga embutida numa
-/// figura, por exemplo): fica só a primeira.
+/// A long line equal to another on a previous page is a copy (an old page embedded in a figure, for
+/// example): only the first one stays.
 fn remove_repeated_lines(spans: &mut [Vec<Span>]) {
     use std::collections::HashSet;
     let mut earlier: HashSet<String> = HashSet::new();
@@ -379,7 +379,7 @@ fn remove_repeated_lines(spans: &mut [Vec<Span>]) {
     }
 }
 
-/// O tamanho de fonte do corpo do texto: o que tem mais caracteres.
+/// The font size of the body text: the one with the most characters.
 fn body_size(spans: &[Vec<Span>]) -> f32 {
     use std::collections::HashMap;
     let mut count: HashMap<i32, usize> = HashMap::new();
@@ -393,7 +393,7 @@ fn body_size(spans: &[Vec<Span>]) -> f32 {
         .map_or(10.0, |(size, _)| size as f32 / 2.0)
 }
 
-// ------------------------------------------------------------------ colunas e ordem de leitura
+// ------------------------------------------------------------------ columns and reading order
 
 fn median(mut values: Vec<f32>) -> f32 {
     if values.is_empty() {
@@ -403,7 +403,7 @@ fn median(mut values: Vec<f32>) -> f32 {
     values[values.len() / 2]
 }
 
-/// A posição da divisão entre duas colunas, se a página tiver duas.
+/// The position of the split between two columns, if the page has two.
 fn gutter(page: &PageGlyphs, spans: &[Span]) -> Option<f32> {
     if spans.len() < 10 {
         return None;
@@ -415,12 +415,12 @@ fn gutter(page: &PageGlyphs, spans: &[Span]) -> Option<f32> {
             .filter(|s| s.x0 < x - 1.0 && s.x1 > x + 1.0)
             .count()
     };
-    // Uma coluna tem linhas de texto corrido; uma tabela ou figura no meio não muda isso.
+    // A column has lines of running text; a table or figure in the middle does not change that.
     let column = |side: &[&Span]| {
         let lines = side.iter().filter(|s| s.width() >= 0.25 * w).count();
         lines >= 3 && lines * 5 >= side.len()
     };
-    // Barra lateral (datas, editor, licença): trechos estreitos ao lado de uma coluna de texto.
+    // Sidebar (dates, editor, license): narrow spans next to a column of text.
     let sidebar = |side: &[&Span]| side.len() >= 2 && side.iter().all(|s| s.width() < 0.3 * w);
     let valid = |x: f32, n: usize| {
         let left: Vec<&Span> = spans.iter().filter(|s| s.x1 <= x + 1.0).collect();
@@ -430,8 +430,8 @@ fn gutter(page: &PageGlyphs, spans: &[Span]) -> Option<f32> {
             || (n * 10 <= spans.len()
                 && ((sidebar(&left) && column(&right)) || (column(&left) && sidebar(&right))))
     };
-    // Candidatas do vão mais limpo para o menos limpo (e, no empate, a mais central): uma barra
-    // lateral estreita também deixa um vão, mas não passa como coluna.
+    // Candidates from the cleanest gap to the least clean (and, on a tie, the most central): a
+    // narrow sidebar also leaves a gap, but does not pass as a column.
     let mut candidates: Vec<(usize, f32)> = Vec::new();
     let mut x = (w * 0.15).round();
     while x <= w * 0.85 {
@@ -444,13 +444,13 @@ fn gutter(page: &PageGlyphs, spans: &[Span]) -> Option<f32> {
     });
     candidates
         .into_iter()
-        // Título, resumo e quadros de largura total podem ser boa parte da primeira página.
+        // Title, abstract, and full-width boxes can be a good part of the first page.
         .take_while(|&(n, _)| n * 4 < spans.len() * 3)
         .find(|&(n, x)| valid(x, n))
         .map(|(_, x)| x)
 }
 
-/// De cima para baixo e, na mesma linha, da esquerda para a direita.
+/// From top to bottom and, on the same line, from left to right.
 fn sort_reading(spans: &mut [Span]) {
     spans.sort_by(|a, b| a.baseline.total_cmp(&b.baseline));
     let mut start = 0;
@@ -467,7 +467,7 @@ fn sort_reading(spans: &mut [Span]) {
     }
 }
 
-/// Os trechos da página em ordem de leitura, divididos em fluxos (uma coluna, ou a largura toda).
+/// The spans of the page in reading order, split into flows (one column, or the full width).
 fn flows(page: &PageGlyphs, spans: Vec<Span>) -> Vec<Vec<Span>> {
     let Some(x) = gutter(page, &spans) else {
         let mut all = spans;
@@ -479,7 +479,7 @@ fn flows(page: &PageGlyphs, spans: Vec<Span>) -> Vec<Vec<Span>> {
         .partition(|s| s.x0 < x - 1.0 && s.x1 > x + 1.0);
     let mut full = full;
     sort_reading(&mut full);
-    // Um trecho de coluna pertence ao segmento entre os trechos de largura total acima e abaixo.
+    // A column span belongs to the segment between the full-width spans above and below it.
     let segment = |s: &Span| full.iter().filter(|f| f.center_y() < s.center_y()).count();
     let mut segments: Vec<(Vec<Span>, Vec<Span>)> = vec![(Vec::new(), Vec::new()); full.len() + 1];
     for s in cols {
@@ -515,9 +515,9 @@ fn flows(page: &PageGlyphs, spans: Vec<Span>) -> Vec<Vec<Span>> {
     out
 }
 
-// ------------------------------------------------------------------ linhas
+// ------------------------------------------------------------------ lines
 
-/// Uma linha: um ou mais trechos com a mesma base. Mais de um trecho = células de tabela.
+/// A line: one or more spans with the same baseline. More than one span = table cells.
 #[derive(Debug, Clone)]
 struct Row {
     cells: Vec<Span>,
@@ -525,9 +525,9 @@ struct Row {
     x1: f32,
     baseline: f32,
     size: f32,
-    /// Primeira linha de um novo fluxo (outra coluna ou página).
+    /// First line of a new flow (another column or page).
     flow_start: bool,
-    /// Margem esquerda e direita do fluxo, para reconhecer recuo e fim de parágrafo.
+    /// Left and right margins of the flow, to recognize indentation and the end of a paragraph.
     left: f32,
     right: f32,
 }
@@ -561,7 +561,7 @@ fn rows_of(flow: Vec<Span>) -> Vec<Row> {
     rows
 }
 
-// ------------------------------------------------------------------ blocos
+// ------------------------------------------------------------------ blocks
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Style {
@@ -636,10 +636,10 @@ fn all_italic(row: &Row) -> bool {
     all_letters(row, |c| c.italic)
 }
 
-/// Linhas seguidas com várias células viram tabela (a partir de 3 linhas).
+/// Consecutive lines with several cells become a table (from 3 lines on).
 const MIN_TABLE_ROWS: usize = 3;
 
-/// A entrelinha típica do fluxo, em tamanhos de fonte (1,2 em texto comum).
+/// The typical line spacing of the flow, in font sizes (1.2 in common text).
 fn typical_pitch(rows: &[Row]) -> f32 {
     let ratios: Vec<f32> = rows
         .windows(2)
@@ -659,7 +659,7 @@ fn blocks_of(rows: &[Row], body: f32) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut i = 0;
     while i < rows.len() {
-        // Tabela: linhas consecutivas com duas células ou mais.
+        // Table: consecutive lines with two or more cells.
         let run = rows[i..].iter().take_while(|r| r.cells.len() >= 2).count();
         if run >= MIN_TABLE_ROWS {
             blocks.push(Block::Table(table(&rows[i..i + run])));
@@ -692,7 +692,7 @@ fn breaks_paragraph(a: &Row, b: &Row, body: f32, typical: f32) -> bool {
     }
     let size = a.size.max(b.size);
     let pitch = b.baseline - a.baseline;
-    // Espaço a mais entre as linhas separa parágrafos.
+    // Extra space between the lines separates paragraphs.
     if !(0.0..=size * (typical * 1.3).max(1.45)).contains(&pitch) {
         return true;
     }
@@ -702,14 +702,14 @@ fn breaks_paragraph(a: &Row, b: &Row, body: f32, typical: f32) -> bool {
     if starts_with_bullet(&b_text) {
         return true;
     }
-    // Título numerado no tamanho do corpo, numa linha curta ("II. OVERVIEW OF RAG").
+    // Numbered heading at body size, on a short line ("II. OVERVIEW OF RAG").
     let short = |r: &Row| r.x1 < r.right - 2.0 * r.size;
     if (short(a) && numbered_heading(&a_text).is_some())
         || (short(b) && numbered_heading(&b_text).is_some())
     {
         return true;
     }
-    // Subtítulo numa linha curta, em negrito ou itálico, sem pontuação final.
+    // Subheading on a short line, in bold or italic, without final punctuation.
     if short(a) && !ends_sentence(&a_text) {
         if all_bold(a) && all_bold(b) {
             return true;
@@ -718,7 +718,7 @@ fn breaks_paragraph(a: &Row, b: &Row, body: f32, typical: f32) -> bool {
             return true;
         }
     }
-    // Palavra partida no fim da linha ou frase que continua em minúscula: mesmo parágrafo.
+    // Word split at the end of the line or sentence that continues in lowercase: same paragraph.
     let a_end = a_text.trim_end();
     if (a_end.chars().last().is_some_and(is_hyphen) || !ends_sentence(a_end))
         && starts_lowercase(&b_text)
@@ -728,13 +728,13 @@ fn breaks_paragraph(a: &Row, b: &Row, body: f32, typical: f32) -> bool {
     if all_bold(a) != all_bold(b) && (a.size > body * 0.9) {
         return true;
     }
-    // Recuo da primeira linha.
+    // Indentation of the first line.
     let indent = b.x0 - b.left;
     let a_indent = a.x0 - a.left;
     if indent > 0.8 * size && indent < 6.0 * size && a_indent < 0.5 * size {
         return true;
     }
-    // Linha anterior curta que fecha uma frase.
+    // Short previous line that closes a sentence.
     a.x1 < a.right - 3.0 * size && ends_sentence(&a_text)
 }
 
@@ -747,7 +747,7 @@ fn style_of(c: &Ch) -> Style {
 }
 
 fn push_char(runs: &mut Vec<Run>, ch: char, style: Style) {
-    // Espaço não muda o estilo: fica no trecho em curso.
+    // A space does not change the style: it stays in the current span.
     if ch == ' ' {
         if let Some(last) = runs.last_mut() {
             if !last.text.ends_with(' ') {
@@ -769,7 +769,7 @@ fn is_hyphen(c: char) -> bool {
     matches!(c, '-' | '\u{ad}' | '\u{2}' | '‐')
 }
 
-/// Junta a linha seguinte ao parágrafo, desfazendo a hifenização no fim da linha.
+/// Joins the next line to the paragraph, undoing the hyphenation at the end of the line.
 fn append_row(runs: &mut Vec<Run>, row: &Row) {
     let next_text = row_text(row);
     if let Some(last) = runs.last_mut() {
@@ -793,7 +793,7 @@ fn append_row(runs: &mut Vec<Run>, row: &Row) {
         {
             last.text = trimmed.trim_end_matches(is_hyphen).to_string();
         } else if hyphenated {
-            // Hífen de verdade (palavra composta): junta sem espaço.
+            // A real hyphen (compound word): joins without a space.
             last.text = trimmed.replace(['\u{ad}', '\u{2}'], "-");
         } else if !last.text.ends_with(' ') {
             last.text.push(' ');
@@ -842,7 +842,7 @@ fn paragraph(rows: &[&Row]) -> Block {
 }
 
 fn table(rows: &[Row]) -> Vec<Vec<String>> {
-    // As colunas vêm da linha com mais células; cada célula vai para a coluna mais próxima.
+    // The columns come from the line with the most cells; each cell goes to the nearest column.
     let template = rows
         .iter()
         .max_by_key(|r| r.cells.len())
@@ -873,7 +873,7 @@ fn table(rows: &[Row]) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// Junta um parágrafo que continua na coluna ou página seguinte ao bloco anterior.
+/// Joins a paragraph that continues in the next column or page to the previous block.
 fn push_block(blocks: &mut Vec<Block>, block: Block) {
     if let (
         Some(Block::Para {
@@ -912,7 +912,7 @@ fn push_block(blocks: &mut Vec<Block>, block: Block) {
     blocks.push(block);
 }
 
-// ------------------------------------------------------------------ títulos
+// ------------------------------------------------------------------ headings
 
 fn plain_text(runs: &[Run]) -> String {
     runs.iter()
@@ -929,7 +929,7 @@ fn is_heading_shape(runs: &[Run], lines: usize) -> bool {
     let visible = text.chars().filter(|c| !c.is_whitespace()).count();
     lines <= 3
         && !text.is_empty()
-        // Equações e números soltos não são títulos.
+        // Equations and loose numbers are not headings.
         && !text.contains(['=', '×', '+', '−', '±', '<', '>', '≤', '≥'])
         && letters >= 2
         && letters * 2 >= visible
@@ -938,7 +938,7 @@ fn is_heading_shape(runs: &[Run], lines: usize) -> bool {
         && !text.ends_with(',')
 }
 
-/// Subtítulo em itálico: uma linha curta, toda em itálico, sem ponto final.
+/// Subheading in italic: a short line, all in italic, without a final period.
 fn italic_heading(runs: &[Run], lines: usize) -> bool {
     let text = plain_text(runs);
     let letters: Vec<&Run> = runs
@@ -966,7 +966,7 @@ fn bold_heading(runs: &[Run], lines: usize) -> bool {
         && letters.iter().all(|r| r.style.bold)
 }
 
-/// Tamanhos de fonte dos títulos, do maior para o menor (no máximo 3 níveis por tamanho).
+/// Font sizes of the headings, from largest to smallest (at most 3 levels by size).
 fn heading_levels(blocks: &[Block], body: f32) -> Vec<f32> {
     let mut sizes: Vec<f32> = blocks
         .iter()
@@ -1012,8 +1012,8 @@ fn heading_level(
         .flatten()
 }
 
-/// Título no tamanho do corpo reconhecido pela numeração ("I. INTRODUCTION", "A. Naive RAG",
-/// "2.1 Data") ou por estar todo em maiúsculas ("METHODS").
+/// Heading at body size recognized by its numbering ("I. INTRODUCTION", "A. Naive RAG", "2.1 Data")
+/// or by being all in capitals ("METHODS").
 fn numbered_heading(text: &str) -> Option<usize> {
     let letters = text.chars().filter(|c| c.is_alphabetic()).count();
     let visible = text.chars().filter(|c| !c.is_whitespace()).count();
@@ -1060,7 +1060,7 @@ fn numbered_heading(text: &str) -> Option<usize> {
     }
 }
 
-// ------------------------------------------------------------------ saída
+// ------------------------------------------------------------------ output
 
 fn escape_cell(text: &str) -> String {
     text.replace('|', "\\|")
@@ -1098,7 +1098,7 @@ fn render(block: &Block, body: f32, levels: &[f32]) -> String {
     }
 }
 
-/// O texto com negrito, itálico e sobrescrito em Markdown.
+/// The text with bold, italic, and superscript in Markdown.
 fn styled(runs: &[Run]) -> String {
     let mut out = String::new();
     for run in runs {
@@ -1136,9 +1136,9 @@ fn styled(runs: &[Run]) -> String {
     out.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        // Fim de negrito colado no começo de outro: um negrito só.
+        // End of a bold run glued to the start of another: a single bold run.
         .replace("****", "")
-        // A marca de nota fica colada na palavra.
+        // The note mark stays glued to the word.
         .replace(" <sup>", "<sup>")
 }
 

@@ -1,10 +1,11 @@
-//! Tarefa de triagem por IA: um estudo numa triagem da seleção inicial (`ProcessOpenRouterStudy`
-//! e `ProcessOllamaStudy` da web) ou da final (`ProcessFinal*Study`). O prompt é montado na hora
-//! com o template, o framework e os critérios atuais; a resposta, a decisão e os critérios com
-//! nota 6 ou 7 vão para o banco.
+//! AI screening task: a study in a screening of the initial selection (the web's
+//! `ProcessOpenRouterStudy` and `ProcessOllamaStudy`) or of the final one (`ProcessFinal*Study`).
+//! The prompt is built on the spot with the current template, framework, and criteria; the
+//! response, the decision, and the criteria with a score of 6 or 7 go to the database.
 //!
-//! Na seleção final o texto do estudo é o Markdown do PDF. Sem texto, o estudo fica pendente sem
-//! chamar a IA; com o PDF ainda em conversão, a tarefa espera e tenta de novo.
+//! In the final selection the study's text is the PDF's Markdown. Without text, the study stays
+//! pending without calling the AI; with the PDF still being converted, the task waits and tries
+//! again.
 
 use std::sync::Arc;
 
@@ -22,10 +23,10 @@ use crate::{BoxFuture, EndpointResolver, Failure, Runner};
 pub const SCREENING_KIND: &str = "initialScreening";
 pub const FINAL_SCREENING_KIND: &str = "finalScreening";
 
-/// Contexto do Ollama na seleção final (`num_ctx` do `ProcessFinalOllamaStudy`).
+/// Ollama context in the final selection (`num_ctx` of `ProcessFinalOllamaStudy`).
 pub const FINAL_OLLAMA_CONTEXT: u32 = 32768;
 
-/// Espera por PDFs ainda em conversão para Markdown.
+/// Wait for PDFs still being converted to Markdown.
 const TEXT_PENDING_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +36,7 @@ pub struct ScreeningPayload {
     pub study: String,
 }
 
-/// A tarefa de um estudo numa triagem por IA. O grupo é a triagem; o alvo, o estudo.
+/// The task of a study in an AI screening. The group is the screening; the target, the study.
 pub fn screening_task(
     phase: ScreeningPhase,
     screening: &str,
@@ -81,7 +82,7 @@ fn payload(task: &Task) -> Result<ScreeningPayload, Failure> {
 
 fn store_failure(err: StoreError) -> Failure {
     match err {
-        // Triagem ou estudo apagados: não há o que tentar de novo.
+        // Screening or study deleted: there is nothing to try again.
         StoreError::NotFound | StoreError::Screening(_) | StoreError::Corrupt(_) => {
             Failure::permanent(err.to_string())
         }

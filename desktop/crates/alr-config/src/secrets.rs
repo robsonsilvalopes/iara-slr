@@ -1,18 +1,18 @@
-//! Chaves de API no cofre do sistema operacional: Gerenciador de Credenciais no Windows,
-//! Secret Service (GNOME Keyring, KWallet) no Linux.
+//! API keys in the operating system vault: Credential Manager on Windows, Secret Service (GNOME
+//! Keyring, KWallet) on Linux.
 //!
-//! Como na versão web, o valor de uma chave nunca volta para a interface: a interface só
-//! sabe se a chave está salva. Quem lê o valor é o backend, na hora de chamar a API.
+//! As in the web version, the value of a key never goes back to the interface: the interface only
+//! knows whether the key is saved. The backend reads the value when it calls the API.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-/// Nome do serviço no cofre do sistema.
+/// Service name in the system vault.
 const SERVICE: &str = "AI LitReview";
 
-/// Chaves guardadas, as mesmas da tela Settings da web.
+/// Saved keys, the same as on the web's Settings screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SecretKey {
@@ -34,7 +34,7 @@ impl SecretKey {
         SecretKey::CoreApiKey,
     ];
 
-    /// Nome da entrada no cofre.
+    /// Name of the entry in the vault.
     pub fn account(self) -> &'static str {
         match self {
             SecretKey::OpenRouterApiKey => "openrouter_api_key",
@@ -58,10 +58,10 @@ pub enum SecretError {
 }
 
 pub trait SecretStore: Send + Sync {
-    /// Uma entrada qualquer do cofre, pelo nome (ex.: tokens da sincronização por servidor).
+    /// Any entry of the vault, by name (e.g. sync tokens per server).
     fn get_named(&self, account: &str) -> Result<Option<String>, SecretError>;
     fn set_named(&self, account: &str, value: &str) -> Result<(), SecretError>;
-    /// Apagar uma entrada que não existe não é erro.
+    /// Deleting an entry that does not exist is not an error.
     fn delete_named(&self, account: &str) -> Result<(), SecretError>;
 
     fn get(&self, key: SecretKey) -> Result<Option<String>, SecretError> {
@@ -70,7 +70,7 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, key: SecretKey, value: &str) -> Result<(), SecretError> {
         self.set_named(key.account(), value)
     }
-    /// Apagar uma chave que não existe não é erro.
+    /// Deleting a key that does not exist is not an error.
     fn delete(&self, key: SecretKey) -> Result<(), SecretError> {
         self.delete_named(key.account())
     }
@@ -80,12 +80,12 @@ pub trait SecretStore: Send + Sync {
     }
 }
 
-/// Nome da entrada do token de renovação da sincronização de um servidor.
+/// Name of the entry of a server's sync refresh token.
 pub fn sync_token_account(server_id: &str) -> String {
     format!("sync_refresh_token:{server_id}")
 }
 
-/// Valor aparado; vazio é recusado (na web, campo vazio mantém a chave salva).
+/// Trimmed value; an empty one is refused (on the web, an empty field keeps the saved key).
 fn clean(value: &str) -> Result<&str, SecretError> {
     let value = value.trim();
     if value.is_empty() {
@@ -95,7 +95,7 @@ fn clean(value: &str) -> Result<&str, SecretError> {
     }
 }
 
-/// Cofre do sistema operacional.
+/// Operating system vault.
 #[derive(Debug, Default)]
 pub struct KeyringStore;
 
@@ -137,7 +137,7 @@ fn map_err(err: keyring::Error) -> SecretError {
     }
 }
 
-/// Cofre em memória, para testes e para quando o cofre do sistema não existe.
+/// In-memory vault, for tests and for when there is no system vault.
 #[derive(Debug, Default)]
 pub struct MemoryStore {
     values: Mutex<HashMap<String, String>>,
@@ -178,17 +178,17 @@ mod tests {
         assert!(!store.has(SecretKey::IeeeApiKey).unwrap_or(true));
         store.set(SecretKey::IeeeApiKey, "  abc  ").expect("salva");
         assert_eq!(
-            store.get(SecretKey::IeeeApiKey).expect("lê").as_deref(),
+            store.get(SecretKey::IeeeApiKey).expect("reads").as_deref(),
             Some("abc")
         );
         assert!(matches!(
             store.set(SecretKey::IeeeApiKey, "   "),
             Err(SecretError::Empty)
         ));
-        store.delete(SecretKey::IeeeApiKey).expect("apaga");
+        store.delete(SecretKey::IeeeApiKey).expect("deletes");
         store
             .delete(SecretKey::IeeeApiKey)
-            .expect("apagar de novo não é erro");
+            .expect("deleting again is not an error");
         assert!(!store.has(SecretKey::IeeeApiKey).unwrap_or(true));
     }
 

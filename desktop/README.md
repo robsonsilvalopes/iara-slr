@@ -189,7 +189,7 @@ Without cloud AI, nothing leaves the computer. With OpenRouter, only the study's
 
 ## Structure
 
-The code is a Rust workspace with a Svelte 5 interface (Tauri 2). The full plan, phase by phase, is in [PLANO_IMPLEMENTACAO.md](PLANO_IMPLEMENTACAO.md) (in Portuguese).
+The code is a Rust workspace with a Svelte 5 interface (Tauri 2). The full plan, phase by phase, is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ```
 crates/

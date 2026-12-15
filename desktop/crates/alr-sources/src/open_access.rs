@@ -1,14 +1,15 @@
-//! PDFs de acesso aberto pelo DOI: porta do `App\Services\OpenAccessPdf` da web.
+//! Open-access PDFs by DOI: port of the web's `App\Services\OpenAccessPdf`.
 //!
-//! Fontes: OpenAlex (e Europe PMC para os trabalhos no PubMed Central), Unpaywall (e-mail de
-//! contato), Crossref (links de texto completo do editor), CORE (chave de API) e a página do
-//! DOI. Literatura cinzenta fica de fora: o trabalho precisa ser de um tipo publicado e revisado
-//! por pares (não preprint, tese, relatório, dataset...), cada PDF indexado precisa ser a versão
-//! publicada ou aceita, e as fontes que não rotulam versões (Crossref, CORE, a página do DOI) só
-//! são tentadas depois que o OpenAlex ou o Unpaywall confirmaram uma versão aberta revisada.
+//! Sources: OpenAlex (and Europe PMC for works in PubMed Central), Unpaywall (contact e-mail),
+//! Crossref (the publisher's full-text links), CORE (API key), and the DOI page. Gray literature is
+//! left out: the work must be of a published, peer-reviewed type (not a preprint, thesis, report,
+//! dataset...), each indexed PDF must be the published or accepted version, and the sources that do
+//! not label versions (Crossref, CORE, the DOI page) are only tried after OpenAlex or Unpaywall has
+//! confirmed an open peer-reviewed version.
 //!
-//! A leitura das respostas fica em funções sem rede ([`openalex_urls`], [`unpaywall_urls`],
-//! [`crossref_urls`], [`core_candidates`], [`citation_pdf_url`]), testadas com JSON gravado.
+//! The reading of the responses is in functions without network ([`openalex_urls`],
+//! [`unpaywall_urls`], [`crossref_urls`], [`core_candidates`], [`citation_pdf_url`]), tested with
+//! recorded JSON.
 
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -20,17 +21,17 @@ use serde_json::Value;
 
 use crate::SearchError;
 
-/// 50 MB, o mesmo limite dos envios manuais da web.
+/// 50 MB, the same limit as the web's manual uploads.
 pub const MAX_PDF_BYTES: usize = 52_428_800;
 
 const USER_AGENT: &str = "Mozilla/5.0 (compatible; OpenAccessPdfFetcher/1.0)";
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Tipos do OpenAlex que são literatura publicada e revisada por pares.
+/// OpenAlex types that are published, peer-reviewed literature.
 const OPENALEX_TYPES: &[&str] = &["article", "review", "book-chapter", "book", "letter"];
 
-/// Tipos do Unpaywall e do Crossref que são literatura publicada e revisada por pares.
+/// Unpaywall and Crossref types that are published, peer-reviewed literature.
 const CROSSREF_TYPES: &[&str] = &[
     "journal-article",
     "proceedings-article",
@@ -42,7 +43,7 @@ const CROSSREF_TYPES: &[&str] = &[
     "book-section",
 ];
 
-/// Tipos do Crossref que são literatura cinzenta: um DOI deles nunca é baixado.
+/// Crossref types that are gray literature: a DOI of these is never downloaded.
 const CROSSREF_GREY_TYPES: &[&str] = &[
     "posted-content",
     "dissertation",
@@ -55,7 +56,7 @@ const CROSSREF_GREY_TYPES: &[&str] = &[
     "other",
 ];
 
-/// Tipos de documento do CORE que são literatura cinzenta.
+/// CORE document types that are gray literature.
 const CORE_GREY_TYPES: &[&str] = &[
     "thesis",
     "preprint",
@@ -66,9 +67,9 @@ const CORE_GREY_TYPES: &[&str] = &[
     "poster",
 ];
 
-/// Versões de PDF que passaram pela revisão por pares (OpenAlex/Unpaywall).
+/// PDF versions that went through peer review (OpenAlex/Unpaywall).
 const PEER_REVIEWED_VERSIONS: &[&str] = &["publishedVersion", "acceptedVersion"];
-/// As mesmas no Crossref.
+/// The same ones in Crossref.
 const CROSSREF_VERSIONS: &[&str] = &["vor", "am"];
 
 static PMCID: LazyLock<Regex> =
@@ -81,12 +82,12 @@ static CORE_DOWNLOAD: LazyLock<Regex> = LazyLock::new(|| {
 });
 static CITATION_PDF: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)<meta[^>]+name=["']citation_pdf_url["'][^>]+content=["']([^"']+)["']"#)
-        .expect("regex do citation_pdf_url")
+        .expect("citation_pdf_url regex")
 });
 
 pub use alr_domain::studies::bare_doi as normalize_doi;
 
-/// Onde ficam as APIs (os testes apontam para um servidor local).
+/// Where the APIs are (the tests point to a local server).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OaEndpoints {
     pub openalex: String,
@@ -108,19 +109,19 @@ impl Default for OaEndpoints {
     }
 }
 
-/// E-mail de contato (Unpaywall, Crossref) e chave do CORE, lidos quando a busca roda.
+/// Contact e-mail (Unpaywall, Crossref) and CORE key, read when the search runs.
 #[derive(Debug, Clone, Default)]
 pub struct OaCredentials {
     pub email: Option<String>,
     pub core_key: Option<String>,
 }
 
-/// Um endereço de PDF a tentar, com a fonte que o indicou.
+/// A PDF address to try, with the source that gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub url: String,
     pub via: String,
-    /// Só os downloads da API do CORE levam a chave.
+    /// Only downloads from the CORE API carry the key.
     pub needs_core_key: bool,
 }
 
@@ -134,7 +135,7 @@ impl Candidate {
     }
 }
 
-/// Um link de acesso aberto para abrir no navegador quando o editor bloqueia o download.
+/// An open-access link to open in the browser when the publisher blocks the download.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OaLink {
@@ -142,31 +143,31 @@ pub struct OaLink {
     pub via: String,
 }
 
-/// Por que nenhum PDF foi gravado.
+/// Why no PDF was saved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum NotFound {
     InvalidDoi,
-    /// Sem versão aberta revisada por pares (acesso fechado ou literatura cinzenta).
+    /// No open peer-reviewed version (closed access or gray literature).
     NotOpenAccess,
-    /// Os links foram tentados, mas o download foi bloqueado ou não era PDF.
+    /// The links were tried, but the download was blocked or was not a PDF.
     #[serde(rename_all = "camelCase")]
     Blocked {
         tried: u32,
     },
 }
 
-/// O PDF baixado.
+/// The downloaded PDF.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OaPdf {
     pub bytes: Vec<u8>,
-    /// Endereço de onde o PDF veio de fato (o `citation_pdf_url` de uma página).
+    /// Address the PDF actually came from (the `citation_pdf_url` of a page).
     pub url: String,
     pub via: String,
     pub tried: u32,
 }
 
-/// Resultado de uma busca: o PDF, ou o motivo e os links abertos encontrados.
+/// Result of a search: the PDF, or the reason and the open links found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OaOutcome {
     Found(OaPdf),
@@ -176,7 +177,7 @@ pub enum OaOutcome {
     },
 }
 
-// ---------------------------------------------------------------- leitura das respostas
+// ---------------------------------------------------------------- reading of the responses
 
 fn str_in(value: Option<&Value>, list: &[&str]) -> bool {
     value
@@ -188,7 +189,7 @@ fn peer_reviewed(location: &Value) -> bool {
     !location.is_null() && str_in(location.get("version"), PEER_REVIEWED_VERSIONS)
 }
 
-/// `best_oa_location` seguido das outras localizações.
+/// `best_oa_location` followed by the other locations.
 fn locations<'a>(record: &'a Value, others: &str) -> Vec<&'a Value> {
     let mut out = Vec::new();
     if let Some(best) = record.get("best_oa_location") {
@@ -200,8 +201,8 @@ fn locations<'a>(record: &'a Value, others: &str) -> Vec<&'a Value> {
     out
 }
 
-/// PDFs revisados por pares do OpenAlex (mais o Europe PMC dos trabalhos no PubMed Central) e
-/// se o OpenAlex conhece o DOI como literatura aberta e revisada por pares.
+/// Peer-reviewed PDFs from OpenAlex (plus Europe PMC for works in PubMed Central) and whether
+/// OpenAlex knows the DOI as open, peer-reviewed literature.
 pub fn openalex_urls(work: Option<&Value>) -> (Vec<String>, bool) {
     let Some(work) = work else {
         return (Vec::new(), false);
@@ -222,7 +223,7 @@ pub fn openalex_urls(work: Option<&Value>) -> (Vec<String>, bool) {
         .filter(|u| !u.is_empty())
         .map(String::from)
         .collect();
-    // PDFs do PubMed Central ficam atrás de um desafio contra robôs; o Europe PMC serve o mesmo.
+    // PubMed Central PDFs are behind a challenge against bots; Europe PMC serves the same ones.
     let pmcid = work
         .pointer("/ids/pmcid")
         .and_then(Value::as_str)
@@ -237,7 +238,7 @@ pub fn openalex_urls(work: Option<&Value>) -> (Vec<String>, bool) {
     (urls, !reviewed.is_empty())
 }
 
-/// PDFs revisados por pares do Unpaywall e se ele lista uma versão aberta revisada.
+/// Peer-reviewed PDFs from Unpaywall and whether it lists an open peer-reviewed version.
 pub fn unpaywall_urls(record: Option<&Value>) -> (Vec<String>, bool) {
     let Some(record) = record else {
         return (Vec::new(), false);
@@ -258,12 +259,12 @@ pub fn unpaywall_urls(record: Option<&Value>) -> (Vec<String>, bool) {
     (urls, !reviewed.is_empty())
 }
 
-/// O DOI é de literatura cinzenta segundo o Crossref.
+/// The DOI is of gray literature according to Crossref.
 pub fn crossref_is_grey(work: Option<&Value>) -> bool {
     work.is_some_and(|w| str_in(w.get("type"), CROSSREF_GREY_TYPES))
 }
 
-/// Links de PDF do editor para a versão publicada ou o manuscrito aceito.
+/// The publisher's PDF links to the published version or the accepted manuscript.
 pub fn crossref_urls(work: Option<&Value>) -> Vec<String> {
     let Some(work) = work else {
         return Vec::new();
@@ -285,8 +286,8 @@ pub fn crossref_urls(work: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-/// Cópias de repositório do CORE com o mesmo DOI, sem os tipos de literatura cinzenta (no
-/// máximo 5). `base` é o endereço da API do CORE.
+/// CORE repository copies with the same DOI, without the gray literature types (at most 5). `base`
+/// is the address of the CORE API.
 pub fn core_candidates(results: Option<&Value>, doi: &str, base: &str) -> Vec<Candidate> {
     let mut out = Vec::new();
     let works = results
@@ -338,15 +339,15 @@ pub fn core_candidates(results: Option<&Value>, doi: &str, base: &str) -> Vec<Ca
     out
 }
 
-/// O PDF que uma página de artigo indica na meta tag `citation_pdf_url`.
+/// The PDF that an article page gives in the `citation_pdf_url` meta tag.
 pub fn citation_pdf_url(html: &str) -> Option<String> {
     CITATION_PDF
         .captures(html)
         .map(|m| html_escape::decode_html_entities(&m[1]).into_owned())
 }
 
-/// Os candidatos como links que um navegador abre: os downloads da API do CORE precisam da
-/// chave, então viram o endereço público de download do CORE.
+/// The candidates as links that a browser opens: downloads from the CORE API need the key, so they
+/// become CORE's public download address.
 pub fn browser_links(candidates: &[Candidate]) -> Vec<OaLink> {
     let mut out: Vec<OaLink> = Vec::new();
     for c in candidates {
@@ -363,7 +364,7 @@ pub fn browser_links(candidates: &[Candidate]) -> Vec<OaLink> {
     out
 }
 
-/// Fontes consultadas com estas credenciais, na ordem da web (`openAccessSources`).
+/// Sources queried with these credentials, in the web's order (`openAccessSources`).
 pub fn sources(credentials: &OaCredentials) -> Vec<&'static str> {
     let mut out = vec!["OpenAlex", "Crossref", "Europe PMC", "DOI page"];
     if credentials.email.is_some() {
@@ -375,7 +376,7 @@ pub fn sources(credentials: &OaCredentials) -> Vec<&'static str> {
     out
 }
 
-// ---------------------------------------------------------------- rede
+// ---------------------------------------------------------------- network
 
 #[derive(Debug, Clone)]
 pub struct OpenAccessClient {
@@ -417,13 +418,13 @@ impl OpenAccessClient {
             Ok(r) if r.status().is_success() => r.json().await.ok(),
             Ok(_) => None,
             Err(e) => {
-                tracing::warn!(error = %e.without_url(), "consulta de acesso aberto falhou");
+                tracing::warn!(error = %e.without_url(), "open-access query failed");
                 None
             }
         }
     }
 
-    /// Endereços de PDF para o DOI, os melhores primeiro, sem repetição.
+    /// PDF addresses for the DOI, the best ones first, without repetitions.
     pub async fn candidates(&self, doi: &str, credentials: &OaCredentials) -> Vec<Candidate> {
         let e = &self.endpoints;
         let email = credentials.email.as_deref();
@@ -478,8 +479,8 @@ impl OpenAccessClient {
                 .await;
             all.extend(core_candidates(results.as_ref(), doi, &e.core));
         }
-        // Último recurso: a página do DOI é a versão publicada; o download segue o
-        // `citation_pdf_url` dela (editores cujos links de PDF não estão indexados).
+        // Last resort: the DOI page is the published version; the download follows its
+        // `citation_pdf_url` (publishers whose PDF links are not indexed).
         all.push(Candidate::new(format!("{}/{doi}", e.doi), "DOI page"));
         let mut unique: Vec<Candidate> = Vec::new();
         for c in all {
@@ -490,9 +491,9 @@ impl OpenAccessClient {
         unique
     }
 
-    /// O arquivo no endereço, quando é um PDF de tamanho aceitável; editores muitas vezes
-    /// respondem com uma página HTML ou um pedido de login, que são ignorados. Devolve também o
-    /// endereço de onde o PDF veio.
+    /// The file at the address, when it is a PDF of an acceptable size; publishers often respond
+    /// with an HTML page or a sign-in request, which are ignored. Also returns the address the PDF
+    /// came from.
     async fn download(
         &self,
         url: &str,
@@ -511,7 +512,7 @@ impl OpenAccessClient {
             Ok(r) if r.status().is_success() => r,
             Ok(_) => return None,
             Err(e) => {
-                tracing::info!(error = %e.without_url(), "download de PDF falhou");
+                tracing::info!(error = %e.without_url(), "PDF download failed");
                 return None;
             }
         };
@@ -524,7 +525,7 @@ impl OpenAccessClient {
         let mut body: Vec<u8> = Vec::new();
         while let Ok(Some(chunk)) = response.chunk().await {
             body.extend_from_slice(&chunk);
-            // Um HTML grande não importa; um PDF acima do limite é descartado.
+            // A large HTML does not matter; a PDF over the limit is discarded.
             if body.len() > MAX_PDF_BYTES {
                 return None;
             }
@@ -541,7 +542,7 @@ impl OpenAccessClient {
         None
     }
 
-    /// Procura e baixa um PDF de acesso aberto para o DOI (`OpenAccessPdf::fetch`).
+    /// Looks for and downloads an open-access PDF for the DOI (`OpenAccessPdf::fetch`).
     pub async fn fetch(&self, doi: Option<&str>, credentials: &OaCredentials) -> OaOutcome {
         let Some(doi) = normalize_doi(doi) else {
             return OaOutcome::Missing {
@@ -649,7 +650,7 @@ mod tests {
         assert_eq!(
             unpaywall_urls(Some(&record)),
             (vec!["https://u.pdf".to_string()], true),
-            "versão aceita sem PDF ainda confirma o acesso aberto"
+            "an accepted version without a PDF still confirms the open access"
         );
         let thesis = json!({"genre": "dissertation", "best_oa_location": {"version": "publishedVersion", "url_for_pdf": "https://t.pdf"}});
         assert_eq!(unpaywall_urls(Some(&thesis)), (vec![], false));
@@ -692,7 +693,7 @@ mod tests {
             ]
         );
         assert!(list.iter().all(|c| c.needs_core_key && c.via == "CORE"));
-        // No navegador, o download da API vira o link público (e não repete).
+        // In the browser, the API download becomes the public link (and is not repeated).
         let links = browser_links(&list);
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].url, "https://core.ac.uk/download/42.pdf");

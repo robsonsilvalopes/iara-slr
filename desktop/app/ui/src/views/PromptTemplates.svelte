@@ -81,7 +81,7 @@
     form.template = info.example;
   }
 
-  /** Insere a variável na posição do cursor. */
+  /** Inserts the variable at the cursor position. */
   function insertVariable(variable: string) {
     const el = textarea;
     if (!el) {

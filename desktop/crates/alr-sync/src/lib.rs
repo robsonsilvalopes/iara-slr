@@ -1,13 +1,12 @@
-//! Sincronização com a versão web (Fase 8, seção 3.7 do plano).
+//! Sync with the web version (Phase 8, section 3.7 of the plan).
 //!
-//! O contrato da API fica em `sync-api/` na raiz do repositório (OpenAPI, JSON Schemas e
-//! exemplos). Este crate tem:
-//! - `oauth`: login pelo navegador (Authorization Code com PKCE, redirecionamento para
-//!   `127.0.0.1`);
-//! - `client`: as chamadas a `/api/sync/v1`, com renovação automática do token;
-//! - `engine`: vincular, baixar e sincronizar um projeto (uploads, push, pull, downloads).
+//! The API contract is in `sync-api/` at the repository root (OpenAPI, JSON Schemas, and examples).
+//! This crate has:
+//! - `oauth`: browser sign-in (Authorization Code with PKCE, redirect to `127.0.0.1`);
+//! - `client`: the calls to `/api/sync/v1`, with automatic token renewal;
+//! - `engine`: linking, downloading, and syncing a project (uploads, push, pull, downloads).
 //!
-//! O lado do banco (compactação da outbox, aplicação do pull, conflitos) fica no `alr-store`.
+//! The database side (outbox compaction, application of the pull, conflicts) is in `alr-store`.
 
 mod client;
 mod engine;
@@ -22,19 +21,19 @@ pub use engine::{clone_project, link_project, sync_project, Stage, SyncReport};
 pub use error::SyncError;
 pub use oauth::{normalize_server_url, start_login, PendingLogin, Tokens};
 
-/// Versão do esquema de entidades que este cliente fala (`sync-api/entities.json`), enviada no
-/// cabeçalho `ALR-Schema-Version`.
+/// Version of the entity schema this client speaks (`sync-api/entities.json`), sent in the
+/// `ALR-Schema-Version` header.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Versão da API (`/api/sync/v1`).
+/// API version (`/api/sync/v1`).
 pub const API_PATH: &str = "/api/sync/v1";
 
-/// Cliente OAuth do desktop na web (público, sem segredo; `sync-api/README.md`, seção 2).
+/// The desktop's OAuth client on the web (public, no secret; `sync-api/README.md`, section 2).
 pub const OAUTH_CLIENT_ID: &str = "0193a0f0-a1d0-7000-8000-00000000de5c";
 
 const USER_AGENT: &str = concat!("AI-LitReview-Desktop/", env!("CARGO_PKG_VERSION"));
 
-/// Cliente HTTP com rustls sobre o ring (sem aws-lc, licença OpenSSL).
+/// HTTP client with rustls over ring (without aws-lc, OpenSSL license).
 pub(crate) fn http_client() -> Result<reqwest::Client, SyncError> {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();

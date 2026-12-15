@@ -1,16 +1,16 @@
-//! Hash dos arquivos do projeto (os PDFs viajam pelo SHA-256, seção 7 do contrato).
+//! Hash of the project's files (the PDFs travel by SHA-256, section 7 of the contract).
 
 use std::io::Read;
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
-/// SHA-256 em hexadecimal minúsculo.
+/// SHA-256 in lowercase hexadecimal.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-/// SHA-256 e tamanho de um arquivo, lido em partes.
+/// SHA-256 and size of a file, read in parts.
 pub fn hash_file(path: &Path) -> std::io::Result<(String, u64)> {
     let mut file = std::fs::File::open(path)?;
     let mut hasher = Sha256::new();

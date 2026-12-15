@@ -18,7 +18,7 @@
     };
   }
 
-  // A tela só abre depois do boot, quando as configurações já foram lidas.
+  // The screen only opens after the boot, when the settings have already been read.
   const initial = app.settings;
   let form = $state(initial ? formFrom(initial) : null);
   let busy = $state(false);
@@ -130,7 +130,7 @@
       </div>
     </form>
 
-    <!-- Chaves: cada uma salva na hora, fora do formulário acima. -->
+    <!-- Keys: each one is saved right away, outside the form above. -->
     <section class="card keys">
       <h2>{t("settings.ai")} · API</h2>
       <p class="hint">{t("settings.secretsNote")}</p>

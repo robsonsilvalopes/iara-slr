@@ -1,10 +1,10 @@
-//! Seleções inicial e final: triagens (humanas e por IA), decisões por estudo e o trabalho das
-//! tarefas de triagem por IA (`ProcessOpenRouterStudy`, `ProcessOllamaStudy` e os
-//! `ProcessFinal*Study` da web).
+//! Initial and final selections: screenings (human and AI), decisions per study, and the work of
+//! the AI screening tasks (the web's `ProcessOpenRouterStudy`, `ProcessOllamaStudy`, and
+//! `ProcessFinal*Study`).
 //!
-//! As duas fases usam as mesmas regras; mudam as tabelas (`initial_screenings`,
-//! `final_screenings`), os estudos cobertos (mantidos após os duplicados ou incluídos na seleção
-//! inicial) e o texto do estudo no prompt (resumo ou o Markdown do PDF).
+//! Both phases use the same rules; what changes are the tables (`initial_screenings`,
+//! `final_screenings`), the studies covered (kept after the duplicates or included in the initial
+//! selection), and the study's text in the prompt (abstract or the PDF's Markdown).
 
 use alr_domain::llm::ReasoningEffort;
 use std::collections::HashMap;
@@ -24,13 +24,13 @@ use crate::planning::read_framework;
 use crate::studies::{get_study, set_criteria, CriteriaPhase, StudyCriteria};
 use crate::{ProjectStore, StoreError};
 
-/// Uma triagem da seleção inicial ou da final.
+/// A screening of the initial or the final selection.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Screening {
     pub uuid: String,
     pub phase: ScreeningPhase,
-    /// Ordem de criação no projeto (1, 2, 3...).
+    /// Creation order in the project (1, 2, 3...).
     pub number: i64,
     pub name: String,
     pub kind: ScreeningKind,
@@ -48,16 +48,16 @@ pub struct Screening {
     pub created_at: String,
 }
 
-/// Andamento de uma triagem nos estudos que ela cobre.
+/// Progress of a screening over the studies it covers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreeningProgress {
     pub total: u32,
-    /// Com decisão ou com resposta da IA (mesmo ilegível ou com erro).
+    /// With a decision or with an AI response (even if unreadable or with an error).
     pub answered: u32,
     pub included: u32,
     pub excluded: u32,
-    /// Respostas da IA sem decisão legível (ou com erro).
+    /// AI responses without a readable decision (or with an error).
     pub unparsed: u32,
     pub cost: f64,
     pub tokens: i64,
@@ -71,8 +71,8 @@ pub struct ScreeningSummary {
     pub progress: ScreeningProgress,
 }
 
-/// Uma triagem nova e o modelo escolhido em "Meus modelos" (nome e o objeto `reasoning` do
-/// catálogo, para validar o esforço).
+/// A new screening and the model chosen in "My models" (name and the catalog's `reasoning` object,
+/// to validate the effort).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewScreening {
@@ -84,21 +84,21 @@ pub struct NewScreening {
     pub model_reasoning: Option<Value>,
 }
 
-/// O resultado de uma triagem para um estudo, como a janela do estudo mostra.
+/// The result of a screening for a study, as the study window shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyScreening {
     pub screening: Screening,
-    /// O estudo está entre os que a triagem cobre.
+    /// The study is among those the screening covers.
     pub in_scope: bool,
     pub answered: bool,
     pub status: Option<bool>,
     pub criteria: StudyCriteria,
-    /// Texto da resposta da IA.
+    /// Text of the AI's response.
     pub content: Option<String>,
-    /// Notas por critério que a IA deu (templates Likert).
+    /// Scores by criterion that the AI gave (Likert templates).
     pub scores: Vec<CriterionScore>,
-    /// Erro da última tentativa, quando a IA não pôde ser chamada.
+    /// Error of the last attempt, when the AI could not be called.
     pub error: Option<String>,
     pub input_ai: Option<String>,
     pub output_ai: Option<String>,
@@ -110,7 +110,7 @@ pub struct StudyScreening {
     pub cost: Option<f64>,
 }
 
-/// Um estudo na tela de uma triagem: a decisão e os critérios dela para o estudo.
+/// A study on a screening's screen: that screening's decision and criteria for the study.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenedStudy {
@@ -119,28 +119,28 @@ pub struct ScreenedStudy {
     pub name: String,
     pub year: Option<i64>,
     pub has_pdf: bool,
-    /// Há decisão ou resposta da IA (mesma regra do progresso).
+    /// There is a decision or an AI response (same rule as the progress).
     pub answered: bool,
     pub status: Option<bool>,
-    /// A IA respondeu, mas a decisão não pôde ser lida, ou a chamada falhou.
+    /// The AI responded, but the decision could not be read, or the call failed.
     pub unparsed: bool,
     pub criteria: StudyCriteria,
 }
 
-/// Resultado de "incluir todos os N/A".
+/// Result of "include all N/A".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "outcome", rename_all = "camelCase")]
 pub enum IncludeNaOutcome {
     Included {
         count: u32,
     },
-    /// Há estudos que a calibração mandou para revisão humana: confirme para incluí-los também.
+    /// There are studies that the calibration sent to human review: confirm to include them too.
     NeedsConfirmation {
         pending: u32,
     },
 }
 
-/// Linha da planilha de uma triagem.
+/// Row of a screening's spreadsheet.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenedRow {
     pub custom_id: String,
@@ -156,7 +156,7 @@ pub struct ScreenedRow {
     pub output_ai: Option<String>,
 }
 
-/// Linha da planilha dos incluídos na seleção inicial.
+/// Row of the spreadsheet of studies included in the initial selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InitialIncluded {
     pub custom_id: String,
@@ -164,13 +164,13 @@ pub struct InitialIncluded {
     pub doi: Option<String>,
     pub abstract_text: Option<String>,
     pub link: Option<String>,
-    /// Coluna "Decision source" (`SampleCalibration::originLabel`).
+    /// "Decision source" column (`SampleCalibration::originLabel`).
     pub decision_source: String,
 }
 
 // ---------------------------------------------------------------- SQL
 
-/// Tabela das triagens da fase.
+/// Table of the phase's screenings.
 pub(crate) fn screenings_table(phase: ScreeningPhase) -> &'static str {
     match phase {
         ScreeningPhase::Initial => "initial_screenings",
@@ -178,7 +178,7 @@ pub(crate) fn screenings_table(phase: ScreeningPhase) -> &'static str {
     }
 }
 
-/// Tabela das respostas por estudo das triagens da fase.
+/// Table of the per-study responses of the phase's screenings.
 pub(crate) fn rows_table(phase: ScreeningPhase) -> &'static str {
     match phase {
         ScreeningPhase::Initial => "initial_screening_studies",
@@ -207,8 +207,8 @@ fn criteria_phase(phase: ScreeningPhase) -> CriteriaPhase {
     }
 }
 
-/// `SELECT ... FROM` das triagens da fase. A final não tem escopo nem calibração: as colunas
-/// saem fixas, para as duas fases lerem a mesma linha.
+/// `SELECT ... FROM` of the phase's screenings. The final one has no scope or calibration: the
+/// columns come out fixed, so that both phases read the same row.
 fn screening_select(phase: ScreeningPhase) -> String {
     let (scope, calibration) = match phase {
         ScreeningPhase::Initial => ("sc.scope", "sc.calibration_uuid"),
@@ -268,7 +268,7 @@ pub(crate) async fn list_screenings(
     rows.iter().map(read_screening).collect()
 }
 
-/// A triagem com esse uuid, de qualquer fase.
+/// The screening with that uuid, of any phase.
 pub(crate) async fn get_screening(
     conn: &mut SqliteConnection,
     uuid: &str,
@@ -288,7 +288,7 @@ pub(crate) async fn get_screening(
     Err(StoreError::NotFound)
 }
 
-/// A triagem, que precisa ser da seleção inicial (calibração).
+/// The screening, which must be of the initial selection (calibration).
 pub(crate) async fn get_initial_screening(
     conn: &mut SqliteConnection,
     uuid: &str,
@@ -300,8 +300,8 @@ pub(crate) async fn get_initial_screening(
     Ok(sc)
 }
 
-/// Condição (sobre `studies s`) dos estudos da fase: os mantidos após os duplicados (inicial) ou
-/// os incluídos na seleção inicial (final, como `FinalScreening::pendingStudies`).
+/// Condition (over `studies s`) of the phase's studies: those kept after the duplicates (initial)
+/// or those included in the initial selection (final, like `FinalScreening::pendingStudies`).
 pub(crate) fn phase_clause(phase: ScreeningPhase) -> &'static str {
     match phase {
         ScreeningPhase::Initial => "s.deleted_at IS NULL AND s.duplicates_status = 1",
@@ -309,9 +309,9 @@ pub(crate) fn phase_clause(phase: ScreeningPhase) -> &'static str {
     }
 }
 
-/// Condição (sobre `studies s`) dos estudos que uma triagem cobre. Na seleção inicial, conforme
-/// o escopo, só os da amostra ou só os de fora dela (`InitialScreening::scopedStudies`). Tem
-/// sempre um parâmetro: o uuid da calibração.
+/// Condition (over `studies s`) of the studies a screening covers. In the initial selection,
+/// depending on the scope, only those of the sample or only those outside it
+/// (`InitialScreening::scopedStudies`). It always has one parameter: the calibration's uuid.
 pub(crate) fn scope_clause(phase: ScreeningPhase, scope: Scope) -> String {
     let base = phase_clause(phase);
     if phase == ScreeningPhase::Final {
@@ -320,7 +320,7 @@ pub(crate) fn scope_clause(phase: ScreeningPhase, scope: Scope) -> String {
     let sample = "SELECT study_uuid FROM initial_calibration_studies \
                   WHERE calibration_uuid = ? AND deleted_at IS NULL";
     match scope {
-        // O parâmetro não filtra nada aqui; existe para todos os escopos terem o mesmo.
+        // The parameter filters nothing here; it exists so that every scope has the same one.
         Scope::All => format!("{base} AND ? IS NOT NULL"),
         Scope::Sample => format!("{base} AND s.uuid IN ({sample})"),
         Scope::Rest => format!("{base} AND s.uuid NOT IN ({sample})"),
@@ -372,8 +372,8 @@ pub(crate) async fn progress(
     })
 }
 
-/// Estudos que a triagem cobre, em ordem natural do código. Com `only_pending`, só os que ainda
-/// não têm decisão nesta triagem ("processar pendentes" da web).
+/// Studies the screening covers, in natural order of the code. With `only_pending`, only those that
+/// do not have a decision in this screening yet (the web's "process pending").
 pub(crate) async fn scoped_studies(
     conn: &mut SqliteConnection,
     screening: &Screening,
@@ -408,7 +408,7 @@ fn screening_criteria_entity(inclusion: bool) -> Entity {
     }
 }
 
-/// Critérios que uma triagem marcou num estudo.
+/// Criteria that a screening marked on a study.
 async fn screening_criteria(
     conn: &mut SqliteConnection,
     screening: &str,
@@ -440,8 +440,8 @@ async fn screening_criteria(
     Ok(out)
 }
 
-/// Deixa marcados na triagem exatamente os critérios dados: os de inclusão num estudo incluído,
-/// os de exclusão num excluído e nenhum sem decisão.
+/// Leaves exactly the given criteria marked in the screening: the inclusion ones on an included
+/// study, the exclusion ones on an excluded study, and none without a decision.
 pub(crate) async fn set_screening_criteria(
     conn: &mut SqliteConnection,
     phase: ScreeningPhase,
@@ -518,7 +518,7 @@ async fn screening_row_uuid(
     .await?)
 }
 
-/// Cria ou altera a linha da triagem para o estudo.
+/// Creates or updates the screening's row for the study.
 pub(crate) async fn upsert_screening_row(
     conn: &mut SqliteConnection,
     phase: ScreeningPhase,
@@ -543,7 +543,7 @@ pub(crate) async fn upsert_screening_row(
     Ok(())
 }
 
-/// Critérios de inclusão e de exclusão do projeto como vão para o prompt, na ordem de criação.
+/// The project's inclusion and exclusion criteria as they go into the prompt, in creation order.
 pub(crate) async fn prompt_criteria(
     conn: &mut SqliteConnection,
 ) -> Result<(Vec<PromptCriterion>, Vec<PromptCriterion>), StoreError> {
@@ -576,7 +576,7 @@ pub(crate) async fn prompt_criteria(
     Ok(out)
 }
 
-/// O erro gravado quando a IA não pôde ser chamada (`{"error": "..."}`, como a web).
+/// The error stored when the AI could not be called (`{"error": "..."}`, like the web).
 fn output_error(output: Option<&str>) -> Option<String> {
     let value: Value = serde_json::from_str(output?).ok()?;
     let object = value.as_object()?;
@@ -620,7 +620,7 @@ pub(crate) async fn read_origin(
     Ok((status, origin.as_deref().and_then(Origin::parse), comment))
 }
 
-/// Estudos mantidos após os duplicados, sem decisão, que a calibração mandou para revisão.
+/// Studies kept after the duplicates, without a decision, that the calibration sent to review.
 pub(crate) async fn pending_review_count(conn: &mut SqliteConnection) -> Result<u32, StoreError> {
     let n: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM studies WHERE deleted_at IS NULL AND duplicates_status = 1 \
@@ -631,9 +631,9 @@ pub(crate) async fn pending_review_count(conn: &mut SqliteConnection) -> Result<
     Ok(u32::try_from(n).unwrap_or(0))
 }
 
-// ---------------------------------------------------------------- tarefas de IA
+// ---------------------------------------------------------------- AI tasks
 
-/// O que uma tarefa de triagem por IA precisa para chamar o modelo.
+/// What an AI screening task needs to call the model.
 #[derive(Debug, Clone)]
 pub struct ScreeningWork {
     pub phase: ScreeningPhase,
@@ -645,23 +645,23 @@ pub struct ScreeningWork {
     pub criteria: CriteriaMap,
 }
 
-/// O que fazer com uma tarefa de triagem antes de chamar a IA.
+/// What to do with a screening task before calling the AI.
 #[derive(Debug, Clone)]
 pub enum Prepared {
     Ready(ScreeningWork),
-    /// Seleção final: o estudo já tem decisão nesta triagem (uma tarefa repetida na fila não
-    /// paga de novo nem sobrescreve a decisão).
+    /// Final selection: the study already has a decision in this screening (a task repeated in the
+    /// queue does not pay again or overwrite the decision).
     AlreadyDecided,
-    /// Seleção final: o estudo não tem texto (sem PDF, PDF sem texto ou que não converteu).
-    /// Fica pendente, sem chamar a IA: não é uma exclusão pelos critérios.
+    /// Final selection: the study has no text (no PDF, a PDF without text, or one that did not
+    /// convert). It stays pending, without calling the AI: it is not an exclusion by the criteria.
     NoFullText {
         reason: String,
     },
-    /// Seleção final: o PDF ainda está sendo convertido para Markdown; tentar mais tarde.
+    /// Final selection: the PDF is still being converted to Markdown; try later.
     TextPending,
 }
 
-/// A resposta da IA para um estudo, pronta para gravar.
+/// The AI's response for a study, ready to store.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScreeningOutcome {
     pub status: Option<bool>,
@@ -673,12 +673,13 @@ pub struct ScreeningOutcome {
     pub reasoning_tokens: Option<i64>,
     pub total_tokens: Option<i64>,
     pub cost: Option<f64>,
-    /// Critérios com nota 6 ou 7 que combinam com a decisão.
+    /// Criteria with a score of 6 or 7 that match the decision.
     pub criteria: Vec<String>,
 }
 
 impl ScreeningOutcome {
-    /// Falha final ao chamar a IA: sem decisão, com o erro na resposta (como a web).
+    /// Final failure when calling the AI: no decision, with the error in the response (like the
+    /// web).
     pub fn failure(prompt: Option<String>, message: &str) -> Self {
         Self {
             input_ai: Some(prompt.unwrap_or_else(|| "No AI input available".into())),
@@ -687,7 +688,7 @@ impl ScreeningOutcome {
         }
     }
 
-    /// Estudo sem texto na seleção final: linha vazia, custo zero (como a web).
+    /// Study without text in the final selection: empty row, zero cost (like the web).
     pub fn no_text() -> Self {
         Self {
             cost: Some(0.0),
@@ -696,8 +697,8 @@ impl ScreeningOutcome {
     }
 }
 
-/// O texto completo de um estudo para o prompt (`StudyMarkdown::fullTextFor`): o Markdown gerado
-/// do PDF. `Err` diz por que não há texto; `Ok(None)`, que a conversão ainda não rodou.
+/// The full text of a study for the prompt (`StudyMarkdown::fullTextFor`): the Markdown generated
+/// from the PDF. `Err` says why there is no text; `Ok(None)`, that the conversion has not run yet.
 pub(crate) async fn full_text(
     conn: &mut SqliteConnection,
     root: &std::path::Path,
@@ -732,7 +733,7 @@ pub(crate) async fn full_text(
     })
 }
 
-/// Acesso ao banco para as tarefas de triagem, que rodam fora dos comandos da interface.
+/// Database access for the screening tasks, which run outside the interface's commands.
 #[derive(Clone)]
 pub struct ScreeningJobs {
     pool: SqlitePool,
@@ -741,8 +742,8 @@ pub struct ScreeningJobs {
 }
 
 impl ScreeningJobs {
-    /// Monta o prompt do estudo com o template, o framework e os critérios atuais do projeto. Na
-    /// seleção final, o texto do estudo é o Markdown do PDF.
+    /// Builds the study's prompt with the template, the framework, and the current criteria of the
+    /// project. In the final selection, the study's text is the PDF's Markdown.
     pub async fn prepare(&self, screening: &str, study: &str) -> Result<Prepared, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let sc = get_screening(&mut conn, screening).await?;
@@ -809,7 +810,7 @@ impl ScreeningJobs {
         }))
     }
 
-    /// O prompt que seria mandado, para gravar junto de um erro.
+    /// The prompt that would be sent, to store along with an error.
     pub async fn prompt(&self, screening: &str, study: &str) -> Option<String> {
         match self.prepare(screening, study).await {
             Ok(Prepared::Ready(work)) => Some(work.prompt),
@@ -817,7 +818,7 @@ impl ScreeningJobs {
         }
     }
 
-    /// Grava a resposta (`updateOrInsert` da web) e os critérios que a IA deu como aplicáveis.
+    /// Stores the response (the web's `updateOrInsert`) and the criteria the AI found applicable.
     pub async fn save(
         &self,
         screening: &str,
@@ -825,7 +826,7 @@ impl ScreeningJobs {
         outcome: &ScreeningOutcome,
     ) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        // A triagem ou o estudo podem ter sido apagados enquanto a IA respondia.
+        // The screening or the study may have been deleted while the AI was answering.
         let sc = get_screening(&mut tx, screening).await?;
         get_study(&mut tx, study).await?;
         let fields: Fields = vec![
@@ -855,9 +856,9 @@ impl ScreeningJobs {
     }
 }
 
-// ---------------------------------------------------------------- comandos
+// ---------------------------------------------------------------- commands
 
-/// Linha da planilha dos incluídos na seleção final.
+/// Row of the spreadsheet of studies included in the final selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinalIncluded {
     pub custom_id: String,
@@ -903,9 +904,10 @@ impl ProjectStore {
         })
     }
 
-    /// Cria uma triagem (`store` da web). Na seleção inicial, uma triagem da amostra precisa da
-    /// calibração ligada e sorteada; o resto só nasce ao aplicar uma configuração aprovada. A
-    /// final cobre sempre todos os incluídos na inicial.
+    /// Creates a screening (the web's `store`). In the initial selection, a screening of the sample
+    /// needs the calibration turned on and drawn; the rest is only created when an approved
+    /// configuration is applied. The final one always covers every study included in the initial
+    /// selection.
     pub async fn add_screening(
         &self,
         phase: ScreeningPhase,
@@ -973,8 +975,8 @@ impl ProjectStore {
         Ok(screening)
     }
 
-    /// Só a data muda depois de criada (`update` da web): modelo, template, temperatura e
-    /// esforço descrevem como os estudos foram triados.
+    /// Only the date changes after creation (the web's `update`): the model, template, temperature,
+    /// and effort describe how the studies were screened.
     pub async fn update_screening_date(
         &self,
         uuid: &str,
@@ -996,8 +998,8 @@ impl ProjectStore {
         Ok(screening)
     }
 
-    /// Apaga a triagem com as respostas e os critérios que ela marcou. As decisões dos estudos
-    /// ficam (as consolidadas continuam valendo, como na web).
+    /// Deletes the screening with its responses and the criteria it marked. The studies' decisions
+    /// stay (the consolidated ones remain valid, as on the web).
     pub async fn delete_screening(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -1047,7 +1049,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Estudos a mandar para a IA: todos os que a triagem cobre ou só os sem decisão.
+    /// Studies to send to the AI: all those the screening covers or only those without a decision.
     pub async fn screening_targets(
         &self,
         uuid: &str,
@@ -1063,8 +1065,8 @@ impl ProjectStore {
         scoped_studies(&mut conn, &screening, only_pending).await
     }
 
-    /// Decisão de uma triagem para um estudo (`updateScreeningStatus`), com os critérios do
-    /// tipo da decisão.
+    /// Decision of a screening for a study (`updateScreeningStatus`), with the criteria of the
+    /// decision's type.
     pub async fn set_screening_decision(
         &self,
         screening: &str,
@@ -1098,7 +1100,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Todas as triagens da fase com o resultado de cada uma para o estudo.
+    /// Every screening of the phase with each one's result for the study.
     pub async fn study_screenings(
         &self,
         phase: ScreeningPhase,
@@ -1168,8 +1170,8 @@ impl ProjectStore {
         Ok(out)
     }
 
-    /// Os estudos que a triagem cobre, em ordem natural do código, com a decisão e os
-    /// critérios dela (a tela da triagem, `initial_screening` / `final_screening` na web).
+    /// The studies the screening covers, in natural order of the code, with its decision and
+    /// criteria (the screening's screen, `initial_screening` / `final_screening` on the web).
     pub async fn screening_studies(&self, uuid: &str) -> Result<Vec<ScreenedStudy>, StoreError> {
         type Row = (
             String,
@@ -1194,7 +1196,7 @@ impl ProjectStore {
             .bind(scope_bind(&screening))
             .fetch_all(&mut *conn)
             .await?;
-        // Os critérios da triagem de uma vez, por estudo.
+        // The screening's criteria all at once, by study.
         let mut criteria: HashMap<String, StudyCriteria> = HashMap::new();
         for inclusion in [true, false] {
             let (table, list) = if inclusion {
@@ -1237,8 +1239,8 @@ impl ProjectStore {
             .collect())
     }
 
-    /// Decisão da seleção inicial do estudo (`updateInitialStatus`): status, critérios do tipo
-    /// da decisão e comentário (vazio apaga). Quem decide é uma pessoa: a origem segue
+    /// The study's initial selection decision (`updateInitialStatus`): status, criteria of the
+    /// decision's type, and comment (empty deletes it). A person decides: the source follows
     /// `Study::humanOrigin`.
     pub async fn set_initial_decision(
         &self,
@@ -1276,8 +1278,8 @@ impl ProjectStore {
         Ok(study)
     }
 
-    /// Decisão da seleção final do estudo (`updateFinalStatus`): status, critérios do tipo da
-    /// decisão e comentário (vazio apaga).
+    /// The study's final selection decision (`updateFinalStatus`): status, criteria of the
+    /// decision's type, and comment (empty deletes it).
     pub async fn set_final_decision(
         &self,
         uuid: &str,
@@ -1300,7 +1302,7 @@ impl ProjectStore {
         Ok(study)
     }
 
-    /// O comentário e a origem da decisão da seleção inicial do estudo.
+    /// The comment and the source of the study's initial selection decision.
     pub async fn initial_note(
         &self,
         uuid: &str,
@@ -1310,7 +1312,7 @@ impl ProjectStore {
         Ok((origin, comment))
     }
 
-    /// O comentário da decisão da seleção final do estudo.
+    /// The comment of the study's final selection decision.
     pub async fn final_note(&self, uuid: &str) -> Result<Option<String>, StoreError> {
         let comment: Option<Option<String>> = sqlx::query_scalar(
             "SELECT final_comment FROM studies WHERE uuid = ? AND deleted_at IS NULL",
@@ -1321,9 +1323,9 @@ impl ProjectStore {
         comment.ok_or(StoreError::NotFound)
     }
 
-    /// "Incluir todos os N/A" (`includeInitialNa`): os estudos mantidos após os duplicados sem
-    /// decisão viram incluídos, com origem `na_bulk`. Os marcados para revisão pela calibração
-    /// só com confirmação.
+    /// "Include all N/A" (`includeInitialNa`): the studies kept after the duplicates without a
+    /// decision become included, with the source `na_bulk`. Those flagged for review by the
+    /// calibration only with confirmation.
     pub async fn include_initial_na(
         &self,
         confirm_flagged: bool,
@@ -1358,8 +1360,8 @@ impl ProjectStore {
         })
     }
 
-    /// Concordância (kappa de Cohen) entre duas triagens nos estudos que as duas decidiram,
-    /// com os divergentes na ordem natural do código.
+    /// Agreement (Cohen's kappa) between two screenings on the studies that both decided, with the
+    /// disagreements in natural order of the code.
     pub async fn compare_screenings(
         &self,
         first: &str,
@@ -1390,8 +1392,8 @@ impl ProjectStore {
         pending_review_count(&mut conn).await
     }
 
-    /// Linhas da planilha de uma triagem (`downloadStudiesXls`): os estudos com resposta ou
-    /// decisão, em ordem natural do código.
+    /// Rows of a screening's spreadsheet (`downloadStudiesXls`): the studies with a response or a
+    /// decision, in natural order of the code.
     pub async fn screening_export(
         &self,
         uuid: &str,
@@ -1432,7 +1434,7 @@ impl ProjectStore {
         Ok((screening, rows))
     }
 
-    /// Estudos incluídos na seleção inicial, para a planilha (`downloadInitialIncluded`).
+    /// Studies included in the initial selection, for the spreadsheet (`downloadInitialIncluded`).
     pub async fn initial_included(&self) -> Result<Vec<InitialIncluded>, StoreError> {
         let sql = format!(
             "SELECT s.custom_id, s.name, s.doi, s.abstract, s.link, s.initial_origin FROM studies s \
@@ -1463,7 +1465,7 @@ impl ProjectStore {
             .map_err(Into::into)
     }
 
-    /// Estudos incluídos na seleção final, para a planilha (`downloadFinalIncluded`).
+    /// Studies included in the final selection, for the spreadsheet (`downloadFinalIncluded`).
     pub async fn final_included(&self) -> Result<Vec<FinalIncluded>, StoreError> {
         let sql = format!(
             "SELECT s.custom_id, s.name, s.doi, s.abstract, s.link FROM studies s \
@@ -1488,8 +1490,8 @@ impl ProjectStore {
             .map_err(Into::into)
     }
 
-    /// Contagens da seleção inicial entre os mantidos após os duplicados: incluídos, excluídos
-    /// e sem decisão.
+    /// Initial selection counts among those kept after the duplicates: included, excluded, and
+    /// undecided.
     pub(crate) async fn initial_counts(&self) -> Result<(usize, usize, usize), StoreError> {
         let (total, yes, no): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
             "SELECT COUNT(*), SUM(initial_status = 1), SUM(initial_status = 0) \
@@ -1502,8 +1504,8 @@ impl ProjectStore {
         Ok((yes, no, n(total) - yes - no))
     }
 
-    /// Contagens da seleção final entre os incluídos na inicial (`ProjectStatistics`):
-    /// incluídos, excluídos e sem decisão.
+    /// Final selection counts among those included in the initial selection (`ProjectStatistics`):
+    /// included, excluded, and undecided.
     pub(crate) async fn final_counts(&self) -> Result<(usize, usize, usize), StoreError> {
         let (total, yes, no): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
             "SELECT COUNT(*), SUM(final_status = 1), SUM(final_status = 0) \
@@ -1517,7 +1519,7 @@ impl ProjectStore {
     }
 }
 
-/// Critérios da decisão do estudo numa fase: só os do tipo da decisão.
+/// Criteria of the study's decision in a phase: only those of the decision's type.
 async fn set_decision_criteria(
     conn: &mut SqliteConnection,
     uuid: &str,
@@ -1537,7 +1539,7 @@ async fn set_decision_criteria(
     Ok(())
 }
 
-/// Próximo número de triagem da fase (os apagados também contam: um número nunca volta).
+/// Next screening number of the phase (deleted ones count too: a number never comes back).
 pub(crate) async fn next_number(
     conn: &mut SqliteConnection,
     phase: ScreeningPhase,
@@ -1558,15 +1560,15 @@ mod tests {
     #[test]
     fn error_rows_are_recognised() {
         assert_eq!(
-            output_error(Some(r#"{"error":"sem conexão"}"#)).as_deref(),
-            Some("sem conexão")
+            output_error(Some(r#"{"error":"no connection"}"#)).as_deref(),
+            Some("no connection")
         );
         assert_eq!(
             output_error(Some(r#"{"error":{"message":"quota","code":429}}"#)).as_deref(),
             Some("quota")
         );
         assert_eq!(output_error(Some(r#"{"choices":[]}"#)), None);
-        assert_eq!(output_error(Some("texto")), None);
+        assert_eq!(output_error(Some("text")), None);
         assert_eq!(output_error(None), None);
     }
 

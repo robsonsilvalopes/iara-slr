@@ -1,5 +1,5 @@
-//! Relatório e PRISMA 2020 (Fase 7): o fluxo calculado das decisões, os ajustes e o checklist
-//! guardados no projeto, as etapas e os dados do relatório.
+//! Report and PRISMA 2020 (Phase 7): the flow computed from the decisions, the adjustments and the
+//! checklist stored in the project, the steps, and the report data.
 
 #![allow(clippy::unwrap_used)]
 
@@ -65,8 +65,9 @@ async fn prisma_flow_checklist_and_report() {
         .await
         .unwrap();
     let s = store.study_uuids(&StudyQuery::default()).await.unwrap();
-    // S1 duplicado; S2 excluído na inicial; S3, S4 e S5 incluídos; S3 incluído na final,
-    // S4 excluído com EC1; S5 sem PDF nem decisão final (não recuperado).
+    // S1 duplicate; S2 excluded in the initial selection; S3, S4, and S5 included; S3 included in
+    // the final selection, S4 excluded with EC1; S5 without a PDF or a final decision (not
+    // retrieved).
     store
         .set_duplicates_decision(&s[0], Some(false), &[])
         .await
@@ -113,7 +114,7 @@ async fn prisma_flow_checklist_and_report() {
         .unwrap()
         .starts_with("Scopus: 5 records imported on "));
 
-    // Ajustes: os derivados acompanham; um número fora da faixa é recusado.
+    // Adjustments: derived numbers follow; a number out of range is refused.
     let view = store
         .save_prisma_flow(FlowAdjustments {
             numbers: BTreeMap::from([("registers".into(), 2)]),
@@ -141,7 +142,7 @@ async fn prisma_flow_checklist_and_report() {
         .unwrap()
         .contains(">Minha RSL</text>"));
 
-    // Checklist e etapas.
+    // Checklist and steps.
     let answered = store
         .save_prisma_checklist(HashMap::from([
             (
@@ -186,7 +187,7 @@ async fn prisma_flow_checklist_and_report() {
     let steps = store.step_statuses().await.unwrap();
     assert!(steps.iter().find(|s| s.step.key == "report").unwrap().done);
 
-    // Relatório.
+    // Report.
     let report = store.project_report().await.unwrap();
     assert_eq!(report.studies.len(), 5);
     assert_eq!(report.studies[3].final_status, Some(false));

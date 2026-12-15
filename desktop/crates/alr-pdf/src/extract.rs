@@ -1,10 +1,10 @@
-//! Leitura dos caracteres de uma página com o PDFium.
+//! Reads the characters of a page with PDFium.
 
 use pdfium_render::prelude::{PdfFontWeight, PdfPage, PdfPageTextChar, PdfiumError};
 
 use crate::layout::{Glyph, PageGlyphs};
 
-/// Texto girado (carimbos na margem, como o do arXiv) fica de fora: só entra o horizontal.
+/// Rotated text (stamps in the margin, like arXiv's) is left out: only horizontal text goes in.
 const MAX_ANGLE: f32 = 5.0;
 
 fn bold(c: &PdfPageTextChar, name: &str) -> bool {
@@ -16,7 +16,7 @@ fn bold(c: &PdfPageTextChar, name: &str) -> bool {
         PdfFontWeight::Custom(v) => v >= 600,
         _ => false,
     });
-    // O nome costuma dizer mais que o peso: "Times-Bold", "NimbusRomNo9L-Medi", "CMBX10".
+    // The name usually says more than the weight: "Times-Bold", "NimbusRomNo9L-Medi", "CMBX10".
     let name = name.to_lowercase();
     let style = name.rsplit('+').next().unwrap_or(&name);
     heavy
@@ -30,7 +30,7 @@ fn bold(c: &PdfPageTextChar, name: &str) -> bool {
 fn italic(c: &PdfPageTextChar, name: &str) -> bool {
     let name = name.to_lowercase();
     let style = name.rsplit('+').next().unwrap_or(&name);
-    // Fontes matemáticas (CMMI) são itálicas, mas marcar cada variável só atrapalha.
+    // Math fonts (CMMI) are italic, but marking every variable only gets in the way.
     if style.starts_with("cmmi") || style.contains("math") {
         return false;
     }
@@ -45,7 +45,7 @@ pub(crate) fn page_glyphs(page: &PdfPage) -> Result<PageGlyphs, PdfiumError> {
     let text = page.text()?;
     let chars = text.chars();
     let mut glyphs = Vec::with_capacity(chars.len());
-    // O nome da fonte se repete em sequência: guarda o último para não reler o estilo.
+    // The font name repeats in sequence: keep the last one to avoid reading the style again.
     let mut last_font: Option<(String, bool, bool)> = None;
     for c in chars.iter() {
         let Some(ch) = c.unicode_char() else {

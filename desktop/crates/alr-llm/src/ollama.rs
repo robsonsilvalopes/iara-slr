@@ -1,4 +1,4 @@
-//! Ollama: modelos instalados (`GET /api/tags`) e chat (`POST /api/chat`, sem streaming).
+//! Ollama: installed models (`GET /api/tags`) and chat (`POST /api/chat`, without streaming).
 
 use std::time::{Duration, Instant};
 
@@ -10,9 +10,9 @@ use crate::{
 };
 
 pub const DEFAULT_OLLAMA_URL: &str = "http://localhost:11434";
-/// O Ollama local responde logo ou não está rodando.
+/// A local Ollama answers right away or is not running.
 const TAGS_TIMEOUT: Duration = Duration::from_secs(5);
-/// Igual ao job da web: um modelo local grande pode levar minutos por estudo.
+/// Same as the web's job: a large local model can take minutes per study.
 const CHAT_TIMEOUT: Duration = Duration::from_secs(300);
 const P: Provider = Provider::Ollama;
 
@@ -26,7 +26,7 @@ fn base(url: &str) -> &str {
 }
 
 impl LlmClient {
-    /// Os modelos instalados no Ollama em `url`.
+    /// The models installed in the Ollama at `url`.
     pub async fn ollama_models(&self, url: &str) -> Result<Vec<LocalModel>, LlmError> {
         let url = format!("{}/api/tags", base(url));
         let response = self
@@ -81,7 +81,7 @@ fn chat_body(request: &ChatRequest) -> Value {
         json!([{ "role": "user", "content": request.prompt }]),
     );
     body.insert("stream".into(), json!(false));
-    // Sem temperatura, vale a do modelo (como as triagens antigas da web).
+    // Without a temperature, the model's applies (like the web's old screenings).
     let mut options = Map::new();
     if let Some(n) = request.context_window {
         options.insert("num_ctx".into(), json!(n));
@@ -184,7 +184,7 @@ mod tests {
         );
         request.temperature = None;
         assert!(chat_body(&request).get("options").is_none());
-        // Seleção final (`ProcessFinalOllamaStudy`): contexto de 32768 e a temperatura.
+        // Final selection (`ProcessFinalOllamaStudy`): context of 32768 and the temperature.
         request.temperature = Some(0.1);
         request.context_window = Some(32768);
         assert_eq!(

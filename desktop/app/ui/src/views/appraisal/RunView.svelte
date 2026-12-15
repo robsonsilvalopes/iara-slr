@@ -24,7 +24,7 @@
     run: RunSummary;
     fields: FieldView[];
     questions: QuestionView[];
-    /** Sobe quando a fila grava respostas: a lista e o estudo aberto recarregam. */
+    /** Goes up when the queue saves answers: the list and the open study reload. */
     version: number;
     onback: () => void;
     onchanged: () => void;
@@ -43,16 +43,16 @@
   let selected = $state<string | null>(null);
   let study = $state<Study | null>(null);
   let reply = $state<RunReply | null>(null);
-  /** Valores da extração em edição, por campo. */
+  /** Extraction values being edited, by field. */
   let values = $state<Record<string, string>>({});
-  /** Notas em edição, por questão: a nota como texto ("" = sem nota) e a justificativa. */
+  /** Scores being edited, by question: the score as text ("" = no score) and the justification. */
   let scores = $state<Record<string, { score: string; justification: string }>>({});
   let dirty = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
   let reader = $state<Reader>("article");
-  /** O PDF abriu sozinho por falta de texto, não por escolha. */
+  /** The PDF opened by itself for lack of text, not by choice. */
   let autoPdf = false;
   let results = $state<Record<string, EvidenceResult>>({});
   let showRaw = $state(false);
@@ -93,7 +93,8 @@
   const doneCount = $derived(studies.filter((s) => s.done).length);
 
   function fill(detail: ExtractionDetail | QualityDetail) {
-    // Sem texto extraído, o artigo não tem o que mostrar: abre no PDF, e volta ao artigo no próximo que tiver.
+    // Without extracted text, the article has nothing to show: open on the PDF, and go back to the
+    // article on the next study that has it.
     if (study?.uuid !== detail.study.uuid) {
       if (!detail.study.mdPath && reader === "article") {
         reader = "pdf";
@@ -130,7 +131,8 @@
     }
   }
 
-  // Abre o estudo escolhido; a fila gravando uma resposta recarrega o aberto, se não há edição.
+  // Opens the chosen study; the queue saving an answer reloads the open one, if it is not being
+  // edited.
   let loadedFor = "";
   $effect(() => {
     const uuid = selected;
@@ -234,7 +236,7 @@
   function showInArticle(uuid: string, quote?: number) {
     reader = "article";
     autoPdf = false;
-    // A aba pode ter acabado de abrir: espera o artigo montar.
+    // The tab may have just opened: wait for the article to mount.
     setTimeout(() => articleView?.jump(uuid, quote), 50);
   }
 
@@ -492,7 +494,7 @@
 {/snippet}
 
 <style>
-  /* Tela cheia, por cima do app: as colunas rolam por dentro, a página não. */
+  /* Full screen, over the app: the columns scroll inside, the page does not. */
   dialog.run {
     position: fixed;
     inset: 0;

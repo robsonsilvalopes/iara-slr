@@ -1,5 +1,5 @@
-//! Triagens da seleção inicial: tipos, montagem do prompt e leitura das respostas da IA, com as
-//! mesmas regras dos jobs da web (`ProcessOpenRouterStudy`, `ProcessOllamaStudy`) e de
+//! Initial selection screenings: types, prompt building, and reading of the AI's responses, with
+//! the same rules as the web's jobs (`ProcessOpenRouterStudy`, `ProcessOllamaStudy`) and
 //! `AiScreeningCriteria`.
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use thiserror::Error;
 use crate::llm::{effort_levels, EffortLevels, Provider, ReasoningEffort};
 use crate::php;
 
-/// Quem tria. Na web: `tipo` = `Human`, `AI OpenRouter` ou `AI Local`.
+/// Who screens. On the web: `tipo` = `Human`, `AI OpenRouter`, or `AI Local`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ScreeningKind {
@@ -37,7 +37,7 @@ impl ScreeningKind {
             .find(|k| k.as_str() == value)
     }
 
-    /// O `tipo` da web (planilhas e sincronização).
+    /// The web's `tipo` (spreadsheets and sync).
     pub fn web_type(self) -> &'static str {
         match self {
             ScreeningKind::Human => "Human",
@@ -59,7 +59,7 @@ impl ScreeningKind {
     }
 }
 
-/// Fase da triagem: a seleção inicial (título e resumo) ou a final (texto completo).
+/// Screening phase: the initial selection (title and abstract) or the final one (full text).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ScreeningPhase {
@@ -83,8 +83,8 @@ impl ScreeningPhase {
     }
 }
 
-/// Estudos que a triagem cobre: todos os mantidos após os duplicados, só a amostra da calibração
-/// ou só o resto (criado ao aplicar uma configuração aprovada).
+/// Studies the screening covers: all those kept after the duplicates, only the calibration sample,
+/// or only the rest (created when an approved configuration is applied).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Scope {
@@ -110,10 +110,10 @@ impl Scope {
     }
 }
 
-/// Temperatura de uma triagem por IA nova quando o formulário não traz uma (a da web).
+/// Temperature of a new AI screening when the form does not give one (the web's).
 pub const DEFAULT_TEMPERATURE: f64 = 0.1;
 
-/// Uma triagem nova, como vem do formulário.
+/// A new screening, as it comes from the form.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreeningInput {
@@ -121,12 +121,12 @@ pub struct ScreeningInput {
     pub kind: ScreeningKind,
     #[serde(default)]
     pub scope: Scope,
-    /// Identificador do modelo no provedor (de "Meus modelos").
+    /// Model identifier at the provider (from "My models").
     pub model_id: Option<String>,
     pub template_uuid: Option<String>,
     pub temperature: Option<f64>,
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// `AAAA-MM-DD`.
+    /// `YYYY-MM-DD`.
     pub date: String,
 }
 
@@ -159,10 +159,10 @@ pub enum ScreeningError {
 }
 
 impl ScreeningInput {
-    /// Valida e completa como o `store` da web: triagem humana sem modelo, template, temperatura
-    /// nem esforço; por IA com modelo, template e temperatura (0,1 se vazia); esforço só no
-    /// OpenRouter e só um nível que o modelo aceite (`model_reasoning` é o objeto `reasoning` do
-    /// catálogo, quando conhecido).
+    /// Validates and completes like the web's `store`: a human screening has no model, template,
+    /// temperature, or effort; an AI one has a model, a template, and a temperature (0.1 if empty);
+    /// the effort only for OpenRouter and only a level the model accepts (`model_reasoning` is the
+    /// catalog's `reasoning` object, when known).
     pub fn normalized(mut self, model_reasoning: Option<&Value>) -> Result<Self, ScreeningError> {
         self.name = php::collapse_ws(self.name.trim());
         if self.name.is_empty() {
@@ -211,7 +211,7 @@ impl ScreeningInput {
 
 // ---------------------------------------------------------------- prompt
 
-/// `str_ireplace` do PHP: troca todas as ocorrências, sem diferenciar maiúsculas (só ASCII).
+/// PHP's `str_ireplace`: replaces every occurrence, case-insensitive (ASCII only).
 pub fn str_ireplace(haystack: &str, needle: &str, replacement: &str) -> String {
     if needle.is_empty() {
         return haystack.to_string();
@@ -229,7 +229,7 @@ pub fn str_ireplace(haystack: &str, needle: &str, replacement: &str) -> String {
     out
 }
 
-/// Um critério de inclusão ou exclusão como vai para o prompt.
+/// An inclusion or exclusion criterion as it goes into the prompt.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptCriterion {
@@ -238,7 +238,7 @@ pub struct PromptCriterion {
     pub text: String,
 }
 
-/// `IC1 - texto`, um por linha, na ordem de criação.
+/// `IC1 - text`, one per line, in creation order.
 pub fn criteria_text(criteria: &[PromptCriterion]) -> String {
     criteria
         .iter()
@@ -248,21 +248,21 @@ pub fn criteria_text(criteria: &[PromptCriterion]) -> String {
         .join("\n")
 }
 
-/// O que o prompt usa de um estudo.
+/// What the prompt uses from a study.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptStudy {
     pub custom_id: String,
     pub title: String,
     pub abstract_text: Option<String>,
-    /// Texto completo (o Markdown do PDF), na seleção final. Com ele, `[[fullstudy]]` recebe o
-    /// texto e `[[abstract]]` fica vazio, como nos jobs `ProcessFinal*Study` da web.
+    /// Full text (the PDF's Markdown), in the final selection. With it, `[[fullstudy]]` gets the
+    /// text and `[[abstract]]` is left empty, as in the web's `ProcessFinal*Study` jobs.
     #[serde(default)]
     pub full_text: Option<String>,
 }
 
-/// O prompt de um estudo, com as substituições na ordem da web: `[[pico]]` antes do texto do
-/// estudo, para que um `[[pico]]` dentro do resumo fique como está.
+/// The prompt of a study, with the replacements in the web's order: `[[pico]]` before the study's
+/// text, so that a `[[pico]]` inside the abstract stays as it is.
 pub fn build_prompt(
     template: &str,
     study: &PromptStudy,
@@ -290,9 +290,9 @@ pub fn build_prompt(
     str_ireplace(&prompt, "[[exclusioncriteria]]", &criteria_text(exclusion))
 }
 
-// ---------------------------------------------------------------- respostas
+// ---------------------------------------------------------------- responses
 
-/// `status` (ou `overall`, dos templates Likert) de um objeto JSON da resposta.
+/// `status` (or `overall`, from the Likert templates) of a JSON object of the response.
 fn status_from_object(json: &Value) -> Option<bool> {
     let object = json.as_object()?;
     let value = match object.get("status") {
@@ -325,23 +325,23 @@ static LINE_COMMENT: LazyLock<Regex> =
 static BLOCK_COMMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"/\*[\s\S]*?\*/").expect("block comment regex"));
 
-/// Decisão de uma resposta do OpenRouter: o primeiro objeto JSON (até dois níveis) do texto.
+/// Decision of an OpenRouter response: the first JSON object (up to two levels) of the text.
 pub fn openrouter_status(content: &str) -> Option<bool> {
     let found = BALANCED_OBJECT.find(content)?;
     let json: Value = serde_json::from_str(found.as_str()).ok()?;
     status_from_object(&json)
 }
 
-/// Decisão de uma resposta do Ollama: `"status": <número>` em qualquer lugar; senão o objeto de
-/// um bloco ```json``` ou o trecho do primeiro `{` ao último `}`, sem comentários.
+/// Decision of an Ollama response: `"status": <number>` anywhere; otherwise the object of a
+/// ```json``` block or the part from the first `{` to the last `}`, without comments.
 pub fn ollama_status(content: &str) -> Option<bool> {
-    // `if ($content)` do PHP: texto vazio e "0" não contam.
+    // PHP's `if ($content)`: empty text and "0" do not count.
     if content.is_empty() || content == "0" {
         return None;
     }
     if let Some(caps) = STATUS_NUMBER.captures(content) {
         let digits = caps.get(1).map(|m| m.as_str()).unwrap_or_default();
-        // (int) de um número grande demais satura; qualquer dígito diferente de zero é verdadeiro.
+        // (int) of a number that is too large saturates; any nonzero digit is true.
         return Some(digits.bytes().any(|b| b != b'0'));
     }
     let candidate = CODE_BLOCK
@@ -355,7 +355,7 @@ pub fn ollama_status(content: &str) -> Option<bool> {
     status_from_object(&json)
 }
 
-/// A decisão da IA no texto da resposta, pelas regras do provedor.
+/// The AI's decision in the response text, by the provider's rules.
 pub fn parse_status(provider: Provider, content: Option<&str>) -> Option<bool> {
     let content = content?;
     match provider {
@@ -364,7 +364,7 @@ pub fn parse_status(provider: Provider, content: Option<&str>) -> Option<bool> {
     }
 }
 
-/// O texto da resposta dentro do corpo bruto gravado (OpenRouter ou Ollama).
+/// The response text inside the stored raw body (OpenRouter or Ollama).
 pub fn message_content(raw: Option<&str>) -> Option<String> {
     let raw = raw?.trim();
     if raw.is_empty() {
@@ -388,23 +388,23 @@ pub fn message_content(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// A nota de um critério na resposta (escala Likert de 1 a 7).
+/// The score of a criterion in the response (Likert scale from 1 to 7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CriterionScore {
-    /// O código como a IA escreveu, em maiúsculas.
+    /// The code as the AI wrote it, in uppercase.
     pub id: String,
     pub score: i64,
 }
 
-/// Um critério conta como aplicável com nota 6 ou 7 ("se aplica claramente").
+/// A criterion counts as applicable with a score of 6 or 7 ("clearly applies").
 pub const MIN_SCORE: i64 = 6;
-/// Notas extremas que tornam firme uma exclusão da IA (consolidação da calibração).
+/// Extreme scores that make an AI exclusion firm (calibration consolidation).
 pub const EXTREME_EXCLUSION_SCORE: i64 = 7;
 pub const EXTREME_INCLUSION_SCORE: i64 = 1;
 
-/// As notas por critério (`{"criteria": [{"id": "IC1", "score": 6}, ...]}`) do corpo bruto, lidas
-/// no trecho entre o primeiro `{` e o último `}` do texto.
+/// The scores by criterion (`{"criteria": [{"id": "IC1", "score": 6}, ...]}`) of the raw body, read
+/// from the part between the first `{` and the last `}` of the text.
 pub fn parse_criteria(raw: Option<&str>) -> Vec<CriterionScore> {
     let Some(content) = message_content(raw) else {
         return Vec::new();
@@ -436,12 +436,12 @@ pub fn parse_criteria(raw: Option<&str>) -> Vec<CriterionScore> {
         .collect()
 }
 
-/// Chave de um critério do projeto como a IA o cita: o código em maiúsculas.
+/// Key of a project criterion as the AI cites it: the code in uppercase.
 pub fn criterion_key(custom_id: &str) -> String {
     custom_id.trim().to_ascii_uppercase()
 }
 
-/// Códigos dos critérios do projeto → uuid, por tipo.
+/// Codes of the project's criteria → uuid, by type.
 #[derive(Debug, Clone, Default)]
 pub struct CriteriaMap {
     pub inclusion: HashMap<String, String>,
@@ -461,8 +461,8 @@ impl CriteriaMap {
         }
     }
 
-    /// Critérios que a IA deu como aplicáveis, como uma triagem humana os marcaria: os de
-    /// inclusão num estudo incluído e os de exclusão num excluído.
+    /// Criteria the AI found applicable, as a human screening would mark them: the inclusion ones
+    /// in an included study and the exclusion ones in an excluded study.
     pub fn applying(&self, status: Option<bool>, scores: &[CriterionScore]) -> Vec<String> {
         let map = match status {
             Some(true) => &self.inclusion,
@@ -482,8 +482,8 @@ impl CriteriaMap {
         out
     }
 
-    /// Exclusão firme: algum critério com nota extrema (exclusão com 7 ou inclusão com 1).
-    /// Respostas sem notas nunca são firmes e vão para a revisão humana.
+    /// Firm exclusion: some criterion with an extreme score (exclusion with 7 or inclusion with 1).
+    /// Responses without scores are never firm and go to human review.
     pub fn is_firm_exclusion(&self, scores: &[CriterionScore]) -> bool {
         scores.iter().any(|s| {
             (self.exclusion.contains_key(&s.id) && s.score >= EXTREME_EXCLUSION_SCORE)
@@ -492,18 +492,18 @@ impl CriteriaMap {
     }
 }
 
-/// Origem da decisão da seleção inicial de um estudo (`origem_selecao_inicial`).
+/// Source of the initial selection decision of a study (`origem_selecao_inicial`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Origin {
     Human,
-    /// Decidido pela IA na consolidação da calibração.
+    /// Decided by the AI in the calibration consolidation.
     Ai,
-    /// A IA mandou para a revisão humana.
+    /// The AI sent it to human review.
     Review,
-    /// Uma pessoa decidiu um caso que a IA decidiu ou mandou revisar.
+    /// A person decided a case that the AI decided or sent to review.
     Reviewed,
-    /// Incluído com "incluir todos os N/A".
+    /// Included with "include all N/A".
     NaBulk,
 }
 
@@ -530,7 +530,7 @@ impl Origin {
         .find(|o| o.as_str() == value)
     }
 
-    /// Rótulo da web (planilha dos incluídos, coluna "Decision source").
+    /// The web's label (spreadsheet of included studies, "Decision source" column).
     pub fn web_label(self) -> &'static str {
         match self {
             Origin::Human => "Human",
@@ -541,7 +541,7 @@ impl Origin {
         }
     }
 
-    /// `SampleCalibration::originLabel`: sem origem, uma decisão conta como humana.
+    /// `SampleCalibration::originLabel`: without a source, a decision counts as human.
     pub fn label_for(origin: Option<Origin>, status: Option<bool>) -> &'static str {
         match origin {
             Some(o) => o.web_label(),
@@ -551,9 +551,9 @@ impl Origin {
     }
 }
 
-/// Origem de uma decisão dada por uma pessoa (`Study::humanOrigin`): decidir um caso que a IA
-/// decidiu ou mandou revisar o torna "revisado"; limpar a decisão de um caso marcado o mantém
-/// marcado.
+/// Source of a decision given by a person (`Study::humanOrigin`): deciding a case that the AI
+/// decided or sent to review makes it "reviewed"; clearing the decision of a flagged case keeps it
+/// flagged.
 pub fn human_origin(previous: Option<Origin>, status: Option<bool>) -> Option<Origin> {
     match status {
         None => (previous == Some(Origin::Review)).then_some(Origin::Review),
@@ -591,23 +591,23 @@ mod tests {
     fn prompt_in_the_web_order() {
         let study = PromptStudy {
             custom_id: "S7".into(),
-            title: "Título".into(),
-            abstract_text: Some("Resumo com [[pico]] literal".into()),
+            title: "Title".into(),
+            abstract_text: Some("Abstract with a literal [[pico]]".into()),
             full_text: None,
         };
         let prompt = build_prompt(
             "[[id]]|[[title]]|[[abstract]]|[[pico]]|[[InclusionCriteria]]|[[exclusioncriteria]]",
             &study,
-            "P: pessoas",
+            "P: people",
             &[
-                crit("a", "IC1", "Estudo empírico"),
-                crit("b", "IC2", "Em inglês"),
+                crit("a", "IC1", "Empirical study"),
+                crit("b", "IC2", "In English"),
             ],
-            &[crit("c", "EC1", "Revisão")],
+            &[crit("c", "EC1", "Review")],
         );
         assert_eq!(
             prompt,
-            "S7|Título|Resumo com [[pico]] literal|P: pessoas|IC1 - Estudo empírico\nIC2 - Em inglês|EC1 - Revisão"
+            "S7|Title|Abstract with a literal [[pico]]|P: people|IC1 - Empirical study\nIC2 - In English|EC1 - Review"
         );
     }
 
@@ -617,7 +617,7 @@ mod tests {
             custom_id: "S2".into(),
             title: "T".into(),
             abstract_text: Some("Resumo".into()),
-            full_text: Some("# Artigo com [[pico]]".into()),
+            full_text: Some("# Article with [[pico]]".into()),
         };
         let prompt = build_prompt(
             "[[pico]]|[[title]]|[[FullStudy]]|[[abstract]]|",
@@ -626,13 +626,13 @@ mod tests {
             &[],
             &[],
         );
-        assert_eq!(prompt, "P: x|T|# Artigo com [[pico]]||");
+        assert_eq!(prompt, "P: x|T|# Article with [[pico]]||");
     }
 
     #[test]
     fn openrouter_reads_the_first_balanced_object() {
         assert_eq!(
-            openrouter_status(r#"Resposta: {"status": 1, "reason": "ok"}"#),
+            openrouter_status(r#"Answer: {"status": 1, "reason": "ok"}"#),
             Some(true)
         );
         assert_eq!(openrouter_status(r#"{"status": "Exclude"}"#), Some(false));
@@ -642,13 +642,13 @@ mod tests {
         assert_eq!(openrouter_status(r#"{"status": 0.0}"#), Some(false));
         assert_eq!(openrouter_status(r#"{"status": null}"#), None);
         assert_eq!(openrouter_status(r#"{"status": [1]}"#), None);
-        // Likert: "overall" quando não há "status".
+        // Likert: "overall" when there is no "status".
         assert_eq!(
             openrouter_status(r#"{"criteria": [{"id": "IC1", "score": 6}], "overall": "include"}"#),
             Some(true)
         );
-        // Três níveis de chaves: a expressão só alcança dois, e o primeiro objeto que ela casa
-        // é o do meio, sem "status" (como no PHP).
+        // Three levels of braces: the expression only reaches two, and the first object it matches
+        // is the middle one, without "status" (as in PHP).
         assert_eq!(
             openrouter_status(r#"{"a": {"b": {"status": 1}}, "status": 0}"#),
             None
@@ -657,13 +657,13 @@ mod tests {
             openrouter_status(r#"{"reason": {"text": "x"}, "status": "include"}"#),
             Some(true)
         );
-        assert_eq!(openrouter_status("sem JSON"), None);
-        assert_eq!(openrouter_status("{inválido}"), None);
+        assert_eq!(openrouter_status("no JSON"), None);
+        assert_eq!(openrouter_status("{invalid}"), None);
     }
 
     #[test]
     fn ollama_prefers_a_numeric_status_anywhere() {
-        assert_eq!(ollama_status(r#"texto "status" : 0 mais"#), Some(false));
+        assert_eq!(ollama_status(r#"text "status" : 0 more"#), Some(false));
         assert_eq!(ollama_status(r#"{"status": 2}"#), Some(true));
         assert_eq!(
             ollama_status("```json\n{\"status\": \"include\", // ok\n \"x\": 1}\n```"),
@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn input_rules_like_the_web_store() {
         let human = ScreeningInput {
-            name: "  Revisor  A ".into(),
+            name: "  Reviewer  A ".into(),
             kind: ScreeningKind::Human,
             scope: Scope::All,
             model_id: Some("x".into()),
@@ -747,8 +747,8 @@ mod tests {
             reasoning_effort: Some(ReasoningEffort::Low),
             date: "2026-12-08".into(),
         };
-        let h = human.clone().normalized(None).expect("válida");
-        assert_eq!(h.name, "Revisor A");
+        let h = human.clone().normalized(None).expect("valid");
+        assert_eq!(h.name, "Reviewer A");
         assert_eq!(
             (h.model_id, h.temperature, h.reasoning_effort),
             (None, None, None)
@@ -760,7 +760,7 @@ mod tests {
             reasoning_effort: Some(ReasoningEffort::High),
             ..human.clone()
         };
-        let a = ai.clone().normalized(None).expect("válida");
+        let a = ai.clone().normalized(None).expect("valid");
         assert_eq!(a.temperature, Some(DEFAULT_TEMPERATURE));
         let reasoning = json!({"supported_efforts": ["low", "medium"]});
         assert!(matches!(
@@ -772,7 +772,7 @@ mod tests {
             ..ai.clone()
         };
         assert_eq!(
-            local.normalized(None).expect("válida").reasoning_effort,
+            local.normalized(None).expect("valid").reasoning_effort,
             None
         );
         assert_eq!(

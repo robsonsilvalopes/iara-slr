@@ -1,4 +1,4 @@
-//! AI LitReview Desktop: janela Tauri e comandos.
+//! IAra-slr Desktop: Tauri window and commands.
 
 mod appraisal;
 mod commands;
@@ -30,7 +30,7 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    // O guard mantém o log em arquivo gravando até o fim do processo.
+    // The guard keeps the file log writing until the process ends.
     let _log_guard = init_logging(&paths);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "IAra-slr starting");
 
@@ -221,7 +221,7 @@ pub fn run() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
-            // Fecha o banco com checkpoint do WAL antes de sair.
+            // Closes the database with a WAL checkpoint before exiting.
             let state = handle.state::<AppState>();
             tauri::async_runtime::block_on(async {
                 sync::sync_before_close(&state).await;
@@ -232,9 +232,9 @@ pub fn run() {
     });
 }
 
-/// Windows: `%APPDATA%\AILitReview\config`, `%LOCALAPPDATA%\AILitReview\data\logs` e
-/// `%LOCALAPPDATA%\AILitReview\cache`.
-/// Linux: `~/.config/ailitreview`, `~/.local/share/ailitreview/logs` e `~/.cache/ailitreview`.
+/// Windows: `%APPDATA%\AILitReview\config`, `%LOCALAPPDATA%\AILitReview\data\logs`, and
+/// `%LOCALAPPDATA%\AILitReview\cache`. Linux: `~/.config/ailitreview`,
+/// `~/.local/share/ailitreview/logs`, and `~/.cache/ailitreview`.
 fn app_paths() -> Option<Paths> {
     let dirs = ProjectDirs::from("", "", "AILitReview")?;
     Some(Paths {

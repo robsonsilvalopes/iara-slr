@@ -1,5 +1,5 @@
-//! Inserir, alterar e apagar (com tombstone) linhas das tabelas de domínio, registrando
-//! cada mudança na `sync_outbox` com os nomes das colunas (snake_case) e os valores novos.
+//! Inserting, updating, and deleting (with a tombstone) rows of the domain tables, recording each
+//! change in `sync_outbox` with the column names (snake_case) and the new values.
 
 use serde_json::{Map, Value};
 use sqlx::sqlite::SqliteArguments;
@@ -8,13 +8,13 @@ use sqlx::{Sqlite, SqliteConnection};
 use crate::outbox::{self, OutboxOp};
 use crate::{time, StoreError};
 
-/// Uma tabela com `uuid`, colunas de sincronização e tombstone.
+/// A table with a `uuid`, sync columns, and a tombstone.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Entity {
     pub table: &'static str,
-    /// Nome da entidade na `sync_outbox`.
+    /// Name of the entity in `sync_outbox`.
     pub name: &'static str,
-    /// Colunas TEXT que guardam JSON: o valor vai serializado e volta decodificado.
+    /// TEXT columns that hold JSON: the value goes in serialized and comes back decoded.
     pub json_columns: &'static [&'static str],
 }
 
@@ -97,7 +97,7 @@ pub(crate) const QUALITY_SCORES: Entity = Entity::new("quality_scores", "quality
 pub(crate) const FINAL_SCREENING_STUDIES: Entity =
     Entity::new("final_screening_studies", "final_screening_study");
 
-/// Todas as entidades gravadas por este módulo (os revisores são gravados à parte, em `store`).
+/// Every entity written by this module (reviewers are written separately, in `store`).
 #[cfg(test)]
 pub(crate) const ALL: &[Entity] = &[
     PROJECT,
@@ -128,7 +128,7 @@ pub(crate) const ALL: &[Entity] = &[
     QUALITY_SCORES,
 ];
 
-/// Colunas e valores, na ordem em que vão para o banco e para a outbox.
+/// Columns and values, in the order they go to the database and the outbox.
 pub(crate) type Fields = Vec<(&'static str, Value)>;
 
 type Query<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments>;
@@ -157,7 +157,7 @@ pub(crate) fn new_uuid() -> String {
     uuid::Uuid::now_v7().to_string()
 }
 
-/// Insere uma linha nova e devolve o uuid.
+/// Inserts a new row and returns the uuid.
 pub(crate) async fn insert(
     conn: &mut SqliteConnection,
     entity: Entity,
@@ -167,7 +167,7 @@ pub(crate) async fn insert(
     insert_with_uuid(conn, entity, &new_uuid(), fields, actor).await
 }
 
-/// Insere com um uuid dado (linhas que vêm de outro computador mantêm o seu).
+/// Inserts with a given uuid (rows that come from another computer keep theirs).
 pub(crate) async fn insert_with_uuid(
     conn: &mut SqliteConnection,
     entity: Entity,
@@ -207,7 +207,7 @@ pub(crate) async fn insert_with_uuid(
     Ok(uuid)
 }
 
-/// Iguais para o banco: o SQLite guarda booleanos como 0/1 e pode devolver 2.0 como 2.
+/// Equal for the database: SQLite stores booleans as 0/1 and may return 2.0 as 2.
 fn same(stored: &Value, new: &Value) -> bool {
     match (stored, new) {
         (Value::Number(n), Value::Bool(b)) => n.as_i64() == Some(i64::from(*b)),
@@ -216,7 +216,7 @@ fn same(stored: &Value, new: &Value) -> bool {
     }
 }
 
-/// Altera só as colunas que mudaram. Devolve `false` se nada mudou.
+/// Updates only the columns that changed. Returns `false` if nothing changed.
 pub(crate) async fn update(
     conn: &mut SqliteConnection,
     entity: Entity,
@@ -292,7 +292,7 @@ pub(crate) async fn update(
     Ok(true)
 }
 
-/// Marca a linha como apagada (o tombstone viaja na sincronização).
+/// Marks the row as deleted (the tombstone travels in the sync).
 pub(crate) async fn soft_delete(
     conn: &mut SqliteConnection,
     entity: Entity,

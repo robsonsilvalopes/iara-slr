@@ -1,5 +1,5 @@
-//! Planejamento: perguntas de pesquisa, critérios, strings de busca, templates de prompt,
-//! framework da pergunta, limites da calibração e questões de qualidade.
+//! Planning: research questions, criteria, search strings, prompt templates, question framework,
+//! calibration thresholds, and quality questions.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -30,7 +30,7 @@ pub(crate) fn numbered_entity(kind: NumberedKind) -> Entity {
     }
 }
 
-/// Ordem dos tipos de template como o `ORDER BY type` do enum na web.
+/// Order of the template types like the `ORDER BY type` of the web's enum.
 const TEMPLATE_ORDER: &str =
     "CASE type WHEN 'initial' THEN 0 WHEN 'final' THEN 1 WHEN 'extraction' THEN 2 ELSE 3 END";
 
@@ -159,7 +159,7 @@ pub(crate) async fn read_calibration(
     Ok(CalibrationSettings::sanitize(value.as_ref()))
 }
 
-/// Questões em ordem natural do código, com as opções em ordem de inserção.
+/// Questions in natural order of the code, with the options in insertion order.
 pub(crate) async fn list_quality_questions(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<QualityQuestion>, StoreError> {
@@ -272,7 +272,7 @@ pub(crate) async fn insert_template(
 }
 
 impl ProjectStore {
-    // ------------------------------------------------------------ listas numeradas
+    // ------------------------------------------------------------ numbered lists
 
     pub async fn numbered_items(
         &self,
@@ -324,7 +324,7 @@ impl ProjectStore {
         })
     }
 
-    /// Código apagado ganha o próximo livre; `answer: None` mantém a resposta.
+    /// A cleared code gets the next free one; `answer: None` keeps the answer.
     pub async fn update_numbered(
         &self,
         kind: NumberedKind,
@@ -381,7 +381,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    // ------------------------------------------------------------ strings de busca
+    // ------------------------------------------------------------ search strings
 
     pub async fn search_strings(&self) -> Result<Vec<SearchString>, StoreError> {
         let mut conn = self.pool.acquire().await?;
@@ -486,7 +486,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Copia um template de outro projeto (como `TemplateController::copy`: nome, tipo e texto).
+    /// Copies a template from another project (like `TemplateController::copy`: name, type, and
+    /// text).
     pub async fn copy_template_from(
         &self,
         other: &Path,
@@ -516,7 +517,7 @@ impl ProjectStore {
         })
     }
 
-    // ------------------------------------------------------------ framework e limites
+    // ------------------------------------------------------------ framework and thresholds
 
     pub async fn framework(&self) -> Result<ProjectFramework, StoreError> {
         let mut conn = self.pool.acquire().await?;
@@ -553,7 +554,7 @@ impl ProjectStore {
         list_quality_questions(&mut conn).await
     }
 
-    // ------------------------------------------------------------ etapas
+    // ------------------------------------------------------------ steps
 
     pub async fn planning_counts(&self) -> Result<PlanningCounts, StoreError> {
         let mut conn = self.pool.acquire().await?;
@@ -609,8 +610,8 @@ impl ProjectStore {
     }
 }
 
-/// Templates de outro projeto, lidos sem travar a pasta (o projeto pode estar aberto em outra
-/// janela) e sem alterar o banco.
+/// Templates of another project, read without locking the folder (the project may be open in
+/// another window) and without changing the database.
 pub async fn templates_of(root: &Path) -> Result<Vec<Template>, StoreError> {
     if !folder::is_project_folder(root) {
         return Err(StoreError::NotAProject(root.to_path_buf()));

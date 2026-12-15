@@ -19,7 +19,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    // WebView2 (Windows) e WebKitGTK 2.40+ (Linux)
+    // WebView2 (Windows) and WebKitGTK 2.40+ (Linux)
     target: ["es2022", "chrome110", "safari16"],
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,

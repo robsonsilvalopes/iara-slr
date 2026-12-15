@@ -6,8 +6,8 @@
   import type { ProjectReport, ReportStudy, Screening, Seal } from "../../lib/types";
 
   /**
-   * O relatório do projeto (`report_print` da web, com as seções de calibração e qualidade).
-   * O estilo vem de `REPORT_CSS`: o mesmo documento vai para a impressão e para o HTML.
+   * The project report (the web's `report_print`, with the calibration and quality sections). The
+   * style comes from `REPORT_CSS`: the same document goes to print and to the HTML.
    */
   let { report, prismaSvg }: { report: ProjectReport; prismaSvg: string | null } = $props();
 
@@ -50,7 +50,7 @@
     return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
   }
 
-  /** O selo da aprovação vem com a chave da web (`waiting_reference`). */
+  /** The approval seal comes with the web's key (`waiting_reference`). */
   function sealText(seal: string): string {
     const key = seal.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()) as Seal;
     return t(`calibration.seal.${key}` as MessageKey);

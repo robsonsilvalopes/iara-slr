@@ -63,7 +63,7 @@
     api.calibrationState().then(load).catch(showError);
   });
 
-  // Ao abrir, a fração do sorteio vem das configurações do projeto.
+  // On opening, the fraction of the draw comes from the project settings.
   let seeded = false;
   $effect(() => {
     if (calState && !seeded) {

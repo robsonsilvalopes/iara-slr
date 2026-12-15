@@ -1,6 +1,6 @@
-//! Relatório e PRISMA 2020 (Fase 7): os dados do relatório do projeto (`report_print` da web,
-//! com as seções de calibração e qualidade), o fluxo PRISMA com os ajustes e o checklist com as
-//! respostas, guardados em `project.prisma_flow` e `project.prisma_checklist`.
+//! Report and PRISMA 2020 (Phase 7): the data of the project report (the web's `report_print`, with
+//! the calibration and quality sections), the PRISMA flow with the adjustments, and the checklist
+//! with the answers, stored in `project.prisma_flow` and `project.prisma_checklist`.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -24,7 +24,7 @@ use crate::runs::{Run, RunPhase, RunSummary};
 use crate::screening::Screening;
 use crate::{CalibrationView, ProjectStore, StoreError};
 
-/// Os critérios marcados num estudo numa fase (códigos).
+/// The criteria marked on a study in a phase (codes).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhaseCriteria {
@@ -32,7 +32,7 @@ pub struct PhaseCriteria {
     pub exclusion: Vec<String>,
 }
 
-/// Um estudo no relatório.
+/// A study in the report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportStudy {
@@ -45,11 +45,11 @@ pub struct ReportStudy {
     pub duplicates: Option<bool>,
     pub initial: Option<bool>,
     pub final_status: Option<bool>,
-    /// Critérios por fase: `duplicates`, `initial`, `final`.
+    /// Criteria by phase: `duplicates`, `initial`, `final`.
     pub criteria: BTreeMap<String, PhaseCriteria>,
 }
 
-/// Quem decidiu a seleção inicial, por caminho (`paths` do relatório da calibração).
+/// Who decided the initial selection, by path (`paths` of the calibration report).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DecisionPaths {
@@ -62,7 +62,7 @@ pub struct DecisionPaths {
     pub undecided: i64,
 }
 
-/// A calibração por amostra no relatório.
+/// The sample calibration in the report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalibrationReport {
@@ -72,7 +72,7 @@ pub struct CalibrationReport {
     pub paths: DecisionPaths,
 }
 
-/// Um estudo numa extração do relatório.
+/// A study in an extraction of the report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportRunStudy {
@@ -88,7 +88,7 @@ pub struct ReportExtraction {
     pub studies: Vec<ReportRunStudy>,
 }
 
-/// Os números do Sankey (`ProjectStatistics::sankey`).
+/// The Sankey numbers (`ProjectStatistics::sankey`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SankeyNumbers {
@@ -101,7 +101,7 @@ pub struct SankeyNumbers {
     pub passed_to_extraction: i64,
 }
 
-/// Tudo o que o relatório mostra.
+/// Everything the report shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectReport {
@@ -111,7 +111,7 @@ pub struct ProjectReport {
     pub inclusion: Vec<NumberedItem>,
     pub exclusion: Vec<NumberedItem>,
     pub research_questions: Vec<NumberedItem>,
-    /// Revisores que registraram algo no projeto (os colaboradores da web).
+    /// Reviewers who recorded something in the project (the web's collaborators).
     pub reviewers: Vec<String>,
     pub studies: Vec<ReportStudy>,
     pub initial_screenings: Vec<Screening>,
@@ -123,7 +123,7 @@ pub struct ProjectReport {
     pub sankey: SankeyNumbers,
 }
 
-/// A tela PRISMA: o fluxo, o SVG, os ajustes gravados e o checklist.
+/// The PRISMA screen: the flow, the SVG, the saved adjustments, and the checklist.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrismaView {
@@ -180,7 +180,7 @@ async fn project_json(
 }
 
 impl ProjectStore {
-    /// Os estudos como o fluxo PRISMA os vê e os critérios de exclusão da seleção final.
+    /// The studies as the PRISMA flow sees them and the exclusion criteria of the final selection.
     async fn flow_inputs(&self) -> Result<(Vec<FlowStudy>, Vec<FinalExclusion>), StoreError> {
         let mut conn = self.pool.acquire().await?;
         type Raw = (
@@ -248,7 +248,7 @@ impl ProjectStore {
         ))
     }
 
-    /// O fluxo calculado com os ajustes do projeto.
+    /// The computed flow with the project's adjustments.
     pub async fn prisma_flow(&self) -> Result<Flow, StoreError> {
         let (studies, exclusions) = self.flow_inputs().await?;
         let adjustments = self.flow_adjustments().await?;
@@ -258,7 +258,7 @@ impl ProjectStore {
         ))
     }
 
-    /// O SVG do diagrama; com título, o nome do projeto no alto (a versão para baixar).
+    /// The diagram's SVG; with a title, the project name at the top (the version to download).
     pub async fn prisma_svg(&self, with_title: bool) -> Result<String, StoreError> {
         let flow = self.prisma_flow().await?;
         let title = if with_title {
@@ -288,7 +288,7 @@ impl ProjectStore {
         })
     }
 
-    /// Grava os ajustes do fluxo (sem número = o calculado) e os motivos digitados.
+    /// Saves the flow adjustments (no number = the computed one) and the typed reasons.
     pub async fn save_prisma_flow(
         &self,
         adjustments: FlowAdjustments,
@@ -299,7 +299,7 @@ impl ProjectStore {
         self.prisma_view().await
     }
 
-    /// Grava as respostas do checklist (só itens e campos conhecidos).
+    /// Saves the checklist answers (only known items and fields).
     pub async fn save_prisma_checklist(
         &self,
         answers: HashMap<String, Answer>,
@@ -331,7 +331,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Itens do checklist respondidos e questões de pesquisa com resposta (etapas).
+    /// Checklist items answered and research questions with an answer (steps).
     pub(crate) async fn reporting_counts(&self) -> Result<(usize, usize), StoreError> {
         let mut conn = self.pool.acquire().await?;
         let answered: i64 = sqlx::query_scalar(
@@ -345,7 +345,7 @@ impl ProjectStore {
         Ok((usize::try_from(answered).unwrap_or(0), checklist))
     }
 
-    /// Quem decidiu a seleção inicial entre os mantidos após os duplicados.
+    /// Who decided the initial selection among those kept after the duplicates.
     async fn decision_paths(&self) -> Result<DecisionPaths, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let rows: Vec<(Option<String>, Option<i64>, i64)> = sqlx::query_as(
@@ -385,7 +385,7 @@ impl ProjectStore {
         }))
     }
 
-    /// A avaliação de qualidade, se o projeto usa a fase.
+    /// The quality assessment, if the project uses the phase.
     async fn quality_report(&self) -> Result<Option<QualityReport>, StoreError> {
         if !self.info().await?.quality_assessment {
             return Ok(None);
@@ -471,7 +471,7 @@ impl ProjectStore {
         }))
     }
 
-    /// O que o projeto registrou, para as sugestões do checklist.
+    /// What the project recorded, for the checklist suggestions.
     async fn checklist_context(&self) -> Result<ChecklistContext, StoreError> {
         let info = self.info().await?;
         let framework = self.framework().await?;
@@ -543,7 +543,7 @@ impl ProjectStore {
         })
     }
 
-    /// Tudo o que o relatório do projeto mostra.
+    /// Everything the project report shows.
     pub async fn project_report(&self) -> Result<ProjectReport, StoreError> {
         let info = self.info().await?;
         let framework = self.framework().await?;
@@ -701,8 +701,8 @@ fn num(v: Option<&Value>) -> Option<f64> {
     v.and_then(Value::as_f64)
 }
 
-/// Item 8: como a calibração por amostra decidiu a configuração de IA que triou o resto e a
-/// revisão humana dos casos duvidosos (`calibrationLines`).
+/// Item 8: how the sample calibration decided the AI configuration that screened the rest and the
+/// human review of the doubtful cases (`calibrationLines`).
 fn calibration_lines(r: &CalibrationReport) -> Vec<String> {
     let c = &r.calibration;
     let t = &r.settings;
@@ -734,7 +734,7 @@ fn calibration_lines(r: &CalibrationReport) -> Vec<String> {
             c.humans.compared
         ));
     }
-    // As configurações da aprovação (como estavam), senão as atuais.
+    // The configurations of the approval (as they were), otherwise the current ones.
     let tested = c
         .approval
         .as_ref()

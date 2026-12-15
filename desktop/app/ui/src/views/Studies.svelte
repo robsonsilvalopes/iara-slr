@@ -25,14 +25,14 @@
   let version = $state(0);
   let total = $state(0);
   let filtered = $state(0);
-  /** `undefined`: fechado; `null`: estudo novo. */
+  /** `undefined`: closed; `null`: new study. */
   let editing = $state<string | null | undefined>(undefined);
   let importing = $state(false);
   let bulk = $state(false);
   let searching = $state(false);
   let textStatus = $state<MarkdownStatus | null>(null);
 
-  // Extração do texto dos PDFs, em segundo plano.
+  // Extraction of the PDF texts, in the background.
   $effect(() => {
     api
       .markdownStatus()

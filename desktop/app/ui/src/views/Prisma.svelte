@@ -28,7 +28,7 @@
   let tab = $state<Tab>("flow");
   let view = $state<PrismaView | null>(null);
   let adjusting = $state(false);
-  /** Com `bind:value`, o campo numérico dá número, ou `null` vazio. */
+  /** With `bind:value`, the number field gives a number, or `null` when empty. */
   let form = $state<Record<FlowKey, number | null>>(
     Object.fromEntries(KEYS.map((k) => [k, null])) as Record<FlowKey, number | null>,
   );
@@ -122,7 +122,7 @@
     });
   }
 
-  /** O PNG é desenhado do SVG da tela, em escala 2, como na web. */
+  /** The PNG is drawn from the on-screen SVG, at scale 2, as on the web. */
   function exportPng() {
     return act(async () => {
       if (!view) return;

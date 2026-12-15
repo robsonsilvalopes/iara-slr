@@ -1,5 +1,5 @@
-//! Etapas da revisão, na ordem do menu "Review steps" da versão web
-//! (`app/Services/ProjectSteps.php`), com o estado de cada uma.
+//! Review steps, in the order of the web version's "Review steps" menu
+//! (`app/Services/ProjectSteps.php`), with the state of each one.
 
 use std::collections::HashMap;
 
@@ -21,12 +21,12 @@ pub enum StepGroup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewStep {
-    /// Identificador estável, usado pela interface para rota e tradução.
+    /// Stable identifier, used by the interface for the route and the translation.
     pub key: &'static str,
     pub group: StepGroup,
-    /// Fase do plano de implementação em que a etapa ganha tela.
+    /// Phase of the implementation plan in which the step gets a screen.
     pub available_in_phase: u8,
-    /// Só aparece quando o projeto liga a avaliação de qualidade.
+    /// Only appears when the project turns the quality assessment on.
     pub optional_quality: bool,
 }
 
@@ -60,7 +60,7 @@ pub const REVIEW_STEPS: &[ReviewStep] = &[
     step("prisma", StepGroup::Reporting, 7),
 ];
 
-/// Etapas visíveis para um projeto.
+/// Visible steps for a project.
 pub fn steps_for(quality_assessment: bool) -> Vec<ReviewStep> {
     REVIEW_STEPS
         .iter()
@@ -69,12 +69,12 @@ pub fn steps_for(quality_assessment: bool) -> Vec<ReviewStep> {
         .collect()
 }
 
-/// Detalhe do estado de uma etapa; a interface monta o texto traduzido.
+/// Detail of a step's state; the interface builds the translated text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum StepDetail {
     Complete,
-    /// Campos das informações do projeto que faltam.
+    /// Missing fields of the project information.
     MissingInfo {
         fields: Vec<&'static str>,
     },
@@ -87,28 +87,28 @@ pub enum StepDetail {
     Count {
         count: usize,
     },
-    /// Templates por tipo; a qualidade só conta com a fase ligada.
+    /// Templates by type; quality only counts with the phase on.
     Templates {
         counts: Vec<(TemplateType, usize)>,
     },
-    /// Classificação na remoção de duplicados.
+    /// Classification in the duplicate removal.
     #[serde(rename_all = "camelCase")]
     Duplicates {
         total: usize,
         unclassified: usize,
         removed: usize,
     },
-    /// Decisões da seleção inicial entre os estudos mantidos após os duplicados.
+    /// Initial selection decisions among the studies kept after the duplicates.
     #[serde(rename_all = "camelCase")]
     InitialSelection {
         total: usize,
         included: usize,
         excluded: usize,
         unclassified: usize,
-        /// Só com a calibração por amostra ligada no projeto.
+        /// Only with sample calibration on in the project.
         calibration: Option<CalibrationStage>,
     },
-    /// Decisões da seleção final entre os incluídos na seleção inicial.
+    /// Final selection decisions among those included in the initial selection.
     #[serde(rename_all = "camelCase")]
     FinalSelection {
         total: usize,
@@ -116,49 +116,49 @@ pub enum StepDetail {
         excluded: usize,
         unclassified: usize,
     },
-    /// Extrações criadas (a web dá a etapa por feita com uma).
+    /// Extractions created (the web considers the step done with one).
     #[serde(rename_all = "camelCase")]
     Extraction {
         runs: usize,
-        /// Estudos incluídos na seleção final.
+        /// Studies included in the final selection.
         total: usize,
     },
-    /// Estudos da seleção final com alguma nota, em qualquer avaliação.
+    /// Final selection studies with any score, in any assessment.
     #[serde(rename_all = "camelCase")]
     Quality {
         runs: usize,
         assessed: usize,
         total: usize,
     },
-    /// Questões de pesquisa com resposta.
+    /// Research questions with an answer.
     #[serde(rename_all = "camelCase")]
     Report {
         answered: usize,
         total: usize,
     },
-    /// Itens do checklist PRISMA relatados ou que não se aplicam.
+    /// PRISMA checklist items reported or not applicable.
     #[serde(rename_all = "camelCase")]
     Prisma {
         answered: usize,
         total: usize,
     },
-    /// A etapa ainda não tem tela nesta versão.
+    /// The step does not have a screen in this version yet.
     NotYetAvailable,
 }
 
-/// Onde está a calibração por amostra (`SampleCalibration::summary`).
+/// Where the sample calibration is (`SampleCalibration::summary`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "stage", rename_all = "camelCase")]
 pub enum CalibrationStage {
     NoSample,
-    /// Estudos da amostra com decisão.
+    /// Studies of the sample with a decision.
     Sample {
         decided: usize,
         size: usize,
     },
-    /// Configuração aprovada rodando no resto.
+    /// Approved configuration running on the rest.
     Approved,
-    /// Consolidada; `pending` estudos ainda esperam a revisão humana.
+    /// Consolidated; `pending` studies are still waiting for human review.
     Consolidated {
         pending: usize,
     },
@@ -173,7 +173,7 @@ pub struct StepStatus {
     pub detail: StepDetail,
 }
 
-/// Contagens do planejamento usadas pelas etapas.
+/// Planning counts used by the steps.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanningCounts {
     pub research_questions: usize,
@@ -182,33 +182,32 @@ pub struct PlanningCounts {
     pub search_strings: usize,
     pub templates: HashMap<TemplateType, usize>,
     pub studies: usize,
-    /// Estudos por `duplicates_status`: incluídos, excluídos e sem classificação.
+    /// Studies by `duplicates_status`: included, excluded, and not classified.
     pub duplicates_included: usize,
     pub duplicates_excluded: usize,
     pub duplicates_unclassified: usize,
-    /// Estudos mantidos após os duplicados por `initial_status`.
+    /// Studies kept after the duplicates by `initial_status`.
     pub initial_included: usize,
     pub initial_excluded: usize,
     pub initial_unclassified: usize,
     pub calibration: Option<CalibrationStage>,
-    /// Incluídos na seleção inicial por `final_status`.
+    /// Included in the initial selection by `final_status`.
     pub final_included: usize,
     pub final_excluded: usize,
     pub final_unclassified: usize,
-    /// Estudos com `final_status = 1`: os que a extração e a qualidade cobrem.
+    /// Studies with `final_status = 1`: those that extraction and quality cover.
     pub appraisal_total: usize,
     pub extraction_runs: usize,
     pub quality_runs: usize,
-    /// Estudos incluídos na seleção final com alguma nota de qualidade.
+    /// Studies included in the final selection with any quality score.
     pub quality_assessed: usize,
-    /// Questões de pesquisa com resposta.
+    /// Research questions with an answer.
     pub research_questions_answered: usize,
-    /// Itens do checklist PRISMA respondidos.
+    /// PRISMA checklist items answered.
     pub prisma_answered: usize,
 }
 
-/// Estado de cada etapa visível. Etapas de fases ainda não implementadas ficam como
-/// `NotYetAvailable`.
+/// State of each visible step. Steps of phases not implemented yet are `NotYetAvailable`.
 pub fn statuses(
     info: &ProjectInfo,
     framework: &ProjectFramework,
@@ -335,8 +334,8 @@ fn count(n: usize) -> (bool, StepDetail) {
     (n > 0, StepDetail::Count { count: n })
 }
 
-/// Feita com descrição e objetivo; o detalhe lista todos os campos vazios
-/// (a web também trata o texto "Not provided" como vazio).
+/// Done with a description and an objective; the detail lists every empty field (the web also
+/// treats the text "Not provided" as empty).
 fn info_status(info: &ProjectInfo) -> (bool, StepDetail) {
     let empty = |v: &Option<String>| {
         v.as_deref()
@@ -467,7 +466,7 @@ mod tests {
         let all = statuses(&with_quality, &ProjectFramework::default(), &counts);
         assert!(
             !status(&all, "promptTemplates").done,
-            "falta o template de qualidade"
+            "the quality template is missing"
         );
         assert_eq!(
             status(&all, "qualityAssessment").detail,
@@ -538,7 +537,7 @@ mod tests {
         );
         assert!(
             !status(&none, "finalSelection").done,
-            "sem estudos, não está feita"
+            "without studies, it is not done"
         );
     }
 }

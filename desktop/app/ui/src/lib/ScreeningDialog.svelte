@@ -17,11 +17,11 @@
   } from "./types";
 
   interface Props {
-    /** Seleção inicial ou final, extração ou qualidade: define os templates e se há escopo. */
+    /** Initial or final selection, extraction, or quality: defines the templates and whether there is a scope. */
     phase?: ScreeningPhase | RunPhase;
-    /** A amostra já foi sorteada: a triagem pode ser só da amostra. */
+    /** The sample was already drawn: the screening can cover only the sample. */
     sampleDrawn: boolean;
-    /** Escopo inicial (o cartão da calibração abre já na amostra). */
+    /** Initial scope (the calibration card opens it already on the sample). */
     initialScope?: Scope;
     onclose: () => void;
     oncreated: (created: Screening | Run) => void;
@@ -29,7 +29,7 @@
 
   let { phase = "initial", sampleDrawn, initialScope = "all", onclose, oncreated }: Props = $props();
 
-  /** Extração e qualidade: sem escopo nem esforço de raciocínio, como na web. */
+  /** Extraction and quality: no scope and no reasoning effort, as on the web. */
   const isRun = $derived(phase === "extraction" || phase === "quality");
 
   function today(): string {
@@ -65,7 +65,7 @@
   const options = $derived(models.filter((m) => m.provider === kind));
   const model = $derived(options.find((m) => m.modelId === modelId) ?? null);
 
-  // Trocar o tipo escolhe o primeiro modelo do provedor e o esforço padrão dele.
+  // Changing the type picks the provider's first model and its default effort.
   $effect(() => {
     if (kind === "human") return;
     if (!options.some((m) => m.modelId === modelId)) modelId = options[0]?.modelId ?? "";
@@ -76,7 +76,7 @@
     if (effort === "" && kind === "openRouter" && !isRun && model?.effort.default) effort = model.effort.default;
   });
 
-  // Nome sugerido para uma triagem por IA: o modelo e a temperatura.
+  // Suggested name for an AI screening: the model and the temperature.
   let touchedName = $state(false);
   $effect(() => {
     if (touchedName) return;

@@ -54,7 +54,7 @@ async fn numbered_items_get_next_codes_and_soft_delete() {
         .await
         .unwrap();
     assert_eq!(updated.answer.as_deref(), Some("Something"));
-    // Sem `answer`, a resposta fica.
+    // Without `answer`, the answer stays.
     let kept = store
         .update_numbered(kind, &a.uuid, rq("What exactly?", Some("RQ1")))
         .await
@@ -88,7 +88,7 @@ async fn numbered_items_get_next_codes_and_soft_delete() {
     let keys: Vec<_> = update.changed_fields.keys().cloned().collect();
     assert_eq!(keys, vec!["research_question", "answer"]);
 
-    // Criterios não têm resposta.
+    // Criteria have no answer.
     let ic = store
         .add_numbered(
             NumberedKind::InclusionCriterion,
@@ -137,7 +137,7 @@ async fn framework_and_steps() {
         .unwrap();
     assert!(framework.done);
 
-    // Sem framework, elementos somem e as datas ficam.
+    // Without a framework, the elements go away and the dates stay.
     let cleared = store
         .save_framework(FrameworkInput {
             framework: None,
@@ -153,7 +153,7 @@ async fn framework_and_steps() {
 async fn fill(store: &ProjectStore) {
     let info_update = alr_domain::ProjectInfoUpdate {
         name: "Fonte".into(),
-        description: Some("Uma revisão".into()),
+        description: Some("A review".into()),
         objective: Some("Mapear / comparar".into()),
         research_time_interval: Some("2020-2025".into()),
         area: None,
@@ -170,7 +170,7 @@ async fn fill(store: &ProjectStore) {
     store
         .add_numbered(
             NumberedKind::ExclusionCriterion,
-            rq("Não é estudo primário", None),
+            rq("Not a primary study", None),
         )
         .await
         .unwrap();
@@ -189,7 +189,7 @@ async fn fill(store: &ProjectStore) {
     ] {
         store
             .add_template(TemplateInput {
-                name: format!("{} padrão", kind.as_str()),
+                name: format!("{} default", kind.as_str()),
                 kind,
                 template: kind.example(),
             })
@@ -213,7 +213,7 @@ async fn export_matches_web_layout_and_imports_back() {
         .await
         .unwrap();
     fill(&source).await;
-    // A importação web adiciona questões de qualidade; aqui entram pela importação.
+    // The web import adds quality questions; here they come in through the import.
     let quality = exchange::parse(
         &json!({
             "format": "ai-litreview-project",
@@ -293,7 +293,7 @@ async fn export_matches_web_layout_and_imports_back() {
     assert!(text.contains("\n    \"format\": \"ai-litreview-project\""));
     assert!(text.contains("Mapear / comparar"));
 
-    // Ida e volta: o destino recebe tudo; a segunda importação pula o que já existe.
+    // Round trip: the target receives everything; the second import skips what already exists.
     let target = ProjectStore::create(dir.path(), "Destino", actor())
         .await
         .unwrap();
@@ -320,7 +320,7 @@ async fn export_matches_web_layout_and_imports_back() {
         o.remove("exported_at");
         o.remove("project");
     }
-    assert_eq!(exported, original, "o destino exporta o mesmo planejamento");
+    assert_eq!(exported, original, "the target exports the same planning");
     assert!(target.info().await.unwrap().quality_assessment);
 }
 
@@ -346,7 +346,7 @@ async fn copies_templates_from_another_project() {
         .unwrap();
     let t = other
         .add_template(TemplateInput {
-            name: "Triagem".into(),
+            name: "Screening".into(),
             kind: TemplateType::Initial,
             template: "Use {criteria}".into(),
         })
@@ -354,7 +354,7 @@ async fn copies_templates_from_another_project() {
         .unwrap();
     let other_root = other.root().to_path_buf();
 
-    // O outro projeto continua aberto: a leitura não precisa da trava.
+    // The other project is still open: reading does not need the lock.
     let listed = templates_of(&other_root).await.unwrap();
     assert_eq!(listed.len(), 1);
 
@@ -368,7 +368,7 @@ async fn copies_templates_from_another_project() {
     assert_ne!(copy.uuid, t.uuid);
     assert_eq!(
         (copy.name.as_str(), copy.kind),
-        ("Triagem", TemplateType::Initial)
+        ("Screening", TemplateType::Initial)
     );
     assert!(matches!(
         store.copy_template_from(&other_root, "nope").await,

@@ -1,4 +1,4 @@
-//! Registro das alterações locais para a sincronização futura (seção 3.7.2 do plano).
+//! Record of the local changes for syncing (section 3.7.2 of the plan).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -33,7 +33,7 @@ impl OutboxOp {
     }
 }
 
-/// Uma alteração local pendente.
+/// A pending local change.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutboxEntry {
@@ -47,7 +47,7 @@ pub struct OutboxEntry {
     pub created_at: String,
 }
 
-/// Grava uma alteração na `sync_outbox`, dentro da transação de quem alterou.
+/// Writes a change to `sync_outbox`, inside the transaction of whoever made the change.
 pub(crate) async fn record(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -70,8 +70,8 @@ pub(crate) async fn record(
     .await
 }
 
-/// Como `record`, com o valor de cada campo antes da alteração (`base_fields`, usado no push
-/// de um `update` para a fusão por campo no servidor).
+/// Like `record`, with the value of each field before the change (`base_fields`, used in the push
+/// of an `update` for the field-by-field merge on the server).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn record_with_base(
     conn: &mut SqliteConnection,

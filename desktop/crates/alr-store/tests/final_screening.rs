@@ -1,5 +1,5 @@
-//! Seleção final (Fase 5): triagens sobre os incluídos na seleção inicial, texto completo no
-//! prompt, decisões dos estudos e a busca de PDFs de acesso aberto.
+//! Final selection (Phase 5): screenings over the studies included in the initial selection, full
+//! text in the prompt, study decisions, and the open-access PDF search.
 
 #![allow(clippy::unwrap_used)]
 
@@ -26,7 +26,7 @@ struct Setup {
     final_template: String,
     ic: String,
     ec: String,
-    /// S1 a S4; S1, S2 e S3 incluídos na seleção inicial, S4 excluído.
+    /// S1 to S4; S1, S2, and S3 included in the initial selection, S4 excluded.
     studies: Vec<String>,
 }
 
@@ -122,7 +122,7 @@ async fn final_screenings_cover_the_initial_inclusions() {
     let s = setup(dir.path()).await;
     let store = &s.store;
 
-    // Um template da seleção inicial não serve para a final, e vice-versa.
+    // An initial selection template does not work for the final one, and vice versa.
     let wrong = store
         .add_screening(
             ScreeningPhase::Final,
@@ -165,13 +165,16 @@ async fn final_screenings_cover_the_initial_inclusions() {
         )
         .await
         .unwrap();
-    // A numeração é por fase.
+    // The numbering is per phase.
     assert_eq!((initial.number, ana.number, bia.number), (1, 1, 2));
     assert_eq!(ana.phase, ScreeningPhase::Final);
 
     let finals = store.screenings(ScreeningPhase::Final).await.unwrap();
     assert_eq!(finals.len(), 2);
-    assert_eq!(finals[0].progress.total, 3, "só os incluídos na inicial");
+    assert_eq!(
+        finals[0].progress.total, 3,
+        "only those included in the initial selection"
+    );
     assert_eq!(
         store
             .screenings(ScreeningPhase::Initial)
@@ -181,7 +184,7 @@ async fn final_screenings_cover_the_initial_inclusions() {
         1
     );
 
-    // Decisões das duas revisoras e o kappa entre elas.
+    // Decisions of the two reviewers and the kappa between them.
     for (i, study) in s.studies[..3].iter().enumerate() {
         let a = Some(i != 1);
         let criteria = if a == Some(true) {
@@ -206,7 +209,7 @@ async fn final_screenings_cover_the_initial_inclusions() {
     let progress = store.screening(&ana.uuid).await.unwrap().progress;
     assert_eq!((progress.included, progress.excluded), (2, 1));
 
-    // A janela do estudo mostra só as triagens da fase, com os critérios marcados.
+    // The study window shows only the phase's screenings, with the marked criteria.
     let per_study = store
         .study_screenings(ScreeningPhase::Final, &s.studies[1])
         .await
@@ -218,14 +221,17 @@ async fn final_screenings_cover_the_initial_inclusions() {
         .study_screenings(ScreeningPhase::Final, &s.studies[3])
         .await
         .unwrap();
-    assert!(excluded.iter().all(|r| !r.in_scope), "S4 saiu na inicial");
+    assert!(
+        excluded.iter().all(|r| !r.in_scope),
+        "S4 left in the initial selection"
+    );
 
-    // A planilha de uma triagem final não tem a linha do escopo, mas tem as respostas.
+    // The spreadsheet of a final screening has no scope row, but has the responses.
     let (sc, rows) = store.screening_export(&ana.uuid).await.unwrap();
     assert_eq!(sc.phase, ScreeningPhase::Final);
     assert_eq!(rows.len(), 3);
 
-    // Apagar a triagem final não mexe nas outras.
+    // Deleting the final screening does not touch the others.
     store.delete_screening(&bia.uuid).await.unwrap();
     assert_eq!(
         store.screenings(ScreeningPhase::Final).await.unwrap().len(),
@@ -269,21 +275,21 @@ async fn study_decision_and_review_step() {
             &s.studies[0],
             Some(false),
             std::slice::from_ref(&s.ec),
-            Some("  sem dados  "),
+            Some("  no data  "),
         )
         .await
         .unwrap();
     assert_eq!(study.final_status, Some(false));
     assert_eq!(
         store.final_note(&s.studies[0]).await.unwrap().as_deref(),
-        Some("sem dados")
+        Some("no data")
     );
     let criteria = store
         .study_criteria(&s.studies[0], CriteriaPhase::Final)
         .await
         .unwrap();
     assert_eq!(criteria.exclusion, vec![s.ec.clone()]);
-    // A decisão inicial e os critérios dela ficam como estavam.
+    // The initial decision and its criteria stay as they were.
     assert_eq!(study.initial_status, Some(true));
     assert!(store
         .study_criteria(&s.studies[0], CriteriaPhase::Initial)
@@ -301,7 +307,8 @@ async fn study_decision_and_review_step() {
     let after = step(store.step_statuses().await.unwrap());
     assert!(after.done);
 
-    // Tabela da seleção final: só os incluídos na inicial, com o filtro pela decisão final.
+    // Final selection table: only those included in the initial one, with the filter by final
+    // decision.
     let query = StudyQuery {
         final_phase: true,
         final_decision: Some(alr_store::StatusFilter::Include),
@@ -330,10 +337,10 @@ async fn ai_tasks_use_the_full_text() {
     let targets = store.screening_targets(&sc.uuid, true).await.unwrap();
     assert_eq!(targets.len(), 3);
 
-    // Sem PDF: fica pendente, sem chamar a IA.
+    // Without a PDF: stays pending, without calling the AI.
     match jobs.prepare(&sc.uuid, &s.studies[0]).await.unwrap() {
         Prepared::NoFullText { reason } => assert!(reason.contains("No PDF")),
-        other => panic!("esperava sem texto: {other:?}"),
+        other => panic!("expected no text: {other:?}"),
     }
     jobs.save(
         &sc.uuid,
@@ -343,9 +350,9 @@ async fn ai_tasks_use_the_full_text() {
     .await
     .unwrap();
     let progress = store.screening(&sc.uuid).await.unwrap().progress;
-    assert_eq!(progress.answered, 0, "sem texto não conta como resposta");
+    assert_eq!(progress.answered, 0, "no text does not count as an answer");
 
-    // Com PDF ainda sem Markdown: espera a conversão.
+    // With a PDF still without Markdown: waits for the conversion.
     let pdf = dir.path().join("a.pdf");
     std::fs::write(&pdf, b"%PDF-1.4").unwrap();
     store.attach_pdf(&s.studies[1], &pdf).await.unwrap();
@@ -354,7 +361,7 @@ async fn ai_tasks_use_the_full_text() {
         Prepared::TextPending
     ));
 
-    // Convertido: o prompt leva o texto completo e não o resumo.
+    // Converted: the prompt carries the full text and not the abstract.
     let job = store.next_markdown_job().await.unwrap().unwrap();
     assert_eq!(job.uuid, s.studies[1]);
     store
@@ -370,7 +377,7 @@ async fn ai_tasks_use_the_full_text() {
         "S2 Study 2\n# Full text of study 2\nIC1 - Empirical"
     );
 
-    // PDF que não converteu: sem texto, com o motivo.
+    // PDF that did not convert: no text, with the reason.
     store.attach_pdf(&s.studies[2], &pdf).await.unwrap();
     let job = store.next_markdown_job().await.unwrap().unwrap();
     store
@@ -382,7 +389,7 @@ async fn ai_tasks_use_the_full_text() {
         Prepared::NoFullText { .. }
     ));
 
-    // Uma tarefa repetida não refaz um estudo já decidido.
+    // A repeated task does not redo a study that is already decided.
     store
         .set_screening_decision(&sc.uuid, &s.studies[1], Some(true), &[])
         .await
@@ -401,7 +408,7 @@ async fn open_access_targets_and_downloads() {
     let s = setup(dir.path()).await;
     let store = &s.store;
 
-    // S1 (DOI com prefixo) e S3 entram; S2 não tem DOI válido; S4 saiu na inicial.
+    // S1 (DOI with a prefix) and S3 go in; S2 has no valid DOI; S4 left in the initial selection.
     let counts = store.open_access_counts().await.unwrap();
     assert_eq!(
         (
@@ -425,12 +432,12 @@ async fn open_access_targets_and_downloads() {
         .unwrap();
     let path = store.root().join(study.pdf_path.unwrap());
     assert_eq!(std::fs::read(path).unwrap(), b"%PDF-1.7 baixado");
-    // O estudo entra na conversão para Markdown.
+    // The study goes into the Markdown conversion.
     assert_eq!(
         store.next_markdown_job().await.unwrap().unwrap().uuid,
         s.studies[0]
     );
-    // Um PDF já presente (enviado à mão no meio da busca) não é trocado.
+    // A PDF already present (uploaded by hand during the search) is not replaced.
     assert!(jobs
         .attach(&s.studies[0], b"%PDF outro")
         .await
@@ -469,7 +476,7 @@ async fn final_screenings_travel_between_reviewers() {
     let file = a.store.export_screening(&sc.uuid).await.unwrap();
     assert_eq!(file.screening.phase, ScreeningPhase::Final);
 
-    // Arquivo da Fase 4, sem o campo da fase: é da seleção inicial.
+    // File from Phase 4, without the phase field: it is from the initial selection.
     let mut old = serde_json::to_value(&file).unwrap();
     old["screening"].as_object_mut().unwrap().remove("phase");
     let parsed: alr_store::ScreeningFile = serde_json::from_value(old).unwrap();
@@ -528,7 +535,7 @@ async fn screening_studies_list_the_screening_decisions() {
         .await
         .unwrap();
 
-    // Só os incluídos na seleção inicial (S1 a S3), em ordem do código.
+    // Only those included in the initial selection (S1 to S3), in code order.
     let list = store.screening_studies(&human.uuid).await.unwrap();
     assert_eq!(
         list.iter().map(|x| x.uuid.clone()).collect::<Vec<_>>(),
@@ -541,7 +548,7 @@ async fn screening_studies_list_the_screening_decisions() {
     assert_eq!(list[1].criteria.exclusion, vec![s.ec.clone()]);
     assert!(!list[2].answered && !list[2].unparsed && !list[2].has_pdf);
 
-    // Voltar a N/A deixa o estudo pendente e sem critérios.
+    // Going back to N/A leaves the study pending and without criteria.
     store
         .set_screening_decision(&human.uuid, &s.studies[0], None, &[])
         .await

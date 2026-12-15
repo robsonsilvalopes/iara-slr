@@ -13,7 +13,7 @@
     phase: RunPhase;
     runs: RunSummary[];
     groups: TaskGroup[];
-    /** Por que não dá para criar (sem campos ou questões), ou null. */
+    /** Why it cannot be created (no fields or questions), or null. */
     blocked: string | null;
     onopen: (run: RunSummary) => void;
     onchanged: () => void;

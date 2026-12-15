@@ -1,4 +1,4 @@
-//! Corpus de estudos: tabela com filtros, cadastro, importação, PDFs e remoção de duplicados.
+//! Study corpus: table with filters, entry form, import, PDFs, and duplicate removal.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -16,10 +16,11 @@ use crate::entity::{self, Entity, Fields};
 use crate::planning::list_search_strings;
 use crate::{ProjectStore, StoreError};
 
-/// Texto do critério de exclusão criado pela remoção automática de duplicados (o mesmo da web).
+/// Text of the exclusion criterion created by the automatic duplicate removal (the same as the
+/// web's).
 pub const DUPLICATE_CRITERION: &str = "Duplicate Study";
 
-/// Fase dos critérios marcados num estudo.
+/// Phase of the criteria marked on a study.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CriteriaPhase {
@@ -38,7 +39,7 @@ impl CriteriaPhase {
     }
 }
 
-/// Filtro por decisão: incluído, excluído ou ainda sem decisão.
+/// Filter by decision: included, excluded, or still undecided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StatusFilter {
@@ -62,43 +63,43 @@ pub enum SortKey {
     ScreeningStatus,
 }
 
-/// Recortes da calibração por amostra na tabela da seleção inicial.
+/// Sample calibration views in the initial selection table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CalibrationFilter {
     Sample,
     Rest,
-    /// Estudos da amostra em que as duas primeiras triagens humanas divergem.
+    /// Studies of the sample on which the first two human screenings disagree.
     Divergent,
-    /// Marcados pela calibração para revisão humana e ainda sem decisão.
+    /// Flagged by the calibration for human review and still undecided.
     Review,
-    /// Decididos pela IA na consolidação.
+    /// Decided by the AI in the consolidation.
     Ai,
 }
 
-/// Consulta da tabela de estudos.
+/// Query of the studies table.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StudyQuery {
-    /// Procura em título, código, resumo e palavras-chave.
+    /// Searches in title, code, abstract, and keywords.
     pub search: String,
-    /// Nome da base; `"__none"` = estudos sem base.
+    /// Database name; `"__none"` = studies without a database.
     pub database: Option<String>,
     pub duplicates: Option<StatusFilter>,
     pub has_pdf: Option<bool>,
-    /// Só os estudos com título, DOI ou link repetido.
+    /// Only the studies with a repeated title, DOI, or link.
     pub only_flagged: bool,
-    /// Tabela da seleção inicial: só os estudos mantidos após os duplicados.
+    /// Initial selection table: only the studies kept after the duplicates.
     pub initial_phase: bool,
     pub initial: Option<StatusFilter>,
     pub calibration: Option<CalibrationFilter>,
-    /// Tabela da seleção final: só os estudos incluídos na seleção inicial; a triagem da coluna
-    /// é uma triagem final.
+    /// Final selection table: only the studies included in the initial selection; the screening of
+    /// the column is a final one.
     #[serde(default)]
     pub final_phase: bool,
     #[serde(default)]
     pub final_decision: Option<StatusFilter>,
-    /// Triagem cuja decisão aparece (e pode filtrar) na tabela.
+    /// Screening whose decision appears (and can be filtered) in the table.
     pub screening: Option<String>,
     pub screening_status: Option<StatusFilter>,
     pub sort: SortKey,
@@ -110,15 +111,15 @@ pub struct StudyQuery {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyPage {
-    /// Estudos do projeto.
+    /// Studies of the project.
     pub total: u32,
-    /// Estudos que passam pelos filtros.
+    /// Studies that pass the filters.
     pub filtered: u32,
     pub offset: u32,
     pub rows: Vec<StudyRow>,
 }
 
-/// Acesso ao banco para a busca de PDFs de acesso aberto, que roda na fila.
+/// Database access for the open-access PDF search, which runs in the queue.
 #[derive(Clone)]
 pub struct PdfJobs {
     pool: sqlx::SqlitePool,
@@ -126,7 +127,7 @@ pub struct PdfJobs {
     actor: String,
 }
 
-/// O que a busca precisa saber de um estudo.
+/// What the search needs to know about a study.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PdfTargetInfo {
     pub doi: Option<String>,
@@ -134,7 +135,7 @@ pub struct PdfTargetInfo {
 }
 
 impl PdfJobs {
-    /// DOI do estudo e se ele já tem PDF; `None` se o estudo foi apagado.
+    /// The study's DOI and whether it already has a PDF; `None` if the study was deleted.
     pub async fn target(&self, uuid: &str) -> Result<Option<PdfTargetInfo>, StoreError> {
         let row: Option<(Option<String>, bool)> = sqlx::query_as(
             "SELECT doi, pdf_path IS NOT NULL FROM studies WHERE uuid = ? AND deleted_at IS NULL",
@@ -145,8 +146,8 @@ impl PdfJobs {
         Ok(row.map(|(doi, has_pdf)| PdfTargetInfo { doi, has_pdf }))
     }
 
-    /// Grava como PDF do estudo um arquivo baixado, só se o estudo ainda não tem PDF: um PDF
-    /// enviado à mão enquanto a busca rodava fica. `None` = já tinha.
+    /// Saves a downloaded file as the study's PDF, only if the study has no PDF yet: a PDF uploaded
+    /// by hand while the search was running stays. `None` = it already had one.
     pub async fn attach(&self, uuid: &str, bytes: &[u8]) -> Result<Option<Study>, StoreError> {
         let root = self.root.as_path();
         let rel = format!("pdfs/{}.pdf", entity::new_uuid());
@@ -180,18 +181,18 @@ impl PdfJobs {
     }
 }
 
-/// Estudos da seleção final por PDF e DOI.
+/// Final selection studies by PDF and DOI.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenAccessCounts {
     pub final_selection: usize,
     pub with_pdf: usize,
-    /// Sem PDF e com DOI: os que a busca procura.
+    /// Without a PDF and with a DOI: those the search looks for.
     pub searchable: usize,
     pub without_doi: usize,
 }
 
-/// Critérios marcados num estudo numa fase.
+/// Criteria marked on a study in a phase.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyCriteria {
@@ -240,7 +241,7 @@ pub struct BulkPdfResult {
     pub unassigned: Vec<UnassignedPdf>,
 }
 
-/// Linha da planilha de estudos incluídos na remoção de duplicados.
+/// Row of the spreadsheet of studies included in the duplicate removal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IncludedStudy {
     pub custom_id: String,
@@ -250,7 +251,7 @@ pub struct IncludedStudy {
     pub link: Option<String>,
 }
 
-/// Estudo a importar, já validado, e de onde veio.
+/// A study to import, already validated, and where it came from.
 #[derive(Debug, Clone)]
 pub struct StudyImport {
     pub studies: Vec<StudyInput>,
@@ -286,8 +287,8 @@ const STUDY_COLUMNS: &str = "s.uuid, s.custom_id, s.name, s.year, s.authors, s.d
      s.registration_method, s.duplicates_status, s.initial_status, s.final_status, \
      s.extraction_status, s.pdf_path, s.md_path, s.created_at, mf.reason";
 
-/// Junta a string de busca vinculada, se ela ainda existir (apagar a string desvincula o
-/// estudo, como o `nullOnDelete` da web), e a falha de conversão do PDF atual, se houver.
+/// Joins the linked search string, if it still exists (deleting the string unlinks the study, like
+/// the web's `nullOnDelete`), and the conversion failure of the current PDF, if any.
 const STUDY_FROM: &str = "studies s LEFT JOIN search_strings ss \
      ON ss.uuid = s.search_string_uuid AND ss.deleted_at IS NULL \
      LEFT JOIN markdown_failures mf ON mf.study_uuid = s.uuid AND mf.pdf_path = s.pdf_path";
@@ -337,12 +338,12 @@ pub(crate) async fn get_study(
     Ok(read_study(&row)?)
 }
 
-/// Dois textos obrigatórios e três opcionais, como várias consultas leem os estudos.
+/// Two required texts and three optional ones, as several queries read the studies.
 type TextRow = (String, String, String, Option<String>, Option<String>);
-/// uuid, código, título, DOI e decisão de duplicados.
+/// uuid, code, title, DOI, and duplicate decision.
 type PdfTarget = (String, String, String, Option<String>, Option<bool>);
 
-/// Título, DOI e link de todos os estudos, na ordem de criação.
+/// Title, DOI, and link of every study, in creation order.
 async fn dup_fields(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<(String, String, DupFields)>, StoreError> {
@@ -417,7 +418,7 @@ pub(crate) fn status_clause(column: &str, filter: StatusFilter) -> String {
     }
 }
 
-/// Próximo número de `S<n>` a usar, a partir dos códigos existentes.
+/// Next number of `S<n>` to use, from the existing codes.
 struct IdCounter(u64);
 
 impl IdCounter {
@@ -450,7 +451,7 @@ impl IdCounter {
     }
 }
 
-/// Origem de uma decisão da seleção inicial dada por uma pessoa (`Study::humanOrigin`).
+/// Source of an initial selection decision given by a person (`Study::humanOrigin`).
 fn human_origin(previous: Option<&str>, status: Option<bool>) -> Option<&'static str> {
     match status {
         None => (previous == Some("review")).then_some("review"),
@@ -491,7 +492,7 @@ async fn criteria_rows(
     .await?)
 }
 
-/// Deixa marcados exatamente os critérios dados (só grava o que muda).
+/// Leaves exactly the given criteria marked (only writes what changes).
 pub(crate) async fn set_criteria(
     conn: &mut SqliteConnection,
     inclusion: bool,
@@ -553,7 +554,7 @@ fn file_name(path: &Path) -> String {
 }
 
 impl ProjectStore {
-    // ------------------------------------------------------------ tabela
+    // ------------------------------------------------------------ table
 
     pub async fn study_page(&self, q: &StudyQuery) -> Result<StudyPage, StoreError> {
         let flags = if q.initial_phase || q.calibration.is_some() {
@@ -561,7 +562,8 @@ impl ProjectStore {
         } else {
             crate::CalibrationFlags::default()
         };
-        // O uuid da triagem entra no JOIN já validado (os parâmetros vão só para o WHERE).
+        // The screening's uuid goes into the JOIN already validated (parameters only go to the
+        // WHERE).
         let screening = match q.screening.as_deref().map(str::trim) {
             None | Some("") => None,
             Some(u) => Some(
@@ -728,7 +730,7 @@ impl ProjectStore {
         })
     }
 
-    /// Bases para o filtro da tabela.
+    /// Databases for the table filter.
     pub async fn study_databases(&self) -> Result<Vec<String>, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let strings = list_search_strings(&mut conn).await?;
@@ -749,7 +751,7 @@ impl ProjectStore {
         get_study(&mut conn, uuid).await
     }
 
-    /// Uuids dos estudos na ordem da tabela, para navegar de um estudo ao próximo.
+    /// Uuids of the studies in table order, to navigate from one study to the next.
     pub async fn study_uuids(&self, q: &StudyQuery) -> Result<Vec<String>, StoreError> {
         let q = StudyQuery {
             offset: 0,
@@ -775,7 +777,7 @@ impl ProjectStore {
         Ok(out)
     }
 
-    // ------------------------------------------------------------ cadastro
+    // ------------------------------------------------------------ entry form
 
     pub async fn add_study(&self, input: StudyInput) -> Result<Study, StoreError> {
         let mut input = input.normalized()?;
@@ -797,7 +799,7 @@ impl ProjectStore {
         Ok(study)
     }
 
-    /// Código apagado ganha o próximo livre.
+    /// A cleared code gets the next free one.
     pub async fn update_study(&self, uuid: &str, input: StudyInput) -> Result<Study, StoreError> {
         let mut input = input.normalized()?;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -823,7 +825,7 @@ impl ProjectStore {
         Ok(study)
     }
 
-    /// Apaga o estudo (com tombstone), os critérios marcados nele e os arquivos.
+    /// Deletes the study (with a tombstone), the criteria marked on it, and its files.
     pub async fn delete_study(&self, uuid: &str) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let study = get_study(&mut tx, uuid).await?;
@@ -852,8 +854,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Importa estudos de um arquivo ou de uma busca, numa transação. Estudos sem código
-    /// ganham o próximo `S<n>`; a base é a da string de busca escolhida.
+    /// Imports studies from a file or a search, in one transaction. Studies without a code get the
+    /// next `S<n>`; the database is that of the chosen search string.
     pub async fn import_studies(&self, import: StudyImport) -> Result<u32, StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let database = match &import.search_string_uuid {
@@ -890,7 +892,8 @@ impl ProjectStore {
         Ok(imported)
     }
 
-    /// DOIs e títulos dos estudos, para a busca nas bases marcar o que o projeto já tem.
+    /// DOIs and titles of the studies, so that the database search can flag what the project
+    /// already has.
     pub async fn project_keys(&self) -> Result<ProjectKeys, StoreError> {
         let rows: Vec<(Option<String>, Option<String>)> =
             sqlx::query_as("SELECT doi, name FROM studies WHERE deleted_at IS NULL")
@@ -901,7 +904,7 @@ impl ProjectStore {
 
     // ------------------------------------------------------------ PDFs
 
-    /// Caminho absoluto do PDF do estudo.
+    /// Absolute path of the study's PDF.
     pub async fn study_pdf(&self, uuid: &str) -> Result<PathBuf, StoreError> {
         let study = self.study(uuid).await?;
         let rel = study.pdf_path.ok_or(StoreError::NotFound)?;
@@ -941,7 +944,7 @@ impl ProjectStore {
             remove_file(root, new_rel.as_deref());
             return Err(e);
         }
-        // A falha de conversão era do PDF anterior.
+        // The conversion failure was the previous PDF's.
         sqlx::query("DELETE FROM markdown_failures WHERE study_uuid = ?")
             .bind(uuid)
             .execute(&mut *conn)
@@ -951,13 +954,13 @@ impl ProjectStore {
         get_study(conn, uuid).await
     }
 
-    /// Anexa ou substitui o PDF (a cópia fica em `pdfs/`); o Markdown antigo é descartado.
+    /// Attaches or replaces the PDF (the copy goes into `pdfs/`); the old Markdown is discarded.
     pub async fn attach_pdf(&self, uuid: &str, source: &Path) -> Result<Study, StoreError> {
         let mut conn = self.pool.acquire().await?;
         Self::set_pdf(&mut conn, self.root(), &self.actor.uuid, uuid, Some(source)).await
     }
 
-    /// Acesso ao banco para as tarefas da busca de PDFs de acesso aberto.
+    /// Database access for the open-access PDF search tasks.
     pub fn pdf_jobs(&self) -> PdfJobs {
         PdfJobs {
             pool: self.pool.clone(),
@@ -966,8 +969,8 @@ impl ProjectStore {
         }
     }
 
-    /// Estudos da seleção final (incluídos na inicial) por PDF e DOI, para a janela da busca
-    /// de PDFs (`openAccessPdfCounts`).
+    /// Final selection studies (included in the initial one) by PDF and DOI, for the PDF search
+    /// window (`openAccessPdfCounts`).
     pub async fn open_access_counts(&self) -> Result<OpenAccessCounts, StoreError> {
         let rows: Vec<(Option<String>, bool)> = sqlx::query_as(
             "SELECT doi, pdf_path IS NOT NULL FROM studies              WHERE deleted_at IS NULL AND initial_status = 1",
@@ -990,7 +993,8 @@ impl ProjectStore {
         Ok(counts)
     }
 
-    /// Estudos a procurar: na seleção final, sem PDF e com um DOI válido, em ordem natural.
+    /// Studies to look for: in the final selection, without a PDF and with a valid DOI, in natural
+    /// order.
     pub async fn open_access_targets(&self) -> Result<Vec<String>, StoreError> {
         let rows: Vec<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.uuid, s.doi FROM studies s WHERE s.deleted_at IS NULL              AND s.initial_status = 1 AND s.pdf_path IS NULL ORDER BY {}",
@@ -1010,9 +1014,9 @@ impl ProjectStore {
         Self::set_pdf(&mut conn, self.root(), &self.actor.uuid, uuid, None).await
     }
 
-    /// Envio em lote (`bulkUpload`): cada arquivo vai para o estudo cujo código é o nome do
-    /// arquivo sem extensão (S1.pdf → S1, sem diferenciar maiúsculas). Um arquivo com o código
-    /// de um duplicado excluído vai para o registro mantido. Os outros voltam sem associação.
+    /// Bulk upload (`bulkUpload`): each file goes to the study whose code is the file name without
+    /// the extension (S1.pdf → S1, case-insensitive). A file with the code of an excluded duplicate
+    /// goes to the kept record. The others come back unassigned.
     pub async fn attach_pdfs_by_name(
         &self,
         files: &[PathBuf],
@@ -1073,7 +1077,7 @@ impl ProjectStore {
         Ok(result)
     }
 
-    // ------------------------------------------------------------ duplicados
+    // ------------------------------------------------------------ duplicates
 
     pub async fn study_criteria(
         &self,
@@ -1088,8 +1092,8 @@ impl ProjectStore {
         })
     }
 
-    /// Decisão da remoção de duplicados (`updateDuplicatesStatus`): incluir com critérios de
-    /// inclusão, excluir com critérios de exclusão, ou voltar a "sem decisão" sem critérios.
+    /// Duplicate removal decision (`updateDuplicatesStatus`): include with inclusion criteria,
+    /// exclude with exclusion criteria, or go back to "undecided" without criteria.
     pub async fn set_duplicates_decision(
         &self,
         uuid: &str,
@@ -1121,9 +1125,9 @@ impl ProjectStore {
         Ok(study)
     }
 
-    /// "Remover duplicados" (`deleteDuplicates`): marca como excluídos os estudos que repetem
-    /// título, DOI ou link de um anterior, com o critério de exclusão "Duplicate Study" (criado
-    /// se não existir).
+    /// "Remove duplicates" (`deleteDuplicates`): marks as excluded the studies that repeat the
+    /// title, DOI, or link of an earlier one, with the exclusion criterion "Duplicate Study"
+    /// (created if it does not exist).
     pub async fn auto_remove_duplicates(&self) -> Result<AutoDuplicatesResult, StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let actor = self.actor.uuid.clone();
@@ -1194,7 +1198,7 @@ impl ProjectStore {
         })
     }
 
-    /// "Incluir N/A" (`includeNa`): os estudos sem decisão viram incluídos.
+    /// "Include N/A" (`includeNa`): the undecided studies become included.
     pub async fn include_unclassified(&self) -> Result<u32, StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuids: Vec<String> = sqlx::query_scalar(
@@ -1216,7 +1220,7 @@ impl ProjectStore {
         Ok(u32::try_from(uuids.len()).unwrap_or(0))
     }
 
-    /// Outros estudos com o mesmo título, link ou DOI.
+    /// Other studies with the same title, link, or DOI.
     pub async fn duplicate_matches(&self, uuid: &str) -> Result<Vec<DuplicateMatch>, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let all = dup_fields(&mut conn).await?;
@@ -1242,7 +1246,7 @@ impl ProjectStore {
             .collect())
     }
 
-    /// Estudos incluídos na remoção de duplicados, para a planilha (`downloadIncluded`).
+    /// Studies included in the duplicate removal, for the spreadsheet (`downloadIncluded`).
     pub async fn included_after_duplicates(&self) -> Result<Vec<IncludedStudy>, StoreError> {
         type Included = (
             String,
@@ -1251,7 +1255,7 @@ impl ProjectStore {
             Option<String>,
             Option<String>,
         );
-        // Mesma ordem natural da tabela: S2 antes de S10.
+        // Same natural order as the table: S2 before S10.
         let sql = format!(
             "SELECT s.custom_id, s.name, s.doi, s.abstract, s.link FROM studies s \
              WHERE s.deleted_at IS NULL AND s.duplicates_status = 1 ORDER BY {}",
@@ -1274,8 +1278,7 @@ impl ProjectStore {
             .collect())
     }
 
-    /// Contagens para as etapas "Estudos" e "Duplicados": total, incluídos, excluídos, sem
-    /// decisão.
+    /// Counts for the "Studies" and "Duplicates" steps: total, included, excluded, undecided.
     pub(crate) async fn corpus_counts(&self) -> Result<(usize, usize, usize, usize), StoreError> {
         let (total, yes, no): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
             "SELECT COUNT(*), SUM(duplicates_status = 1), SUM(duplicates_status = 0) \

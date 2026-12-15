@@ -1,6 +1,6 @@
-//! Avaliação de qualidade: as questões com as notas possíveis, o prompt com
-//! `[[qualityquestions]]` e a leitura das notas, justificativas e trechos da resposta da IA
-//! (`QualityQuestionController` e `QualityAssessmentAi` da web).
+//! Quality assessment: the questions with their possible scores, the prompt with
+//! `[[qualityquestions]]`, and the reading of the scores, justifications, and passages of the AI's
+//! response (the web's `QualityQuestionController` and `QualityAssessmentAi`).
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ pub struct QualityQuestion {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QualityOption {
-    /// Duas casas decimais, como `decimal(8,2)` na web.
+    /// Two decimal places, like `decimal(8,2)` on the web.
     pub score: f64,
     pub description: Option<String>,
 }
@@ -33,16 +33,16 @@ pub struct QualityOption {
 pub const MAX_OPTIONS: usize = 20;
 pub const SCORE_LIMIT: f64 = 999_999.0;
 
-/// Arredonda para duas casas como o `round()` do PHP: pré-arredonda a 15 dígitos
-/// significativos (para que 1.005 vire 1.01, e não 1.00 pelo erro de representação)
-/// e então arredonda a metade para longe do zero.
+/// Rounds to two places like PHP's `round()`: pre-rounds to 15 significant digits (so that 1.005
+/// becomes 1.01, and not 1.00 through the representation error) and then rounds half away from
+/// zero.
 pub fn round_score(score: f64) -> f64 {
     let scaled = score * 100.0;
     let pre: f64 = format!("{scaled:.14e}").parse().unwrap_or(scaled);
     pre.round() / 100.0
 }
 
-/// Ordem natural dos códigos (`QA2` antes de `QA10`), como `SORT_NATURAL`.
+/// Natural order of the codes (`QA2` before `QA10`), like `SORT_NATURAL`.
 pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
@@ -86,7 +86,7 @@ pub const DIMENSION_LIMIT: usize = 255;
 pub const DESCRIPTION_LIMIT: usize = 5000;
 pub const JUSTIFICATION_LIMIT: usize = 10000;
 
-/// Uma questão como vem do formulário.
+/// A question as it comes from the form.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuestionInput {
@@ -128,8 +128,8 @@ pub enum QualityError {
 }
 
 impl QuestionInput {
-    /// Validação do `QualityQuestionController::validated`: notas com duas casas e distintas;
-    /// o código vazio é gerado depois (`QA1`, `QA2`...).
+    /// Validation of `QualityQuestionController::validated`: distinct scores with two places; an
+    /// empty code is generated later (`QA1`, `QA2`...).
     pub fn normalized(self) -> Result<Self, QualityError> {
         let question = php::trim(&self.question).to_string();
         if question.is_empty() {
@@ -188,17 +188,17 @@ impl QuestionInput {
     }
 }
 
-/// Próximo código `QA<n>` (`QualityQuestion::generateNextCustomId`, sem diferenciar maiúsculas).
+/// Next `QA<n>` code (`QualityQuestion::generateNextCustomId`, case-insensitive).
 pub fn next_question_id<'a>(existing: impl IntoIterator<Item = &'a str>) -> String {
     crate::extraction::next_code("QA", existing, true)
 }
 
-/// As notas da maior para a menor, como a web as lista (empates na ordem de criação).
+/// The scores from highest to lowest, as the web lists them (ties in creation order).
 pub fn sort_options(options: &mut [QualityOption]) {
     options.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(Ordering::Equal));
 }
 
-/// A chave da questão no JSON: o código, ou `Q` + o uuid numa questão sem código.
+/// The question's key in the JSON: the code, or `Q` + the uuid in a question without a code.
 pub fn key_for(question: &QualityQuestion) -> String {
     let id = php::trim(&question.custom_id);
     if id.is_empty() {
@@ -208,7 +208,7 @@ pub fn key_for(question: &QualityQuestion) -> String {
     }
 }
 
-/// A maior nota possível da questão.
+/// The highest possible score of the question.
 pub fn max_score(question: &QualityQuestion) -> f64 {
     question
         .options
@@ -218,7 +218,7 @@ pub fn max_score(question: &QualityQuestion) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Uma nota sem zeros à direita (1, 0.5, 2.25), como `formatScore`.
+/// A score without trailing zeros (1, 0.5, 2.25), like `formatScore`.
 pub fn format_score(score: f64) -> String {
     let text = format!("{:.2}", round_score(score));
     let text = text.trim_end_matches('0').trim_end_matches('.');
@@ -229,8 +229,8 @@ pub fn format_score(score: f64) -> String {
     }
 }
 
-/// O que entra no lugar de `[[qualityquestions]]` (`questionsText`): cada questão com as notas,
-/// o JSON a responder e as instruções.
+/// What replaces `[[qualityquestions]]` (`questionsText`): each question with its scores, the JSON
+/// to answer, and the instructions.
 pub fn questions_text(questions: &[QualityQuestion]) -> String {
     let mut lines = vec!["Quality assessment questions:".to_string()];
     let mut template = Map::new();
@@ -275,7 +275,7 @@ pub fn questions_text(questions: &[QualityQuestion]) -> String {
     )
 }
 
-/// O prompt da avaliação, na ordem da web (`QualityAssessmentAi::prompt`).
+/// The assessment prompt, in the web's order (`QualityAssessmentAi::prompt`).
 pub fn build_prompt(
     template: &str,
     custom_id: &str,
@@ -291,7 +291,7 @@ pub fn build_prompt(
     str_ireplace(&prompt, "[[fullstudy]]", full_text)
 }
 
-/// A nota da questão igual ao valor (número ou texto numérico, com vírgula ou ponto).
+/// The question's score equal to the value (number or numeric text, with a comma or a point).
 pub fn match_score(value: &Value, question: &QualityQuestion) -> Option<f64> {
     let number = match value {
         Value::String(s) => php::numeric_str(&php::trim(s).replace(',', ".")),
@@ -305,7 +305,7 @@ pub fn match_score(value: &Value, question: &QualityQuestion) -> Option<f64> {
         .map(|o| o.score)
 }
 
-/// A nota e a justificativa de uma questão.
+/// The score and the justification of a question.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScoreAnswer {
@@ -313,8 +313,9 @@ pub struct ScoreAnswer {
     pub justification: Option<String>,
 }
 
-/// As notas por questão (uuid → nota), das questões que a resposta traz (`scoresFromOutput`).
-/// Uma nota que não é das opções fica vazia, e o valor dado vai para a justificativa.
+/// The scores by question (uuid → score), for the questions present in the response
+/// (`scoresFromOutput`). A score that is not one of the options is left empty, and the given value
+/// goes into the justification.
 pub fn scores_from_output(
     output: &Map<String, Value>,
     questions: &[QualityQuestion],
@@ -361,7 +362,7 @@ pub fn scores_from_output(
     out
 }
 
-/// Os trechos por questão (uuid → trechos).
+/// The passages by question (uuid → passages).
 pub fn question_evidence(
     output: &Map<String, Value>,
     questions: &[QualityQuestion],

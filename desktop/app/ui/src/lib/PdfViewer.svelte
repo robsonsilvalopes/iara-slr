@@ -4,7 +4,7 @@
   import { api } from "./api";
   import { errorText, t } from "../i18n/index.svelte";
 
-  /** O pdf.js é grande: só é baixado quando a aba PDF abre pela primeira vez. */
+  /** pdf.js is large: it is only loaded when the PDF tab opens for the first time. */
   let library: Promise<typeof import("pdfjs-dist")> | null = null;
   function pdfjs() {
     library ??= import("pdfjs-dist").then((m) => {
@@ -15,7 +15,7 @@
   }
 
   interface Props {
-    /** Estudo cujo PDF é mostrado. */
+    /** Study whose PDF is shown. */
     study: string;
   }
 
@@ -25,12 +25,13 @@
   let pages = $state(0);
   let loading = $state(true);
   let error = $state<string | null>(null);
-  /** 1 = largura do painel. */
+  /** 1 = panel width. */
   let zoom = $state(1);
   let width = $state(0);
   let container: HTMLDivElement;
 
-  // Abre o PDF do estudo (os bytes vêm do backend; nada de scripts ou formulários do PDF).
+  // Opens the study's PDF (the bytes come from the backend; none of the PDF's scripts or forms
+  // run).
   $effect(() => {
     const uuid = study;
     let cancelled = false;
@@ -63,7 +64,7 @@
     };
   });
 
-  /** Desenha a página quando ela entra na tela (e de novo ao mudar a largura ou o zoom). */
+  /** Draws the page when it enters the screen (and again when the width or zoom changes). */
   function page(canvas: HTMLCanvasElement, args: { n: number; width: number; zoom: number; doc: PDFDocumentProxy }) {
     let current = args;
     let drawn = "";
@@ -88,12 +89,13 @@
         task = render;
         await render.promise;
       } catch (err) {
-        // Uma renderização cancelada (rolagem ou zoom) não é erro.
+        // A canceled rendering (scroll or zoom) is not an error.
         if ((err as { name?: string })?.name !== "RenderingCancelledException") drawn = "";
       }
     }
 
-    // Antes de desenhar, a página ocupa o tamanho aproximado (A4) para a rolagem não pular.
+    // Before being drawn, the page takes the approximate size (A4) so that the scroll does not
+    // jump.
     const placeholder = () => {
       if (drawn) return;
       const w = Math.max(0, (current.width - 24) * current.zoom);

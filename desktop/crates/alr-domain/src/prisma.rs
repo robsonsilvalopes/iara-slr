@@ -1,8 +1,10 @@
-//! PRISMA 2020: o diagrama de fluxo (revisões novas, só bases e registros) calculado das decisões
-//! de cada fase, com ajustes manuais, desenhado em SVG como `app/Services/PrismaFlow.php`; e o
-//! checklist de 42 itens com o que o projeto já registrou (`PrismaChecklist.php`).
+//! PRISMA 2020: the flow diagram (new reviews, databases and registers only) computed from the
+//! decisions of each phase, with manual adjustments, drawn in SVG like
+//! `app/Services/PrismaFlow.php`; and the 42-item checklist with what the project already recorded
+//! (`PrismaChecklist.php`).
 //!
-//! O texto do diagrama e do checklist fica em inglês, como na web: é o que vai para o manuscrito.
+//! The text of the diagram and the checklist is the same as on the web: it is what goes into the
+//! manuscript.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
@@ -13,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::php;
 
-/// Números que se podem ajustar, na ordem do formulário, com o rótulo da web.
+/// Numbers that can be adjusted, in the form's order, with the web's label.
 pub const ADJUSTABLE: &[(&str, &str)] = &[
     ("registers", "Records identified from registers"),
     ("duplicates", "Duplicate records removed"),
@@ -32,15 +34,15 @@ pub const ADJUSTABLE: &[(&str, &str)] = &[
     ("reports_included", "Reports of included studies"),
 ];
 
-/// Maior número aceito num ajuste (`max:100000000` na web).
+/// Highest number accepted in an adjustment (`max:100000000` on the web).
 pub const MAX_ADJUSTMENT: i64 = 100_000_000;
 pub const REASONS_TEXT_MAX: usize = 5000;
 
-/// Um estudo como o fluxo o vê.
+/// A study as the flow sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FlowStudy {
     pub uuid: String,
-    /// A base da string de busca, senão a origem do estudo.
+    /// The search string's database, otherwise the study's source.
     pub database: Option<String>,
     pub duplicates: Option<bool>,
     pub initial: Option<bool>,
@@ -48,7 +50,7 @@ pub struct FlowStudy {
     pub has_pdf: bool,
 }
 
-/// Um critério de exclusão marcado na seleção final de um estudo.
+/// An exclusion criterion marked in the final selection of a study.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinalExclusion {
     pub study_uuid: String,
@@ -69,23 +71,23 @@ pub struct Reason {
     pub count: i64,
 }
 
-/// Avisos sobre o que o fluxo ainda não decide; a interface monta o texto.
+/// Warnings about what the flow has not decided yet; the interface builds the text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FlowWarning {
-    /// Sem passar pela remoção de duplicados: contam como triados.
+    /// Not yet through the duplicate removal: they count as screened.
     Undeduplicated { count: i64 },
-    /// Triados sem decisão na seleção inicial.
+    /// Screened without a decision in the initial selection.
     ScreeningPending { count: i64 },
-    /// Com PDF e sem decisão na seleção final.
+    /// With a PDF and without a decision in the final selection.
     AssessmentPending { count: i64 },
-    /// Incluídos na inicial sem PDF nem decisão final: "não recuperados".
+    /// Included in the initial selection without a PDF or a final decision: "not retrieved".
     NotRetrieved { count: i64 },
-    /// Relatórios com mais de um motivo de exclusão.
+    /// Reports with more than one exclusion reason.
     MultipleReasons,
 }
 
-/// Os números do diagrama, com as chaves da web.
+/// The diagram's numbers, with the web's keys.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowNumbers {
     pub registers: i64,
@@ -140,24 +142,24 @@ impl FlowNumbers {
     }
 }
 
-/// O fluxo calculado e, depois de `resolve`, com os ajustes.
+/// The computed flow and, after `resolve`, with the adjustments.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flow {
     pub databases: Vec<Database>,
     pub identified: i64,
     pub numbers: FlowNumbers,
-    /// Os números calculados, antes dos ajustes.
+    /// The computed numbers, before the adjustments.
     pub computed: FlowNumbers,
-    /// Chaves ajustadas para um valor diferente do calculado.
+    /// Keys adjusted to a value different from the computed one.
     pub adjusted: Vec<String>,
     pub reasons: Vec<Reason>,
     pub reasons_text: String,
     pub warnings: Vec<FlowWarning>,
 }
 
-/// Os ajustes guardados em `project.prisma_flow`, no formato da web:
-/// `{"numbers": {"duplicates": 12}, "reasons_text": "..."}`.
+/// The adjustments stored in `project.prisma_flow`, in the web's format: `{"numbers":
+/// {"duplicates": 12}, "reasons_text": "..."}`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowAdjustments {
     #[serde(default)]
@@ -167,7 +169,7 @@ pub struct FlowAdjustments {
 }
 
 impl FlowAdjustments {
-    /// Lê o JSON gravado; o que não se entende é ignorado.
+    /// Reads the stored JSON; whatever is not understood is ignored.
     pub fn from_value(value: Option<&Value>) -> Self {
         let Some(value) = value else {
             return Self::default();
@@ -193,7 +195,7 @@ impl FlowAdjustments {
         out
     }
 
-    /// Só as chaves conhecidas, entre 0 e o máximo, e o texto aparado (`saveFlow`).
+    /// Only the known keys, between 0 and the maximum, and the trimmed text (`saveFlow`).
     pub fn sanitized(self) -> Result<Self, PrismaError> {
         let mut numbers = BTreeMap::new();
         for (key, value) in self.numbers {
@@ -228,10 +230,10 @@ pub enum PrismaError {
     ReasonsTooLong,
 }
 
-/// Os números do fluxo calculados dos estudos (`PrismaFlow::compute`). `exclusions` são os
-/// critérios de exclusão marcados na seleção final.
+/// The flow numbers computed from the studies (`PrismaFlow::compute`). `exclusions` are the
+/// exclusion criteria marked in the final selection.
 pub fn compute(studies: &[FlowStudy], exclusions: &[FinalExclusion]) -> Flow {
-    // Registros por base, em ordem decrescente; empates na ordem em que aparecem.
+    // Records per database, in descending order; ties in order of appearance.
     let mut databases: Vec<Database> = Vec::new();
     for s in studies {
         let name = s
@@ -276,7 +278,7 @@ pub fn compute(studies: &[FlowStudy], exclusions: &[FinalExclusion]) -> Flow {
         reports_included: included,
     };
 
-    // Motivos de exclusão dos relatórios: os critérios marcados na seleção final.
+    // Exclusion reasons of the reports: the criteria marked in the final selection.
     let excluded: HashSet<&str> = studies
         .iter()
         .filter(|s| assessed_excluded(s))
@@ -366,8 +368,8 @@ pub fn compute(studies: &[FlowStudy], exclusions: &[FinalExclusion]) -> Flow {
     }
 }
 
-/// O fluxo calculado com os ajustes do projeto (`PrismaFlow::resolve`): os totais derivados
-/// acompanham os números ajustados, a não ser que também tenham sido ajustados.
+/// The computed flow with the project's adjustments (`PrismaFlow::resolve`): derived totals follow
+/// the adjusted numbers, unless they were adjusted too.
 pub fn resolve(mut flow: Flow, adjustments: &FlowAdjustments) -> Flow {
     flow.computed = flow.numbers;
     flow.adjusted.clear();
@@ -406,7 +408,7 @@ static REASON_LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?is)^(.*?)\s*(?:\(\s*n\s*=\s*(\d+)\s*\)|[:;=-]\s*(\d+))\s*$").unwrap()
 });
 
-/// Motivos digitados um por linha como "Motivo: 12" (ou "Motivo (n = 12)").
+/// Reasons typed one per line as "Reason: 12" (or "Reason (n = 12)").
 pub fn parse_reasons(text: &str) -> Vec<Reason> {
     let mut reasons = Vec::new();
     for line in text.split("\r\n").flat_map(|l| l.split(['\n', '\r'])) {
@@ -474,7 +476,7 @@ struct Row {
     right: Option<Vec<String>>,
 }
 
-/// O diagrama como documento SVG (fundo branco, leiaute do PRISMA 2020).
+/// The diagram as an SVG document (white background, PRISMA 2020 layout).
 pub fn svg(flow: &Flow, title: &str) -> String {
     let n = &flow.numbers;
     let f = |v: i64| thousands(v);
@@ -621,7 +623,7 @@ pub fn svg(flow: &Flow, title: &str) -> String {
         out.push(format!(
             r##"<rect x="14" y="{top}" width="44" height="{h}" rx="6" fill="#a8c6e8" stroke="#5b87b8"/>"##
         ));
-        // `%d` do PHP trunca a metade.
+        // PHP's `%d` truncates the half.
         let cy = (*top as f64 + h as f64 / 2.0) as i64;
         out.push(format!(
             r##"<g transform="translate(36 {cy}) rotate(-90)"><text x="0" y="5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1f2d3d">{}</text></g>"##,
@@ -654,7 +656,7 @@ pub fn svg(flow: &Flow, title: &str) -> String {
     )
 }
 
-/// Quebra cada linha na largura da caixa, mantendo o recuo das linhas recuadas.
+/// Wraps each line to the width of the box, keeping the indentation of indented lines.
 fn wrap_lines(lines: &[String]) -> Vec<Line> {
     let max = ((BOX_W - 2 * PAD) as f64 / (FONT as f64 * 0.52)).floor() as usize;
     let mut wrapped = Vec::new();
@@ -677,7 +679,7 @@ fn wrap_lines(lines: &[String]) -> Vec<Line> {
     wrapped
 }
 
-/// Quebra por caracteres (não bytes), partindo palavras maiores que a largura.
+/// Wraps by characters (not bytes), splitting words longer than the width.
 fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut current = String::new();
@@ -728,7 +730,7 @@ fn draw_box(x: i64, y: i64, w: i64, h: i64, lines: &[Line]) -> String {
     svg
 }
 
-/// Seta com a ponta desenhada como triângulo (nem toda ferramenta de SVG desenha marcadores).
+/// Arrow with its head drawn as a triangle (not every SVG tool draws markers).
 fn arrow(x1: f64, y1: f64, x2: f64, y2: f64) -> String {
     let angle = (y2 - y1).atan2(x2 - x1);
     let len = 10.0;
@@ -760,7 +762,7 @@ fn arrow(x1: f64, y1: f64, x2: f64, y2: f64) -> String {
     )
 }
 
-/// `sprintf('%.1f')` do PHP (metade para longe do zero).
+/// PHP's `sprintf('%.1f')` (half away from zero).
 fn f1(v: f64) -> String {
     let s = format!("{:.1}", (v * 10.0).round() / 10.0);
     if s == "-0.0" {
@@ -798,7 +800,7 @@ fn esc(text: &str) -> String {
 
 // ---------------------------------------------------------------------------- Checklist
 
-/// Estado de um item: relatado, não se aplica, ainda não relatado.
+/// State of an item: reported, not applicable, not reported yet.
 pub const STATUSES: &[(&str, &str)] = &[
     ("reported", "Reported"),
     ("not_applicable", "Not applicable"),
@@ -808,7 +810,7 @@ pub const STATUSES: &[(&str, &str)] = &[
 pub const LOCATION_MAX: usize = 500;
 pub const NOTES_MAX: usize = 5000;
 
-/// `[id, seção, tópico, texto]` (Page MJ, et al. BMJ 2021;372:n71, CC BY 4.0).
+/// `[id, section, topic, text]` (Page MJ, et al. BMJ 2021;372:n71, CC BY 4.0).
 pub const ITEMS: &[(&str, &str, &str, &str)] = &[
     ("1", "TITLE", "Title", "Identify the report as a systematic review."),
     ("2", "ABSTRACT", "Abstract", "See the PRISMA 2020 for Abstracts checklist."),
@@ -856,7 +858,7 @@ pub const ITEMS: &[(&str, &str, &str, &str)] = &[
 
 pub const CITATION: &str = "From: Page MJ, McKenzie JE, Bossuyt PM, et al. The PRISMA 2020 statement: an updated guideline for reporting systematic reviews. BMJ 2021;372:n71. doi: 10.1136/bmj.n71. Licensed under CC BY 4.0.";
 
-/// A resposta de um item, como em `project.prisma_checklist` (`{"4": {"status": ..}}`).
+/// The answer to an item, as in `project.prisma_checklist` (`{"4": {"status": ..}}`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     #[serde(default)]
@@ -878,11 +880,11 @@ pub struct ChecklistRow {
     pub status: String,
     pub location: String,
     pub notes: String,
-    /// O que o projeto registrou para o item ("Recorded in the tool").
+    /// What the project recorded for the item ("Recorded in the tool").
     pub suggestion: Option<String>,
 }
 
-/// Lê as respostas gravadas; o que não se entende é ignorado.
+/// Reads the stored answers; whatever is not understood is ignored.
 pub fn answers_from(value: Option<&Value>) -> HashMap<String, Answer> {
     value
         .and_then(Value::as_object)
@@ -911,7 +913,7 @@ pub fn answers_from(value: Option<&Value>) -> HashMap<String, Answer> {
         .unwrap_or_default()
 }
 
-/// Os itens com as respostas e as sugestões.
+/// The items with the answers and the suggestions.
 pub fn rows(
     answers: &HashMap<String, Answer>,
     suggestions: &HashMap<&'static str, String>,
@@ -938,7 +940,7 @@ pub fn rows(
         .collect()
 }
 
-/// Só os itens e campos conhecidos, aparados e no tamanho máximo (`sanitize`).
+/// Only the known items and fields, trimmed and within the maximum size (`sanitize`).
 pub fn sanitize(input: &HashMap<String, Answer>) -> BTreeMap<String, Answer> {
     let mut clean = BTreeMap::new();
     for (id, _, _, _) in ITEMS {
@@ -967,7 +969,7 @@ pub fn sanitize(input: &HashMap<String, Answer>) -> BTreeMap<String, Answer> {
     clean
 }
 
-/// Itens respondidos (relatado ou não se aplica): a etapa fica feita com todos.
+/// Answered items (reported or not applicable): the step is done when all are.
 pub fn answered(answers: &HashMap<String, Answer>) -> usize {
     ITEMS
         .iter()
@@ -979,7 +981,7 @@ pub fn answered(answers: &HashMap<String, Answer>) -> usize {
         .count()
 }
 
-/// Uma triagem, extração ou avaliação, para descrever quem decidiu.
+/// A screening, extraction, or assessment, to describe who decided.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunLine {
     pub name: String,
@@ -993,7 +995,7 @@ pub struct RunLine {
 }
 
 impl RunLine {
-    /// Quem fez: a pessoa, ou o modelo, o provedor e o template.
+    /// Who did it: the person, or the model, the provider, and the template.
     pub fn who(&self, with_temperature: bool) -> String {
         use crate::screening::ScreeningKind;
         if self.kind == ScreeningKind::Human {
@@ -1043,17 +1045,17 @@ impl RunLine {
     }
 }
 
-/// Uma fonte de busca: a base, se foi buscada pela API, os registros importados.
+/// A search source: the database, whether it was searched through the API, the imported records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceLine {
     pub database: String,
     pub api: bool,
-    /// (registros, data da última importação).
+    /// (records, date of the last import).
     pub imported: Option<(i64, String)>,
     pub string: String,
 }
 
-/// A avaliação de qualidade para o relatório e o checklist (`QualityReport::for`).
+/// The quality assessment for the report and the checklist (`QualityReport::for`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QualityReport {
@@ -1069,7 +1071,7 @@ pub struct QualityReportQuestion {
     pub custom_id: String,
     pub dimension: Option<String>,
     pub question: String,
-    /// (nota formatada, descrição).
+    /// (formatted score, description).
     pub options: Vec<(String, Option<String>)>,
 }
 
@@ -1092,20 +1094,20 @@ pub struct QualityReportRun {
 pub struct QualityReportStudy {
     pub custom_id: String,
     pub name: String,
-    /// Nota por questão, na ordem das questões.
+    /// Score per question, in the order of the questions.
     pub scores: Vec<Option<f64>>,
     pub assessed: bool,
     pub total: f64,
 }
 
-/// O que o projeto registrou, para as sugestões do checklist.
+/// What the project recorded, for the checklist suggestions.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChecklistContext {
     pub objective: Option<String>,
-    /// (código, texto).
+    /// (code, text).
     pub research_questions: Vec<(String, String)>,
     pub framework_text: String,
-    /// (rótulo, descrição) dos elementos preenchidos que se aplicam.
+    /// (label, description) of the filled-in elements that apply.
     pub framework_elements: Vec<(String, String)>,
     pub inclusion: Vec<(String, String)>,
     pub exclusion: Vec<(String, String)>,
@@ -1132,11 +1134,11 @@ fn rq_code(code: &str, i: usize) -> String {
     }
 }
 
-/// O que a ferramenta registrou para os itens que ela documenta (`suggestions`).
+/// What the tool recorded for the items it documents (`suggestions`).
 pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str, String> {
     let mut s = HashMap::new();
 
-    // 4. Objetivos
+    // 4. Objectives
     let mut lines = Vec::new();
     if let Some(o) = filled(&ctx.objective) {
         lines.push(format!("Objective: {o}"));
@@ -1151,7 +1153,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         s.insert("4", lines.join("\n"));
     }
 
-    // 5. Critérios de elegibilidade
+    // 5. Eligibility criteria
     let mut lines = Vec::new();
     let criterion = |kind: &str, code: &str, text: &str| {
         format!(
@@ -1186,7 +1188,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         s.insert("5", lines.join("\n"));
     }
 
-    // 6. Fontes, com as datas de importação; 7. Estratégia de busca
+    // 6. Sources, with the import dates; 7. Search strategy
     if !ctx.sources.is_empty() {
         let mut lines: Vec<String> = ctx
             .sources
@@ -1222,7 +1224,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         );
     }
 
-    // 8. Processo de seleção; 9. Coleta de dados
+    // 8. Selection process; 9. Data collection
     let mut selection: Vec<String> = ctx
         .initial_screenings
         .iter()
@@ -1246,7 +1248,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         s.insert("9", collection.join("\n"));
     }
 
-    // 10a. Itens de dados: as questões de pesquisa que a extração responde
+    // 10a. Data items: the research questions that the extraction answers
     if !ctx.research_questions.is_empty() && !ctx.extractions.is_empty() {
         let rqs: Vec<String> = ctx
             .research_questions
@@ -1263,7 +1265,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         );
     }
 
-    // 11 e 18: a avaliação de qualidade
+    // 11 and 18: the quality assessment
     if let Some(q) = ctx.quality.as_ref().filter(|q| !q.questions.is_empty()) {
         let max = crate::quality::format_score(q.max_total);
         let mut lines = vec![format!(
@@ -1348,7 +1350,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         }
     }
 
-    // 16a / 16b. Seleção dos estudos
+    // 16a / 16b. Study selection
     let n = &flow.numbers;
     let dbs: Vec<String> = flow
         .databases
@@ -1393,7 +1395,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
         );
     }
 
-    // 17. Características dos estudos
+    // 17. Study characteristics
     if n.included > 0 {
         s.insert(
             "17",
@@ -1406,7 +1408,7 @@ pub fn suggestions(ctx: &ChecklistContext, flow: &Flow) -> HashMap<&'static str,
     s
 }
 
-/// Uma nota, ou "-" sem nota.
+/// A score, or "-" without a score.
 pub fn score_text(score: Option<f64>) -> String {
     score.map_or_else(|| "-".into(), crate::quality::format_score)
 }
@@ -1490,7 +1492,7 @@ mod tests {
         assert_eq!(n.assessed, 3);
         assert_eq!(n.assessed_excluded, 2);
         assert_eq!(n.included, 1);
-        // Empate de contagem: ordem natural do código; "c" não tem motivo.
+        // Tie in the count: natural order of the code; "c" has no reason.
         assert_eq!(
             flow.reasons,
             vec![

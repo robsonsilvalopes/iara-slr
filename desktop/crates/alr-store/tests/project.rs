@@ -67,7 +67,7 @@ async fn reopens_with_the_same_data() {
     let uuid = store.info().await.unwrap().uuid;
     store
         .update_info(ProjectInfoUpdate {
-            objective: Some("Mapear o uso de LLMs na triagem".into()),
+            objective: Some("Map the use of LLMs in screening".into()),
             ..update("RSL")
         })
         .await
@@ -79,7 +79,7 @@ async fn reopens_with_the_same_data() {
     assert_eq!(info.uuid, uuid);
     assert_eq!(
         info.objective.as_deref(),
-        Some("Mapear o uso de LLMs na triagem")
+        Some("Map the use of LLMs in screening")
     );
 }
 
@@ -112,14 +112,14 @@ async fn outbox_records_only_changed_fields() {
         .await
         .unwrap();
 
-    // Sem mudança real: nada novo na outbox.
+    // No real change: nothing new in the outbox.
     let before = store.pending_changes().await.unwrap();
     store.update_info(update("  RSL  ")).await.unwrap();
     assert_eq!(store.pending_changes().await.unwrap(), before);
 
     store
         .update_info(ProjectInfoUpdate {
-            area: Some("Engenharia de Software".into()),
+            area: Some("Software Engineering".into()),
             quality_assessment: true,
             ..update("RSL")
         })
@@ -163,7 +163,7 @@ async fn reviewer_rename_is_recorded_on_open() {
     assert_eq!(last.op, OutboxOp::Update);
     assert_eq!(last.changed_fields["name"], "Revisora Ana");
 
-    // Abrir de novo com o mesmo nome não grava nada.
+    // Opening again with the same name writes nothing.
     let count = store.pending_changes().await.unwrap();
     store.close().await;
     let store = ProjectStore::open(&root, renamed).await.unwrap();

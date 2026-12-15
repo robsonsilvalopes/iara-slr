@@ -1,5 +1,6 @@
-//! Comandos das seleções inicial (Fase 4) e final (Fase 5): triagens humanas e por IA, decisões
-//! dos estudos, calibração por amostra, troca de triagens entre revisores e as planilhas.
+//! Commands for the initial (Phase 4) and final (Phase 5) selections: human and AI screenings,
+//! study decisions, sample calibration, exchange of screenings between reviewers, and the
+//! spreadsheets.
 
 use std::path::PathBuf;
 
@@ -28,8 +29,8 @@ fn io(e: impl std::fmt::Display) -> CommandError {
     CommandError::new("io", e.to_string())
 }
 
-/// Põe na fila os estudos de uma triagem por IA. Com `only_pending`, só os sem decisão; as
-/// tarefas que já terminaram voltam à fila. Devolve quantas entraram.
+/// Queues the studies of an AI screening. With `only_pending`, only those without a decision; tasks
+/// that already finished go back to the queue. Returns how many were queued.
 async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> CommandResult<u64> {
     let (targets, provider, phase) = {
         let guard = state.project.lock().await;
@@ -54,7 +55,7 @@ async fn enqueue(state: &AppState, screening: &str, only_pending: bool) -> Comma
     with_executor(state, async |e| Ok(e.requeue(&tasks).await?)).await
 }
 
-// ---------------------------------------------------------------- triagens
+// ---------------------------------------------------------------- screenings
 
 #[tauri::command]
 pub async fn list_screenings(
@@ -65,7 +66,7 @@ pub async fn list_screenings(
     Ok(store_of(&guard)?.screenings(phase).await?)
 }
 
-/// Cria a triagem; uma triagem por IA começa a rodar na hora, como na web.
+/// Creates the screening; an AI one starts running right away, as on the web.
 #[tauri::command]
 pub async fn add_screening(
     state: State<'_, AppState>,
@@ -110,7 +111,7 @@ pub async fn update_screening_date(
         .await?)
 }
 
-/// Apaga a triagem: as tarefas dela saem da fila primeiro.
+/// Deletes the screening: its tasks leave the queue first.
 #[tauri::command]
 pub async fn delete_screening(state: State<'_, AppState>, uuid: String) -> CommandResult<()> {
     with_executor(&state, async |e| {
@@ -123,7 +124,7 @@ pub async fn delete_screening(state: State<'_, AppState>, uuid: String) -> Comma
     Ok(store_of(&guard)?.delete_screening(&uuid).await?)
 }
 
-/// Roda a triagem por IA de novo: em todos os estudos ou só nos sem decisão.
+/// Runs the AI screening again: on every study or only on those without a decision.
 #[tauri::command]
 pub async fn process_screening(
     state: State<'_, AppState>,
@@ -157,7 +158,7 @@ pub async fn study_screenings(
     Ok(store_of(&guard)?.study_screenings(phase, &study).await?)
 }
 
-/// Os estudos de uma triagem com a decisão e os critérios dela (a tela da triagem).
+/// The studies of a screening with its decision and criteria (the screening's screen).
 #[tauri::command]
 pub async fn screening_studies(
     state: State<'_, AppState>,
@@ -179,7 +180,7 @@ pub async fn compare_screenings(
         .await?)
 }
 
-// ---------------------------------------------------------------- decisão do estudo
+// ---------------------------------------------------------------- study decision
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -277,7 +278,7 @@ pub async fn set_final_decision(
     final_detail(store, &uuid).await
 }
 
-// ---------------------------------------------------------------- calibração
+// ---------------------------------------------------------------- calibration
 
 #[tauri::command]
 pub async fn calibration_state(state: State<'_, AppState>) -> CommandResult<CalibrationState> {
@@ -335,7 +336,7 @@ pub async fn save_calibration_settings(
     Ok(store.calibration_state().await?)
 }
 
-/// Aplica a configuração ao resto e põe as execuções na fila.
+/// Applies the configuration to the rest and queues the runs.
 #[tauri::command]
 pub async fn apply_calibration(
     state: State<'_, AppState>,
@@ -366,7 +367,7 @@ pub async fn consolidate_calibration(
     Ok(store.calibration_state().await?)
 }
 
-// ---------------------------------------------------------------- arquivos
+// ---------------------------------------------------------------- files
 
 fn stamp() -> String {
     jiff::ZonedDateTime::now()
@@ -374,7 +375,7 @@ fn stamp() -> String {
         .to_string()
 }
 
-/// Caminho sugerido para um arquivo na pasta `exports/` do projeto.
+/// Suggested path for a file in the project's `exports/` folder.
 #[tauri::command]
 pub async fn screening_export_path(
     state: State<'_, AppState>,
@@ -403,8 +404,8 @@ pub async fn screening_export_path(
     Ok(store.root().join("exports").join(name))
 }
 
-/// Planilha de uma triagem (`downloadStudiesXls`): aba "Studies" e aba "Screening" com a
-/// configuração.
+/// Spreadsheet of a screening (`downloadStudiesXls`): "Studies" sheet and "Screening" sheet with
+/// the configuration.
 #[tauri::command]
 pub async fn export_screening_xlsx(
     state: State<'_, AppState>,
@@ -512,7 +513,7 @@ pub async fn export_screening_xlsx(
     Ok(count)
 }
 
-/// Planilha dos incluídos na seleção inicial, com a coluna "Decision source".
+/// Spreadsheet of the studies included in the initial selection, with the "Decision source" column.
 #[tauri::command]
 pub async fn export_initial_included(
     state: State<'_, AppState>,
@@ -554,7 +555,7 @@ pub async fn export_initial_included(
     Ok(count)
 }
 
-/// Planilha dos incluídos na seleção final (`downloadFinalIncluded`).
+/// Spreadsheet of the studies included in the final selection (`downloadFinalIncluded`).
 #[tauri::command]
 pub async fn export_final_included(
     state: State<'_, AppState>,
@@ -595,7 +596,7 @@ pub async fn export_final_included(
     Ok(count)
 }
 
-/// Grava o arquivo de troca da triagem (`.alr-screening.json`).
+/// Writes the screening's exchange file (`.alr-screening.json`).
 #[tauri::command]
 pub async fn export_screening_file(
     state: State<'_, AppState>,
@@ -612,7 +613,7 @@ pub async fn export_screening_file(
     Ok(count)
 }
 
-/// Importa a triagem de outro revisor.
+/// Imports another reviewer's screening.
 #[tauri::command]
 pub async fn import_screening_file(
     state: State<'_, AppState>,

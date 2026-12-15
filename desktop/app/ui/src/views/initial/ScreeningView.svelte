@@ -10,7 +10,7 @@
     screening: ScreeningSummary;
     inclusion: NumberedItem[];
     exclusion: NumberedItem[];
-    /** Sobe quando a fila grava respostas: a lista recarrega. */
+    /** Goes up when the queue saves answers: the list reloads. */
     version: number;
     onback: () => void;
     onchanged: () => void;

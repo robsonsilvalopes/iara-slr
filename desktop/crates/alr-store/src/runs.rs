@@ -1,7 +1,7 @@
-//! Execuções da extração de dados e da avaliação de qualidade (Fase 6): uma extração ou uma
-//! avaliação, humana ou por IA, sobre os estudos incluídos na seleção final (`Extraction` e
-//! `QualityAssessment` da web). As duas têm a mesma forma; mudam as tabelas, o tipo do template
-//! e o que se grava de cada resposta (valores dos campos ou notas das questões).
+//! Runs of the data extraction and the quality assessment (Phase 6): an extraction or an
+//! assessment, human or AI, over the studies included in the final selection (the web's
+//! `Extraction` and `QualityAssessment`). Both have the same shape; what changes are the tables,
+//! the template type, and what is stored from each response (field values or question scores).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ use sqlx::{Row, SqliteConnection, SqlitePool};
 use crate::entity::{self, Entity, Fields};
 use crate::{ProjectStore, StoreError};
 
-/// Extração de dados ou avaliação de qualidade.
+/// Data extraction or quality assessment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RunPhase {
@@ -31,7 +31,7 @@ impl RunPhase {
         }
     }
 
-    /// Tipo do template (`templates.type`).
+    /// Template type (`templates.type`).
     pub fn template_type(self) -> &'static str {
         self.as_str()
     }
@@ -50,7 +50,7 @@ impl RunPhase {
         }
     }
 
-    /// Coluna das linhas por estudo que aponta para a execução.
+    /// Column of the per-study rows that points to the run.
     pub(crate) fn run_column(self) -> &'static str {
         match self {
             RunPhase::Extraction => "extraction_uuid",
@@ -58,7 +58,7 @@ impl RunPhase {
         }
     }
 
-    /// Onde ficam as respostas humanas (valores dos campos ou notas).
+    /// Where the human answers are (field values or scores).
     pub(crate) fn answers_table(self) -> &'static str {
         match self {
             RunPhase::Extraction => "extraction_values",
@@ -88,10 +88,10 @@ impl RunPhase {
     }
 }
 
-/// Os estudos que a extração e a qualidade cobrem: os incluídos na seleção final.
+/// The studies that extraction and quality cover: those included in the final selection.
 pub(crate) const ELIGIBLE: &str = "s.deleted_at IS NULL AND s.final_status = 1";
 
-/// Uma extração ou avaliação.
+/// An extraction or assessment.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
@@ -114,9 +114,9 @@ pub struct Run {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunProgress {
-    /// Estudos incluídos na seleção final.
+    /// Studies included in the final selection.
     pub total: u32,
-    /// Feitos: por IA, com resposta gravada; por uma pessoa, com algum valor ou nota.
+    /// Done: by AI, with a stored response; by a person, with any value or score.
     pub done: u32,
     pub cost: f64,
     pub tokens: i64,
@@ -130,7 +130,7 @@ pub struct RunSummary {
     pub progress: RunProgress,
 }
 
-/// O que a IA gravou para um estudo numa execução.
+/// What the AI stored for a study in a run.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunReply {
@@ -138,7 +138,7 @@ pub struct RunReply {
     pub error: Option<String>,
     pub input_ai: Option<String>,
     pub output_ai: Option<String>,
-    /// Trechos por campo ou questão (uuid → trechos).
+    /// Passages by field or question (uuid → passages).
     pub evidence: BTreeMap<String, Vec<String>>,
     pub duration_ms: Option<i64>,
     pub input_tokens: Option<i64>,
@@ -147,7 +147,7 @@ pub struct RunReply {
     pub cost: Option<f64>,
 }
 
-/// Um estudo na lista de uma execução.
+/// A study in the list of a run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunStudy {
@@ -157,7 +157,7 @@ pub struct RunStudy {
     pub year: Option<i64>,
     pub has_pdf: bool,
     pub done: bool,
-    /// Na qualidade: a soma das notas do estudo.
+    /// For quality: the sum of the study's scores.
     pub total: Option<f64>,
 }
 
@@ -193,7 +193,7 @@ fn read_run(phase: RunPhase, row: &SqliteRow) -> Result<Run, StoreError> {
     })
 }
 
-/// A execução com esse uuid, de qualquer das duas fases.
+/// The run with that uuid, of either of the two phases.
 pub(crate) async fn get_run(conn: &mut SqliteConnection, uuid: &str) -> Result<Run, StoreError> {
     for phase in [RunPhase::Extraction, RunPhase::Quality] {
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -220,7 +220,7 @@ async fn list_runs(conn: &mut SqliteConnection, phase: RunPhase) -> Result<Vec<R
     rows.iter().map(|r| read_run(phase, r)).collect()
 }
 
-/// Subconsulta dos estudos feitos numa execução (`assessedStudyIds` da web).
+/// Subquery of the studies done in a run (the web's `assessedStudyIds`).
 fn done_clause(run: &Run) -> String {
     let p = run.phase;
     if run.kind.is_ai() {
@@ -272,7 +272,7 @@ async fn next_number(conn: &mut SqliteConnection, phase: RunPhase) -> Result<i64
     Ok(max.unwrap_or(0) + 1)
 }
 
-/// Uma execução nova: os dados do formulário e o nome do modelo em "Meus modelos".
+/// A new run: the form data and the model name in "My models".
 #[derive(Debug, Clone)]
 pub struct NewRun {
     pub input: ScreeningInput,
@@ -296,7 +296,7 @@ pub(crate) async fn row_uuid(
     .await?)
 }
 
-/// Cria ou altera a linha da execução para o estudo (`updateOrInsert` da web).
+/// Creates or updates the run's row for the study (the web's `updateOrInsert`).
 pub(crate) async fn upsert_row(
     conn: &mut SqliteConnection,
     phase: RunPhase,
@@ -321,7 +321,7 @@ pub(crate) async fn upsert_row(
     Ok(())
 }
 
-/// O erro gravado quando a IA não pôde ser chamada (`{"error": "..."}`).
+/// The error stored when the AI could not be called (`{"error": "..."}`).
 fn output_error(output: Option<&str>) -> Option<String> {
     let value: Value = serde_json::from_str(output?).ok()?;
     let object = value.as_object()?;
@@ -339,7 +339,7 @@ fn output_error(output: Option<&str>) -> Option<String> {
     }
 }
 
-/// O que a IA gravou para o estudo, ou o padrão se ainda não rodou.
+/// What the AI stored for the study, or the default if it has not run yet.
 pub(crate) async fn read_reply(
     conn: &mut SqliteConnection,
     phase: RunPhase,
@@ -378,7 +378,7 @@ pub(crate) async fn read_reply(
     })
 }
 
-/// O template da execução, para o prompt.
+/// The run's template, for the prompt.
 pub(crate) async fn run_template(
     conn: &mut SqliteConnection,
     run: &Run,
@@ -396,7 +396,7 @@ pub(crate) async fn run_template(
     )
 }
 
-/// O que a tarefa manda para a IA.
+/// What the task sends to the AI.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunWork {
     pub phase: RunPhase,
@@ -409,20 +409,20 @@ pub struct RunWork {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunPrepared {
     Ready(RunWork),
-    /// Sem texto completo: grava a linha vazia e o estudo fica pendente, como a web.
+    /// Without full text: stores the empty row and the study stays pending, like the web.
     NoFullText {
         reason: String,
     },
-    /// O PDF ainda está virando texto: a tarefa espera e tenta de novo.
+    /// The PDF is still being turned into text: the task waits and tries again.
     TextPending,
 }
 
-/// A resposta da IA a gravar.
+/// The AI's response to store.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RunOutcome {
     pub input_ai: Option<String>,
     pub output_ai: Option<String>,
-    /// O texto da resposta (a mensagem do modelo), de onde saem os valores ou as notas.
+    /// The response text (the model's message), from which the values or scores are taken.
     pub content: Option<String>,
     pub duration_ms: Option<i64>,
     pub input_tokens: Option<i64>,
@@ -433,7 +433,7 @@ pub struct RunOutcome {
 }
 
 impl RunOutcome {
-    /// A IA não pôde ser chamada: o prompt e `{"error": "..."}`, como a web grava.
+    /// The AI could not be called: the prompt and `{"error": "..."}`, as the web stores it.
     pub fn failure(prompt: Option<String>, message: &str) -> Self {
         Self {
             input_ai: prompt,
@@ -443,7 +443,7 @@ impl RunOutcome {
     }
 }
 
-/// Acesso ao banco para as tarefas de extração e de qualidade, fora dos comandos da interface.
+/// Database access for the extraction and quality tasks, outside the interface's commands.
 #[derive(Clone)]
 pub struct RunJobs {
     pub(crate) pool: SqlitePool,
@@ -452,7 +452,8 @@ pub struct RunJobs {
 }
 
 impl RunJobs {
-    /// Monta o prompt do estudo com o template, o framework e os campos ou questões atuais.
+    /// Builds the study's prompt with the template, the framework, and the current fields or
+    /// questions.
     pub async fn prepare(&self, run: &str, study: &str) -> Result<RunPrepared, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, run).await?;
@@ -503,7 +504,7 @@ impl RunJobs {
         }))
     }
 
-    /// O prompt que seria mandado, para gravar junto de um erro.
+    /// The prompt that would be sent, to store along with an error.
     pub async fn prompt(&self, run: &str, study: &str) -> Option<String> {
         match self.prepare(run, study).await {
             Ok(RunPrepared::Ready(work)) => Some(work.prompt),
@@ -511,7 +512,7 @@ impl RunJobs {
         }
     }
 
-    /// Grava a linha vazia de um estudo sem texto (custo 0, sem resposta).
+    /// Stores the empty row of a study without text (cost 0, no response).
     pub async fn save_no_text(&self, run: &str, study: &str) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = get_run(&mut tx, run).await?;
@@ -532,8 +533,8 @@ impl RunJobs {
         Ok(())
     }
 
-    /// Grava a resposta, os trechos e os valores ou notas que a IA deu. Devolve quantos campos
-    /// ou questões foram respondidos.
+    /// Stores the response, the passages, and the values or scores the AI gave. Returns how many
+    /// fields or questions were answered.
     pub async fn save(
         &self,
         run: &str,
@@ -541,7 +542,7 @@ impl RunJobs {
         outcome: &RunOutcome,
     ) -> Result<usize, StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        // A execução ou o estudo podem ter sido apagados enquanto a IA respondia.
+        // The run or the study may have been deleted while the AI was answering.
         let r = get_run(&mut tx, run).await?;
         crate::studies::get_study(&mut tx, study).await?;
         let output = alr_domain::extraction::parse_json(outcome.content.as_deref());
@@ -584,7 +585,7 @@ impl RunJobs {
         Ok(answered)
     }
 
-    /// Grava só o erro (a resposta da IA não chegou).
+    /// Stores only the error (the AI's response did not arrive).
     pub async fn save_failure(
         &self,
         run: &str,
@@ -631,8 +632,8 @@ impl ProjectStore {
         Ok(RunSummary { run, progress })
     }
 
-    /// Cria uma extração ou avaliação (`store` da web). Por IA, precisa de modelo e de um
-    /// template do tipo da fase; a qualidade precisa das questões, e a extração por IA, dos campos.
+    /// Creates an extraction or assessment (the web's `store`). An AI one needs a model and a
+    /// template of the phase's type; quality needs the questions, and an AI extraction, the fields.
     pub async fn add_run(&self, phase: RunPhase, new: NewRun) -> Result<Run, StoreError> {
         let mut input = new.input.normalized(None)?;
         input.reasoning_effort = None;
@@ -694,7 +695,7 @@ impl ProjectStore {
         Ok(run)
     }
 
-    /// Apaga a execução com as respostas, os valores e as notas dela.
+    /// Deletes the run with its responses, values, and scores.
     pub async fn delete_run(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -720,8 +721,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Estudos a mandar para a IA: todos os incluídos na seleção final ou só os sem resposta
-    /// (`pendingStudies` da web), em ordem natural do código.
+    /// Studies to send to the AI: all those included in the final selection or only those without
+    /// an answer (the web's `pendingStudies`), in natural order of the code.
     pub async fn run_targets(
         &self,
         uuid: &str,
@@ -752,7 +753,7 @@ impl ProjectStore {
             .await?)
     }
 
-    /// Os estudos incluídos na seleção final com o que a execução fez em cada um.
+    /// The studies included in the final selection with what the run did in each one.
     pub async fn run_studies(&self, uuid: &str) -> Result<Vec<RunStudy>, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, uuid).await?;
@@ -794,15 +795,15 @@ impl ProjectStore {
             .map_err(Into::into)
     }
 
-    /// O que a IA respondeu para o estudo nesta execução.
+    /// What the AI answered for the study in this run.
     pub async fn run_reply(&self, run: &str, study: &str) -> Result<RunReply, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, run).await?;
         read_reply(&mut conn, r.phase, run, study).await
     }
 
-    /// Execuções e estudos feitos para as etapas: extrações, avaliações e estudos da seleção
-    /// final com alguma nota de qualidade (`ProjectStatistics`).
+    /// Runs and studies done, for the steps: extractions, assessments, and final selection studies
+    /// with any quality score (`ProjectStatistics`).
     pub(crate) async fn appraisal_counts(
         &self,
     ) -> Result<(usize, usize, usize, usize), StoreError> {
@@ -843,7 +844,7 @@ impl ProjectStore {
     }
 }
 
-/// O nome do arquivo da planilha de uma execução (`extraction_data_<n>_<data>.xlsx`).
+/// The file name of a run's spreadsheet (`extraction_data_<n>_<date>.xlsx`).
 pub fn run_export_name(run: &Run) -> String {
     let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H%M%S");
     match run.phase {

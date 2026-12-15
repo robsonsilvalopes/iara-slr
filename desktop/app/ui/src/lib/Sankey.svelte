@@ -3,9 +3,9 @@
   import type { SankeyNumbers } from "./types";
 
   /**
-   * Fluxo dos estudos pelas fases (o Sankey da página do projeto na web): de cada fase, a faixa
-   * verde segue para a próxima e a vermelha termina nos excluídos. Cores fixas: o desenho também
-   * vai para a impressão e para o relatório em HTML.
+   * Flow of the studies through the phases (the Sankey of the web's project page): from each phase,
+   * the green band goes on to the next one and the red one ends in the excluded studies. Fixed
+   * colors: the drawing also goes to print and to the HTML report.
    */
   let { numbers }: { numbers: SankeyNumbers } = $props();
 
@@ -50,7 +50,7 @@
       const x = XS[i + 1] ?? 0;
       const main: Node = { x, y: PAD, h: size(c.main), color: GREEN, label: c.label, value: c.main };
       const out: Node = { x, y: PAD + main.h + GAP, h: size(c.out), color: RED, label: c.outLabel, value: c.out };
-      // O que ainda não tem decisão nesta fase.
+      // What has no decision yet in this phase.
       const rest = Math.max(source.value - c.main - c.out, 0);
       const pending: Node = { x, y: out.y + out.h + GAP, h: size(rest), color: GRAY, label: t("sankey.pending"), value: rest };
       const sx = source.x + NODE;
@@ -64,7 +64,7 @@
     return { nodes, bands };
   });
 
-  /** Faixa curva de altura `h` entre dois pontos. */
+  /** Curved band of height `h` between two points. */
   function band(sx: number, sy: number, tx: number, ty: number, h: number): string {
     if (h <= 0) return "";
     const mx = (sx + tx) / 2;

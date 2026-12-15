@@ -1,6 +1,7 @@
-//! Avaliação de qualidade (Fase 6, só com a fase ligada no projeto): as questões com as notas
-//! possíveis (`QualityQuestionController` da web), as notas por estudo em cada avaliação
-//! (`study_quality_scores`) e o que se grava da resposta da IA (`ProcessQualityAssessmentStudy`).
+//! Quality assessment (Phase 6, only with the phase on in the project): the questions with their
+//! possible scores (the web's `QualityQuestionController`), the scores per study in each assessment
+//! (`study_quality_scores`), and what is stored from the AI's response
+//! (`ProcessQualityAssessmentStudy`).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -28,7 +29,7 @@ pub(crate) async fn ensure_enabled(conn: &mut SqliteConnection) -> Result<(), St
     }
 }
 
-/// As questões em ordem natural do código, com as notas da maior para a menor.
+/// The questions in natural order of the code, with the scores from highest to lowest.
 pub(crate) async fn questions_for_ai(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<QualityQuestion>, StoreError> {
@@ -77,7 +78,7 @@ async fn upsert_score(
     Ok(())
 }
 
-/// Grava as notas da IA e devolve os trechos por questão e quantas questões ela respondeu.
+/// Stores the AI's scores and returns the passages by question and how many questions it answered.
 pub(crate) async fn save_ai_scores(
     conn: &mut SqliteConnection,
     run: &str,
@@ -96,28 +97,28 @@ pub(crate) async fn save_ai_scores(
     Ok((quality::question_evidence(output, &questions), scores.len()))
 }
 
-/// Uma questão como a interface mostra: com a nota máxima e as notas formatadas.
+/// A question as the interface shows it: with the maximum score and the formatted scores.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuestionView {
     #[serde(flatten)]
     pub question: QualityQuestion,
     pub max_score: f64,
-    /// O texto de cada nota, na ordem das opções ("1", "0.5").
+    /// The text of each score, in the order of the options ("1", "0.5").
     pub labels: Vec<String>,
 }
 
-/// Um estudo numa avaliação: as notas por questão e o que a IA respondeu.
+/// A study in an assessment: the scores by question and what the AI answered.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QualityDetail {
     pub study: alr_domain::studies::Study,
-    /// Nota e justificativa por uuid da questão.
+    /// Score and justification by uuid of the question.
     pub scores: HashMap<String, ScoreAnswer>,
     pub reply: RunReply,
 }
 
-/// Uma nota da avaliação humana.
+/// A score of the human assessment.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScoreInput {
@@ -126,7 +127,7 @@ pub struct ScoreInput {
     pub justification: Option<String>,
 }
 
-/// A planilha de uma avaliação: a aba das notas e a das questões.
+/// The spreadsheet of an assessment: the sheet of the scores and that of the questions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QualitySheet {
     pub headers: Vec<String>,
@@ -189,7 +190,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Cria uma questão com as notas; sem código, ganha o próximo `QA<n>`.
+    /// Creates a question with its scores; without a code, it gets the next `QA<n>`.
     pub async fn add_quality_question(&self, input: QuestionInput) -> Result<String, StoreError> {
         let input = input.normalized()?;
         let actor = &self.actor.uuid;
@@ -207,7 +208,8 @@ impl ProjectStore {
         Ok(uuid)
     }
 
-    /// Altera a questão; as notas são trocadas, e as já dadas aos estudos ficam como estão.
+    /// Updates the question; the scores are replaced, and those already given to studies stay as
+    /// they are.
     pub async fn update_quality_question(
         &self,
         uuid: &str,
@@ -238,7 +240,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Apaga a questão com as notas possíveis e as notas dadas a ela (cascata da web).
+    /// Deletes the question with its possible scores and the scores given to it (the web's
+    /// cascade).
     pub async fn delete_quality_question(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -304,8 +307,8 @@ impl ProjectStore {
         })
     }
 
-    /// Grava as notas que a pessoa deu (`saveScores`): cada nota precisa ser uma das opções da
-    /// questão; sem nota e sem justificativa, a linha sai. Devolve o total do estudo.
+    /// Saves the scores the person gave (`saveScores`): each score must be one of the question's
+    /// options; without a score and a justification, the row is removed. Returns the study's total.
     pub async fn save_quality_scores(
         &self,
         run: &str,
@@ -378,8 +381,9 @@ impl ProjectStore {
         Ok(total)
     }
 
-    /// A planilha da avaliação (`download` da web): uma linha por estudo com a nota de cada
-    /// questão, o total, o máximo e as justificativas; a aba "Questions" com as notas possíveis.
+    /// The assessment's spreadsheet (the web's `download`): one row per study with the score of
+    /// each question, the total, the maximum, and the justifications; the "Questions" sheet with
+    /// the possible scores.
     pub async fn quality_sheet(&self, run: &str) -> Result<QualitySheet, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, run).await?;
@@ -413,7 +417,7 @@ impl ProjectStore {
         .bind(run)
         .fetch_all(&mut *conn)
         .await?;
-        // Por estudo e questão: a nota e a justificativa.
+        // By study and question: the score and the justification.
         type Answer = (Option<f64>, Option<String>);
         let mut by: HashMap<String, HashMap<String, Answer>> = HashMap::new();
         for (s, q, score, j) in scores {

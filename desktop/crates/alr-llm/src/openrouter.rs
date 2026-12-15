@@ -1,4 +1,4 @@
-//! OpenRouter: catálogo (`GET /models`) e chat (`POST /chat/completions`).
+//! OpenRouter: catalog (`GET /models`) and chat (`POST /chat/completions`).
 
 use std::time::{Duration, Instant};
 
@@ -11,20 +11,20 @@ use crate::{
 };
 
 pub const OPENROUTER_URL: &str = "https://openrouter.ai/api/v1";
-/// O site do projeto e o nome do app, que o OpenRouter mostra nas estatísticas de uso.
+/// The project's site and the app's name, which OpenRouter shows in its usage statistics.
 const REFERER: &str = "https://github.com/robsonsilvalopes/AI_LitReview";
 const TITLE: &str = "AI LitReview Desktop";
-/// Temperatura quando a triagem não define uma (a mesma da web).
+/// Temperature when the screening does not set one (the same as the web's).
 pub(crate) const DEFAULT_TEMPERATURE: f64 = 0.7;
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
-/// Um modelo com raciocínio longo pode levar minutos (o job da web espera até 600 s).
+/// A model with long reasoning can take minutes (the web's job waits up to 600 s).
 const CHAT_TIMEOUT: Duration = Duration::from_secs(600);
-/// A lista pode vir em páginas (`links.next`); poucas, no máximo.
+/// The list may come in pages (`links.next`); a few, at most.
 const MAX_PAGES: usize = 10;
 const P: Provider = Provider::OpenRouter;
 
 impl LlmClient {
-    /// Os modelos do OpenRouter (lista pública, sem chave).
+    /// The OpenRouter models (public list, no key).
     pub async fn openrouter_models(&self) -> Result<Vec<CatalogModel>, LlmError> {
         let mut models = Vec::new();
         let mut url = Some(format!("{}/models", self.openrouter_url));
@@ -133,7 +133,7 @@ fn parse_chat(raw: &str, duration_ms: u64) -> Result<ChatResponse, LlmError> {
     let body: Value =
         serde_json::from_str(raw).map_err(|_| LlmError::Unreadable { provider: P })?;
     let choices = body.get("choices").and_then(Value::as_array);
-    // O OpenRouter às vezes responde 200 com um erro do provedor no corpo.
+    // OpenRouter sometimes responds 200 with a provider error in the body.
     if choices.is_none_or(|c| c.is_empty()) {
         if let Some(error) = body.get("error") {
             let status = as_u64(error.get("code"))
@@ -174,7 +174,7 @@ fn parse_chat(raw: &str, duration_ms: u64) -> Result<ChatResponse, LlmError> {
     })
 }
 
-/// O conteúdo pode vir como texto ou como lista de partes (`[{type: "text", text}]`).
+/// The content may come as text or as a list of parts (`[{type: "text", text}]`).
 fn content_text(content: &Value) -> Option<String> {
     match content {
         Value::String(s) => Some(s.clone()),
@@ -258,7 +258,7 @@ mod tests {
         let raw = r#"{"model":"openai/gpt-5-mini","choices":[{"message":{"content":"{\"status\": 1}"}}],
             "usage":{"prompt_tokens":120,"completion_tokens":30,"total_tokens":150,"cost":0.00042,
             "completion_tokens_details":{"reasoning_tokens":12}}}"#;
-        let r = parse_chat(raw, 900).expect("resposta");
+        let r = parse_chat(raw, 900).expect("response");
         assert_eq!(r.content.as_deref(), Some("{\"status\": 1}"));
         assert_eq!(
             (
@@ -319,7 +319,7 @@ mod tests {
         assert!((m.price_input.unwrap_or_default() - 3.0).abs() < 1e-9);
         assert!((m.price_output.unwrap_or_default() - 15.0).abs() < 1e-9);
         assert_eq!(m.effort.default, Some(ReasoningEffort::Medium));
-        assert!(catalog_model(&json!({"name": "sem id"})).is_none());
+        assert!(catalog_model(&json!({"name": "no id"})).is_none());
         assert_eq!(
             catalog_model(&json!({"id": "x/y"})).map(|m| m.name),
             Some("x/y".into())

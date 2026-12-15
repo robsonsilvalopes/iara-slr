@@ -11,14 +11,14 @@
   import ScreeningView from "./ScreeningView.svelte";
 
   interface Props {
-    /** Seleção inicial ou final (a final não tem amostra). */
+    /** Initial or final selection (the final one has no sample). */
     phase?: ScreeningPhase;
     screenings: ScreeningSummary[];
     groups: TaskGroup[];
     calibrationEnabled: boolean;
     inclusion: NumberedItem[];
     exclusion: NumberedItem[];
-    /** Sobe quando a fila grava respostas: a triagem aberta recarrega. */
+    /** Goes up when the queue saves answers: the open screening reloads. */
     version: number;
     onchanged: () => void;
   }
@@ -26,7 +26,7 @@
   let { phase = "initial", screenings, groups, calibrationEnabled, inclusion, exclusion, version, onchanged }: Props =
     $props();
 
-  /** Triagem aberta na tela dela, ou null (a lista). */
+  /** Screening open on its own screen, or null (the list). */
   let opened = $state<string | null>(null);
   const openScreening = $derived(screenings.find((s) => s.uuid === opened) ?? null);
 

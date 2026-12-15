@@ -1,8 +1,8 @@
-//! Busca de PDFs de acesso aberto para a seleção final (Fase 5) e o PDF do estudo para o leitor.
+//! Open-access PDF search for the final selection (Phase 5) and the study's PDF for the reader.
 //!
-//! Cada busca é um grupo de tarefas na fila do projeto, uma por estudo (`DownloadStudyPdf` da
-//! web). A janela da busca lê o andamento e o resultado de cada estudo dessas tarefas; a mais
-//! recente fica guardada até a próxima começar.
+//! Each search is a group of tasks in the project's queue, one per study (the web's
+//! `DownloadStudyPdf`). The search window reads the progress and the result of each study from
+//! those tasks; the most recent one is kept until the next one starts.
 
 use alr_jobs::{open_access_task, OPEN_ACCESS_KIND};
 use alr_store::{now_ms, OpenAccessCounts, ProjectStore, TaskCounts, TaskState};
@@ -19,7 +19,7 @@ fn store_of(guard: &Option<ProjectStore>) -> CommandResult<&ProjectStore> {
     guard.as_ref().ok_or_else(CommandError::no_project)
 }
 
-/// Um estudo da busca mais recente.
+/// A study of the most recent search.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchItem {
@@ -28,7 +28,7 @@ pub struct SearchItem {
     pub name: String,
     pub doi: Option<String>,
     pub state: TaskState,
-    /// `PdfSearchResult` da tarefa terminada.
+    /// `PdfSearchResult` of the finished task.
     pub result: Option<Value>,
     pub error: Option<String>,
 }
@@ -46,7 +46,7 @@ pub struct SearchProgress {
 #[serde(rename_all = "camelCase")]
 pub struct OpenAccessStatus {
     pub counts: OpenAccessCounts,
-    /// Fontes que uma busca agora consulta (dependem do e-mail e da chave do CORE).
+    /// Sources that a search would query now (they depend on the e-mail and the CORE key).
     pub sources: Vec<&'static str>,
     pub has_email: bool,
     pub has_core_key: bool,
@@ -116,8 +116,8 @@ pub async fn open_access_status(state: State<'_, AppState>) -> CommandResult<Ope
     })
 }
 
-/// Começa uma busca nos estudos da seleção final com DOI e sem PDF (`fetchOpenAccessPdfs`).
-/// Devolve quantos entraram na fila; a busca anterior, terminada, sai da lista.
+/// Starts a search for the final selection studies with a DOI and no PDF (`fetchOpenAccessPdfs`).
+/// Returns how many were queued; the previous search, if finished, leaves the list.
 #[tauri::command]
 pub async fn start_open_access_search(state: State<'_, AppState>) -> CommandResult<usize> {
     if let Some(group) = latest_group(&state).await? {
@@ -159,7 +159,7 @@ pub async fn start_open_access_search(state: State<'_, AppState>) -> CommandResu
     Ok(targets.len())
 }
 
-/// Para a busca: os estudos que ainda não foram procurados saem da fila.
+/// Stops the search: the studies not searched yet leave the queue.
 #[tauri::command]
 pub async fn cancel_open_access_search(state: State<'_, AppState>) -> CommandResult<u64> {
     let Some(group) = latest_group(&state).await? else {
@@ -171,7 +171,7 @@ pub async fn cancel_open_access_search(state: State<'_, AppState>) -> CommandRes
     .await
 }
 
-/// Os bytes do PDF do estudo, para o leitor (pdf.js) da seleção final.
+/// The bytes of the study's PDF, for the final selection reader (pdf.js).
 #[tauri::command]
 pub async fn study_pdf_bytes(state: State<'_, AppState>, uuid: String) -> CommandResult<Response> {
     let path = {

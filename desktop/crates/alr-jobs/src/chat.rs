@@ -1,6 +1,6 @@
-//! Tarefa de chat: manda um prompt já montado a um modelo e guarda a resposta (texto, tokens,
-//! custo). As triagens e extrações por IA das fases seguintes são tarefas deste tipo, com o
-//! prompt montado a partir do estudo.
+//! Chat task: sends an already built prompt to a model and stores the response (text, tokens,
+//! cost). The AI screenings and extractions of the following phases are tasks of this type, with
+//! the prompt built from the study.
 
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use crate::{BoxFuture, Failure, Runner};
 
 pub const CHAT_KIND: &str = "chat";
 
-/// O `payload` de uma tarefa de chat.
+/// The `payload` of a chat task.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatPayload {
@@ -23,7 +23,7 @@ pub struct ChatPayload {
     pub request: ChatRequest,
 }
 
-/// Uma tarefa de chat para a fila.
+/// A chat task for the queue.
 pub fn chat_task(group_uuid: &str, target: Option<&str>, payload: &ChatPayload) -> NewTask {
     NewTask {
         group_uuid: group_uuid.to_string(),
@@ -34,8 +34,8 @@ pub fn chat_task(group_uuid: &str, target: Option<&str>, payload: &ChatPayload) 
     }
 }
 
-/// Onde chamar cada provedor, lido na hora de executar (a chave ou o endereço do Ollama podem
-/// ter mudado desde que a tarefa entrou na fila).
+/// Where to call each provider, read when the task runs (the key or the Ollama address may have
+/// changed since the task entered the queue).
 pub type EndpointResolver = Arc<dyn Fn(Provider) -> Result<Endpoint, Failure> + Send + Sync>;
 
 pub struct ChatRunner {

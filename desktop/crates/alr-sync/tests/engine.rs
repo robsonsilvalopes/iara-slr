@@ -1,6 +1,6 @@
-//! O motor da sincronização contra um servidor simulado que segue o contrato: cada corpo de
-//! push é validado pelos JSON Schemas de `sync-api/`, e as respostas seguem as regras do README
-//! (fusão por campo, lápides, cursor, uploads em partes).
+//! The sync engine against a mock server that follows the contract: each push body is validated by
+//! the JSON Schemas of `sync-api/`, and the responses follow the README's rules (field-by-field
+//! merge, tombstones, cursor, chunked uploads).
 
 #![allow(clippy::unwrap_used)]
 
@@ -252,7 +252,7 @@ async fn fake_server() -> (MockServer, Arc<Mutex<Server>>) {
                 .collect();
             assert!(
                 errors.is_empty(),
-                "createProject fora do contrato: {errors:?}"
+                "createProject does not follow the contract: {errors:?}"
             );
             let mut s = s.lock().unwrap();
             let uuid = body["uuid"].as_str().unwrap();
@@ -323,11 +323,11 @@ async fn fake_server() -> (MockServer, Arc<Mutex<Server>>) {
             let body: Value = serde_json::from_slice(&req.body).unwrap();
             let errors: Vec<String> = push_schema
                 .iter_errors(&body)
-                .map(|e| format!("{e} em {}", e.instance_path()))
+                .map(|e| format!("{e} at {}", e.instance_path()))
                 .collect();
             assert!(
                 errors.is_empty(),
-                "push fora do contrato: {errors:?}\n{body:#}"
+                "push does not follow the contract: {errors:?}\n{body:#}"
             );
             ResponseTemplate::new(200).set_body_json(s.lock().unwrap().push(&body))
         })
@@ -389,7 +389,7 @@ async fn fake_server() -> (MockServer, Arc<Mutex<Server>>) {
                 .unwrap();
             let mut s = s.lock().unwrap();
             let (sha, size, data) = s.uploads.get_mut(&id).unwrap();
-            assert_eq!(start, data.len(), "parte fora de ordem");
+            assert_eq!(start, data.len(), "chunk out of order");
             data.extend_from_slice(&req.body);
             ResponseTemplate::new(200).set_body_json(json!({
                 "uploadId": id, "sha256": sha, "size": size, "received": data.len(),
@@ -488,7 +488,7 @@ async fn link_clone_edit_conflict_and_delete() {
     let (mock, state) = fake_server().await;
     let dir = tempfile::tempdir().unwrap();
 
-    // A (dona) cria o projeto e envia ao servidor.
+    // A (the owner) creates the project and sends it to the server.
     let mut a = ProjectStore::create(dir.path(), "RSL", actor(1, "Ana"))
         .await
         .unwrap();
@@ -497,12 +497,12 @@ async fn link_clone_edit_conflict_and_delete() {
         .unwrap();
     let files = tempfile::tempdir().unwrap();
     let pdf = files.path().join("s.pdf");
-    fs::write(&pdf, b"%PDF-1.4 conteudo do estudo").unwrap();
+    fs::write(&pdf, b"%PDF-1.4 study content").unwrap();
     let mut studies = Vec::new();
     for i in 1..=4 {
         studies.push(
             a.add_study(StudyInput {
-                name: format!("Estudo {i}"),
+                name: format!("Study {i}"),
                 year: Some(2020 + i64::from(i)),
                 ..Default::default()
             })
@@ -522,12 +522,13 @@ async fn link_clone_edit_conflict_and_delete() {
     assert_eq!(a.sync_state().await.unwrap().pending, 0);
     {
         let s = state.lock().unwrap();
-        assert!(s.pushes >= 3, "lotes de até 3 alterações");
+        assert!(s.pushes >= 3, "batches of up to 3 changes");
         assert_eq!(s.records.keys().filter(|(e, _)| e == "study").count(), 4);
         assert_eq!(s.files.len(), 1);
     }
 
-    // B (colaboradora) baixa o projeto: registros, PDF e o revisor dela ligado à conta.
+    // B (a collaborator) downloads the project: records, PDF, and their reviewer linked to the
+    // account.
     let other = tempfile::tempdir().unwrap();
     let cb = client(&mock, "0190f0c2-0000-7000-8000-0000000000c2");
     let summary = alr_sync::ProjectSummary {
@@ -570,22 +571,22 @@ async fn link_clone_edit_conflict_and_delete() {
         assert_eq!(bia["fields"]["name"], "Bia");
         assert!(
             bia["fields"]["user_uuid"].is_string(),
-            "revisora ligada à conta"
+            "reviewer linked to the account"
         );
     }
 
-    // As duas alteram a mesma pergunta: quem sincroniza depois recebe o conflito.
+    // Both change the same question: whoever syncs later gets the conflict.
     a.update_numbered(
         NumberedKind::ResearchQuestion,
         &question.uuid,
-        rq("Versão da Ana"),
+        rq("Ana's version"),
     )
     .await
     .unwrap();
     b.update_numbered(
         NumberedKind::ResearchQuestion,
         &question.uuid,
-        rq("Versão da Bia"),
+        rq("Bia's version"),
     )
     .await
     .unwrap();
@@ -594,8 +595,8 @@ async fn link_clone_edit_conflict_and_delete() {
     assert_eq!(report.conflicts, 1, "{report:?}");
     let conflicts = b.sync_conflicts().await.unwrap();
     assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].remote_value, json!("Versão da Ana"));
-    assert_eq!(conflicts[0].local_value, json!("Versão da Bia"));
+    assert_eq!(conflicts[0].remote_value, json!("Ana's version"));
+    assert_eq!(conflicts[0].local_value, json!("Bia's version"));
     b.resolve_conflict(conflicts[0].id, Resolution::Remote)
         .await
         .unwrap();
@@ -612,12 +613,12 @@ async fn link_clone_edit_conflict_and_delete() {
                 .await
                 .unwrap()
         ),
-        "Versão da Ana"
+        "Ana's version"
     );
     sync_project(&b, &cb, &quiet).await.unwrap();
     assert_eq!(b.sync_state().await.unwrap().pending, 0);
 
-    // A apaga um estudo; B recebe a lápide.
+    // A deletes a study; B receives the tombstone.
     a.delete_study(&studies[3].uuid).await.unwrap();
     sync_project(&a, &ca, &quiet).await.unwrap();
     sync_project(&b, &cb, &quiet).await.unwrap();

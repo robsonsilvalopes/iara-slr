@@ -1,7 +1,6 @@
-//! Frameworks de perguntas de pesquisa (PICO e variantes, PCC, SPIDER, PEO, personalizado),
-//! o texto da variável `[[pico]]` e os rascunhos de string de busca.
-//! Porta de `app/Services/QuestionFramework.php`: os textos que vão para prompts e strings
-//! ficam em inglês, iguais aos da web.
+//! Research question frameworks (PICO and variants, PCC, SPIDER, PEO, custom), the text of the
+//! `[[pico]]` variable, and the search string drafts. Port of `app/Services/QuestionFramework.php`:
+//! the texts that go into prompts and strings are identical to the web's.
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -13,9 +12,9 @@ pub struct FrameworkDef {
     pub key: &'static str,
     pub name: &'static str,
     pub typical_use: &'static str,
-    /// (chave, nome) dos elementos; vazio no personalizado.
+    /// (key, name) of the elements; empty for the custom one.
     pub elements: &'static [(&'static str, &'static str)],
-    /// Elementos que entram na busca por padrão.
+    /// Elements that go into the search by default.
     pub searched_by_default: &'static [&'static str],
 }
 
@@ -114,7 +113,7 @@ pub fn definition(key: &str) -> Option<&'static FrameworkDef> {
     FRAMEWORKS.iter().find(|f| f.key == key)
 }
 
-/// Um elemento do framework, como guardado em `question_framework_elements` (mesmo JSON da web).
+/// An element of the framework, as stored in `question_framework_elements` (same JSON as the web).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Element {
     pub key: String,
@@ -125,7 +124,7 @@ pub struct Element {
     pub search: bool,
 }
 
-/// Definição para a interface: elementos com a marcação "usar na busca" padrão.
+/// Definition for the interface: elements with the default "use in the search" flag.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DefinitionView {
@@ -162,7 +161,7 @@ pub fn definitions() -> Vec<DefinitionView> {
         .collect()
 }
 
-/// Valida e normaliza os elementos vindos da tela ou de um arquivo importado
+/// Validates and normalizes the elements coming from the screen or an imported file
 /// (`QuestionFramework::sanitize`).
 pub fn sanitize(framework: &str, elements: &[Value]) -> Vec<Element> {
     let def = definition(framework);
@@ -207,8 +206,8 @@ pub fn sanitize(framework: &str, elements: &[Value]) -> Vec<Element> {
     clean
 }
 
-/// Palavras-chave: uma lista, ou um texto com uma por linha ou separadas por `;` ou `,`.
-/// Sem repetições (ignorando maiúsculas), até 60 de até 200 caracteres.
+/// Keywords: a list, or a text with one per line or separated by `;` or `,`. Without repetitions
+/// (ignoring case), up to 60 of up to 200 characters.
 pub fn keywords(input: Option<&Value>) -> Vec<String> {
     let parts: Vec<String> = match input {
         Some(Value::Array(items)) => items.iter().filter_map(php::scalar_string).collect(),
@@ -235,7 +234,7 @@ pub fn keywords(input: Option<&Value>) -> Vec<String> {
     out
 }
 
-/// O framework do projeto: chave, elementos e o intervalo de datas da busca.
+/// The project's framework: key, elements, and the date range of the search.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectFramework {
@@ -254,7 +253,7 @@ impl ProjectFramework {
             .map(|d| d.name)
     }
 
-    /// Elementos com conteúdo (descrição, palavras-chave ou "não se aplica").
+    /// Elements with content (description, keywords, or "not applicable").
     pub fn filled_elements(&self) -> Vec<&Element> {
         if self.name().is_none() {
             return Vec::new();
@@ -267,7 +266,7 @@ impl ProjectFramework {
             .collect()
     }
 
-    /// Elementos sem descrição e sem "não se aplica" (a etapa ainda não está completa).
+    /// Elements without a description and without "not applicable" (the step is not complete yet).
     pub fn pending_elements(&self) -> usize {
         self.elements
             .iter()
@@ -275,7 +274,7 @@ impl ProjectFramework {
             .count()
     }
 
-    /// A variável `[[pico]]` dos templates.
+    /// The templates' `[[pico]]` variable.
     pub fn text(&self) -> String {
         let elements = self.filled_elements();
         let Some(name) = self.name() else {
@@ -306,7 +305,7 @@ impl ProjectFramework {
         lines.join("\n")
     }
 
-    /// O intervalo de datas, quando o projeto limita a busca e as duas datas são válidas.
+    /// The date range, when the project limits the search and both dates are valid.
     pub fn date_range(&self) -> Option<(Date, Date)> {
         if !self.date_limit {
             return None;
@@ -316,7 +315,7 @@ impl ProjectFramework {
         Some((from, to))
     }
 
-    /// Rascunhos de string de busca, um por sintaxe.
+    /// Search string drafts, one per syntax.
     pub fn search_drafts(&self) -> SearchDrafts {
         let mut blocks: Vec<&[String]> = Vec::new();
         let mut used = Vec::new();
@@ -366,7 +365,7 @@ impl ProjectFramework {
     }
 }
 
-/// O que a tela do framework envia ao salvar.
+/// What the framework screen sends on saving.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameworkInput {
@@ -396,8 +395,8 @@ pub enum FrameworkError {
 }
 
 impl FrameworkInput {
-    /// Valida como `QuestionFrameworkController::update`. As datas ficam guardadas mesmo com o
-    /// limite desligado, para voltarem quando ele for religado.
+    /// Validates like `QuestionFrameworkController::update`. The dates are kept even with the limit
+    /// off, so that they come back when it is turned on again.
     pub fn validated(self) -> Result<ProjectFramework, FrameworkError> {
         let framework = self
             .framework
@@ -449,7 +448,7 @@ impl FrameworkInput {
     }
 }
 
-/// `YYYY-MM-DD` válido.
+/// Valid `YYYY-MM-DD`.
 pub fn parse_date(s: &str) -> Option<Date> {
     let b = s.as_bytes();
     let shape = b.len() == 10
@@ -483,7 +482,7 @@ impl Syntax {
         Syntax::Openalex,
     ];
 
-    /// Base de API correspondente (`search_strings.api_source`), se houver.
+    /// Corresponding API database (`search_strings.api_source`), if any.
     pub fn api_source(self) -> Option<&'static str> {
         match self {
             Syntax::Generic => None,
@@ -499,9 +498,9 @@ impl Syntax {
 #[serde(rename_all = "camelCase")]
 pub struct SearchDrafts {
     pub drafts: Vec<Draft>,
-    /// Elementos cujas palavras-chave entraram.
+    /// Elements whose keywords were used.
     pub used: Vec<String>,
-    /// Elementos marcados para a busca, mas sem palavras-chave.
+    /// Elements marked for the search but without keywords.
     pub skipped: Vec<String>,
     pub date_range: Option<DateRange>,
 }
@@ -520,11 +519,11 @@ pub struct DateRange {
     pub to: String,
 }
 
-/// Como o intervalo de datas foi aplicado em cada sintaxe (a interface traduz).
+/// How the date range was applied in each syntax (the interface translates it).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DateNote {
-    /// `PUBYEAR` na string; `whole_years` falso avisa que dia e mês não se aplicam.
+    /// `PUBYEAR` in the string; a false `whole_years` warns that day and month do not apply.
     #[serde(rename_all = "camelCase")]
     ScopusYears {
         years: String,
@@ -586,7 +585,7 @@ fn date_limit(syntax: Syntax, from: Date, to: Date) -> (Option<String>, DateNote
     }
 }
 
-/// Palavra-chave escrita entre parênteses: uma expressão booleana mantida como está.
+/// Keyword written in parentheses: a boolean expression kept as it is.
 pub fn is_expression(keyword: &str) -> bool {
     keyword.starts_with('(') && keyword.ends_with(')')
 }
@@ -599,9 +598,8 @@ fn quote(term: &str) -> String {
     }
 }
 
-/// PubMed marca cada termo, também dentro de expressões:
-/// `("heart failure" OR HF)` vira `("heart failure"[tiab] OR HF[tiab])`.
-/// Equivale a `preg_replace_callback('/"[^"]*"|[^\s()"]+/', ...)`.
+/// PubMed tags each term, inside expressions too: `("heart failure" OR HF)` becomes `("heart
+/// failure"[tiab] OR HF[tiab])`. Equivalent to `preg_replace_callback('/"[^"]*"|[^\s()"]+/', ...)`.
 fn tag_terms(expression: &str) -> String {
     let chars: Vec<char> = expression.chars().collect();
     let mut out = String::with_capacity(expression.len() + 16);
@@ -681,7 +679,7 @@ mod tests {
         };
         let ok = input(false, Some("2020-01-01"), None)
             .validated()
-            .expect("válido");
+            .expect("valid");
         assert_eq!(
             ok.date_from.as_deref(),
             Some("2020-01-01"),
@@ -705,7 +703,7 @@ mod tests {
             ..input(false, None, None)
         }
         .validated()
-        .expect("sem framework");
+        .expect("without a framework");
         assert!(none.framework.is_none() && none.elements.is_empty());
         assert_eq!(
             FrameworkInput {

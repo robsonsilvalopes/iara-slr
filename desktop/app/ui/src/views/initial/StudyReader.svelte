@@ -13,7 +13,7 @@
 
   interface Props {
     screening: Screening;
-    /** Os estudos na ordem da lista quando a leitura abriu (anterior / próximo). */
+    /** The studies in the order of the list when the reader opened (previous / next). */
     order: string[];
     start: string;
     inclusion: NumberedItem[];
@@ -57,7 +57,7 @@
       study = detail.study;
       result = results.find((r) => r.screening.uuid === screening.uuid) ?? null;
       if (changed) {
-        // Na seleção final lê-se o artigo; na inicial, o resumo.
+        // In the final selection the article is read; in the initial one, the abstract.
         if (!detail.study.pdfPath) reader = "abstract";
         else if (isFinal && reader === "abstract") reader = detail.study.mdPath ? "article" : "pdf";
       }

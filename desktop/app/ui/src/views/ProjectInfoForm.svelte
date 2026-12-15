@@ -21,7 +21,7 @@
     };
   }
 
-  // Cópia editável. Project.svelte recria este componente quando outro projeto é aberto.
+  // Editable copy. Project.svelte recreates this component when another project is opened.
   let form = $state(untrack(() => formFrom(project)));
   let busy = $state(false);
   let error = $state<string | null>(null);

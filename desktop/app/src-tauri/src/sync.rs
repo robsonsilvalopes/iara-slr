@@ -1,5 +1,5 @@
-//! Sincronização com a versão web (Fase 8): servidores e contas (Configurações → Servidor web),
-//! vínculo do projeto, sincronizar agora/automática, conflitos e histórico.
+//! Sync with the web version (Phase 8): servers and accounts (Settings → Web server), project link,
+//! sync now/automatic, conflicts, and history.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,10 +23,10 @@ use crate::state::AppState;
 pub const SYNC_EVENT: &str = "sync-changed";
 pub const SYNC_PROGRESS_EVENT: &str = "sync-progress";
 
-/// Quanto o navegador tem para voltar do login.
+/// How long the browser has to come back from the sign-in.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Token de renovação de um servidor no cofre do sistema.
+/// Refresh token of a server in the system vault.
 struct KeyringTokens {
     account: String,
 }
@@ -78,7 +78,7 @@ fn server(state: &AppState, id: &str) -> CommandResult<ServerConfig> {
         .ok_or_else(|| CommandError::new("serverNotFound", "server not found"))
 }
 
-// ---------------------------------------------------------------- servidores
+// ---------------------------------------------------------------- servers
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,7 +87,7 @@ pub struct ServerView {
     name: String,
     url: String,
     account: Option<ServerAccount>,
-    /// Há um token de renovação no cofre.
+    /// There is a refresh token in the vault.
     connected: bool,
 }
 
@@ -155,9 +155,9 @@ pub fn save_sync_defaults(
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerTest {
-    /// A API de sincronização respondeu.
+    /// The sync API responded.
     reachable: bool,
-    /// Nome e versão do servidor (só com a conta conectada).
+    /// Server name and version (only with the account connected).
     server_name: Option<String>,
     server_version: Option<String>,
     api_version: Option<String>,
@@ -166,8 +166,8 @@ pub struct ServerTest {
     message: Option<String>,
 }
 
-/// Testa a conexão: com a conta conectada, `GET /meta`; sem ela, só confirma que a API existe
-/// (o servidor responde 401 no formato do contrato).
+/// Tests the connection: with the account connected, `GET /meta`; without it, only confirms that
+/// the API exists (the server answers 401 in the contract's format).
 #[tauri::command]
 pub async fn test_server(state: State<'_, AppState>, id: String) -> CommandResult<ServerTest> {
     let server = server(&state, &id)?;
@@ -183,7 +183,7 @@ pub async fn test_server(state: State<'_, AppState>, id: String) -> CommandResul
             message: None,
         }),
         Err(alr_sync::SyncError::Unauthorized) => {
-            // Sem login: a API existe se o /meta recusa com 401 em JSON.
+            // Without signing in: the API exists if /meta refuses with a 401 in JSON.
             let reachable = alr_sync::probe_api(&server.url).await? == 401;
             Ok(ServerTest {
                 reachable,
@@ -203,7 +203,8 @@ pub async fn test_server(state: State<'_, AppState>, id: String) -> CommandResul
     }
 }
 
-/// Conecta a conta: abre o navegador na página de autorização da web e espera a volta.
+/// Connects the account: opens the browser on the web's authorization page and waits for the
+/// return.
 #[tauri::command]
 pub async fn connect_server(
     app: AppHandle,
@@ -272,8 +273,8 @@ pub fn cancel_connect(state: State<'_, AppState>) {
     }
 }
 
-/// Desconecta: apaga o token do cofre. A web lista o dispositivo até ele ser revogado lá
-/// (Configurações → Dispositivos), porque a API não tem um endpoint de revogação.
+/// Disconnects: deletes the token from the vault. The web lists the device until it is revoked
+/// there (Settings → Devices), because the API has no revocation endpoint.
 #[tauri::command]
 pub fn disconnect_server(state: State<'_, AppState>, id: String) -> CommandResult<ServersView> {
     let server = server(&state, &id)?;
@@ -313,7 +314,7 @@ fn progress_emitter(app: &AppHandle) -> impl Fn(Stage) + Send + Sync + 'static {
     }
 }
 
-/// "Baixar projeto do servidor": cria `<pasta>/<nome>.alrproj` e abre.
+/// "Download project from server": creates `<folder>/<name>.alrproj` and opens it.
 #[tauri::command]
 pub async fn clone_remote_project(
     app: AppHandle,
@@ -356,16 +357,16 @@ pub async fn clone_remote_project(
     Ok(view)
 }
 
-// ---------------------------------------------------------------- projeto
+// ---------------------------------------------------------------- project
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncStatusView {
     state: SyncState,
-    /// Servidor do vínculo, se estiver nas Configurações.
+    /// Server of the link, if it is in the Settings.
     server: Option<ServerView>,
     running: bool,
-    /// A sincronização mais recente (para o indicador mostrar erro).
+    /// The most recent sync (so that the indicator can show an error).
     last: Option<SyncHistoryEntry>,
 }
 
@@ -389,7 +390,7 @@ pub async fn sync_status(state: State<'_, AppState>) -> CommandResult<SyncStatus
     })
 }
 
-/// "Enviar este projeto ao servidor".
+/// "Send this project to the server".
 #[tauri::command]
 pub async fn link_project(
     app: AppHandle,
@@ -412,7 +413,7 @@ async fn shared_store(state: &AppState) -> CommandResult<ProjectStore> {
     Ok(store.shared())
 }
 
-/// Sincroniza o projeto aberto. `None` se outra sincronização já está rodando.
+/// Syncs the open project. `None` if another sync is already running.
 async fn run_sync(app: &AppHandle, state: &AppState) -> CommandResult<Option<SyncReport>> {
     let Ok(_running) = state.sync_running.try_lock() else {
         return Ok(None);
@@ -440,7 +441,7 @@ async fn run_sync(app: &AppHandle, state: &AppState) -> CommandResult<Option<Syn
     let result = alr_sync::sync_project(&store, &client, &progress).await;
     let _ = app.emit(SYNC_EVENT, ());
     if result.as_ref().is_ok_and(|r| r.downloaded > 0) {
-        // PDFs novos: a conversão em Markdown pega na fila.
+        // New PDFs: the Markdown conversion picks them up from the queue.
         state.markdown.wake();
     }
     Ok(Some(result?))
@@ -515,9 +516,9 @@ pub async fn sync_history(state: State<'_, AppState>) -> CommandResult<Vec<SyncH
     Ok(store.sync_history(100).await?)
 }
 
-// ---------------------------------------------------------------- automática
+// ---------------------------------------------------------------- automatic
 
-/// Projeto vinculado em modo automático e a sincronização está vencida (ou nunca rodou).
+/// Project linked in automatic mode whose sync is due (or never ran).
 async fn auto_due(state: &AppState) -> bool {
     let guard = state.project.lock().await;
     let Some(store) = guard.as_ref() else {
@@ -540,8 +541,8 @@ async fn auto_due(state: &AppState) -> bool {
     elapsed.as_mins() >= link.interval_minutes
 }
 
-/// Laço da sincronização automática: confere a cada minuto. Ao abrir o projeto, a primeira
-/// conferência acontece logo (`last_sync_at` antigo).
+/// Automatic sync loop: checks every minute. When the project opens, the first check happens soon
+/// (old `last_sync_at`).
 pub fn spawn_auto(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
@@ -561,7 +562,7 @@ pub fn spawn_auto(app: AppHandle) {
     });
 }
 
-/// Ao fechar o projeto em modo automático, uma última sincronização (até 20 s).
+/// When closing a project in automatic mode, one last sync (up to 20 s).
 pub async fn sync_before_close(state: &AppState) {
     let auto = {
         let guard = state.project.lock().await;

@@ -6,16 +6,16 @@ export type View = "home" | "project" | "settings" | "models";
 
 interface AppState {
   view: View;
-  /** Para onde "Voltar" leva a partir das Configurações e dos Modelos de IA. */
+  /** Where "Back" leads from the Settings and the AI Models. */
   returnTo: "home" | "project";
   project: ProjectView | null;
   settings: SettingsView | null;
   info: AppInfo | null;
   error: string | null;
   ready: boolean;
-  /** Etapa aberta no projeto. */
+  /** Step open in the project. */
   step: string;
-  /** String de busca vinda dos rascunhos do framework, para a tela de strings abrir preenchida. */
+  /** Search string coming from the framework drafts, so that the strings screen opens filled in. */
   draftSearchString: SearchStringInput | null;
 }
 
@@ -71,7 +71,7 @@ export async function closeProject(): Promise<void> {
   document.title = "IAra-slr";
 }
 
-/** Abre uma tela do app (fora do projeto); "Voltar" leva de volta à tela de antes. */
+/** Opens an app screen (outside the project); "Back" returns to the previous screen. */
 function openAside(view: "settings" | "models"): void {
   if (app.view === "home" || app.view === "project") app.returnTo = app.view;
   app.view = view;
@@ -94,7 +94,7 @@ export function showError(err: unknown): void {
   app.error = errorText(err);
 }
 
-/** Atualiza o estado das etapas depois de uma alteração no planejamento. */
+/** Updates the state of the steps after a change in the planning. */
 export async function refreshProject(): Promise<void> {
   try {
     app.project = await api.refreshProject();

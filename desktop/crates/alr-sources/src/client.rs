@@ -1,5 +1,5 @@
-//! Chamadas HTTP às APIs. A URL nunca vai para mensagens de erro nem para o log, porque a
-//! do IEEE leva a chave.
+//! HTTP calls to the APIs. The URL never goes into error messages or the log, because IEEE's
+//! carries the key.
 
 use std::time::Duration;
 
@@ -15,9 +15,9 @@ const USER_AGENT: &str = concat!(
     ")"
 );
 const TIMEOUT: Duration = Duration::from_secs(60);
-/// Novas tentativas quando a API responde 429 (o PubMed sem chave aceita 3 pedidos/s).
+/// New attempts when the API responds 429 (PubMed without a key accepts 3 requests/s).
 const RATE_LIMIT_RETRIES: u32 = 2;
-/// Espera máxima pedida por um `Retry-After`.
+/// Longest wait requested by a `Retry-After`.
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(10);
 
 const IEEE_URL: &str = "https://ieeexploreapi.ieee.org/api/v1/search/articles";
@@ -43,9 +43,9 @@ fn host(url: &str) -> String {
 
 impl SearchClient {
     pub fn new() -> Result<Self, SearchError> {
-        // O ring fica no lugar do aws-lc-rs, que traz a licença OpenSSL. O aviso de
-        // obsolescência é só pela falta de troca de chaves pós-quântica.
-        // Outro trecho do processo pode já ter instalado um provedor: tudo bem.
+        // ring takes the place of aws-lc-rs, which brings the OpenSSL license. The deprecation
+        // notice is only about the lack of post-quantum key exchange. Another part of the process
+        // may have already installed a provider: that is fine.
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let http = reqwest::Client::builder()
@@ -56,7 +56,7 @@ impl SearchClient {
         Ok(Self { http })
     }
 
-    /// Uma página de resultados de `query` na base `source` (a primeira é 1).
+    /// A page of results of `query` in the `source` database (the first is 1).
     pub async fn search(
         &self,
         source: ApiSource,
@@ -214,8 +214,8 @@ impl SearchClient {
                 ("view", view.to_string()),
             ]
         };
-        // A visão COMPLETE (resumos, todos os autores, palavras-chave) pede acesso
-        // institucional; sem ele o Scopus responde 401/403 e a STANDARD ainda lista.
+        // The COMPLETE view (abstracts, all authors, keywords) requires institutional access;
+        // without it Scopus responds 401/403 and STANDARD still lists.
         let mut response = self.get(SCOPUS_URL, &params("COMPLETE"), &headers).await?;
         if matches!(response.status().as_u16(), 401 | 403) {
             response = self.get(SCOPUS_URL, &params("STANDARD"), &headers).await?;
@@ -234,8 +234,8 @@ impl SearchClient {
         page: u32,
         per_page: u32,
     ) -> Result<(u64, Vec<SearchItem>), SearchError> {
-        // Busca em título e resumo com AND/OR/NOT, aspas e parênteses; a vírgula encerraria
-        // o valor do filtro, então vira espaço.
+        // Search in title and abstract with AND/OR/NOT, quotes, and parentheses; a comma would end
+        // the filter's value, so it becomes a space.
         let params: Params = vec![
             (
                 "filter",

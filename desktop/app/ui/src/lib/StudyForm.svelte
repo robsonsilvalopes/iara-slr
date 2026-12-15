@@ -10,10 +10,10 @@
   import Modal from "./Modal.svelte";
 
   interface Props {
-    /** `null`: estudo novo. */
+    /** `null`: new study. */
     uuid: string | null;
     onclose: () => void;
-    /** Algo mudou (salvo, apagado, PDF trocado). */
+    /** Something changed (saved, deleted, PDF replaced). */
     onchange: () => void;
   }
 
@@ -45,7 +45,7 @@
     finalStatus: "",
     extractionStatus: "",
   });
-  /** PDF escolhido para um estudo novo; é anexado depois de salvar. */
+  /** PDF chosen for a new study; it is attached after saving. */
   let pendingPdf = $state<string | null>(null);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -75,18 +75,18 @@
     for (const f of STATUS_FIELDS) statuses[f] = toStatus(s[f]);
   }
 
-  /** Só a parte do PDF: o resto do formulário pode estar sendo editado. */
+  /** Only the PDF part: the rest of the form may be under editing. */
   async function refreshPdf() {
     if (!uuid || !study) return;
     try {
       const fresh = (await api.getStudy(uuid)).study;
       study = { ...study, pdfPath: fresh.pdfPath, mdPath: fresh.mdPath, markdownError: fresh.markdownError };
     } catch {
-      // O estudo pode ter sido apagado; o formulário mostra o erro ao salvar.
+      // The study may have been deleted; the form shows the error on saving.
     }
   }
 
-  /** O texto do PDF é extraído em segundo plano: atualiza quando a fila andar. */
+  /** The PDF text is extracted in the background: refresh when the queue moves. */
   const converting = $derived(!!study?.pdfPath && !study.mdPath && !study.markdownError);
   $effect(() => {
     if (!converting) return;

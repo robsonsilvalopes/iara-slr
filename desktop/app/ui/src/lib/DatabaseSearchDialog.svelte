@@ -9,7 +9,7 @@
 
   let { onclose, onimported }: { onclose: () => void; onimported: () => void } = $props();
 
-  /** Teto do "Carregar tudo", como na web. */
+  /** Limit of "Load all", as on the web. */
   const LOAD_ALL_CAP = 2000;
   const SOURCES: { id: ApiSource; label: string }[] = [
     { id: "ieee", label: "IEEE Xplore" },
@@ -80,7 +80,7 @@
     Promise.all([api.listSearchStrings(), loadSecrets()])
       .then(([list]) => {
         strings = list;
-        // Começa na primeira base que tem string de busca.
+        // Starts at the first database that has a search string.
         const first = SOURCES.find((s) => list.some((x) => x.apiSource === s.id));
         if (first) pickSource(first.id);
       })
@@ -105,7 +105,7 @@
     onclose();
   }
 
-  /** Grava no cofre as chaves digitadas para esta base. */
+  /** Saves the keys typed for this database in the vault. */
   async function saveTypedKeys() {
     for (const field of KEY_FIELDS[source]) {
       const value = keyInputs[field.key]?.trim();

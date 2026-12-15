@@ -36,7 +36,7 @@
   let inclusion = $state<NumberedItem[]>([]);
   let exclusion = $state<NumberedItem[]>([]);
 
-  /** Ordem da tabela, para "anterior" e "próximo". */
+  /** Table order, for "previous" and "next". */
   let order = $state<string[]>([]);
   let selected = $state<string | null>(null);
   let detail = $state<StudyDetail | null>(null);
@@ -72,7 +72,7 @@
     query.duplicates = decisionFilter === "" ? null : decisionFilter;
   });
 
-  // A ordem para navegar acompanha os filtros e as mudanças.
+  // The navigation order follows the filters and the changes.
   $effect(() => {
     const q = { ...query, offset: 0, limit: 0 };
     void version;

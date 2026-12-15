@@ -1,5 +1,6 @@
-//! Leitura das respostas de cada API, sem rede. Cada função devolve o total que a API
-//! informou e os resultados da página, ainda sem a normalização de [`SearchItem::normalized`].
+//! Reading of each API's responses, without network. Each function returns the total reported by
+//! the API and the results of the page, still without the normalization of
+//! [`SearchItem::normalized`].
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -12,14 +13,14 @@ use crate::SearchItem;
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("regex"));
 static FOUR_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[0-9]{4}").expect("regex"));
 
-/// Valor no caminho; `null` e ausente contam como nada (o `??` do PHP).
+/// Value at the path; `null` and absent count as nothing (PHP's `??`).
 fn at<'a>(v: &'a Value, path: &[&str]) -> Option<&'a Value> {
     path.iter()
         .try_fold(v, |cur, key| cur.get(key))
         .filter(|v| !v.is_null())
 }
 
-/// Texto no caminho; números viram texto, como no PHP.
+/// Text at the path; numbers become text, as in PHP.
 fn text(v: &Value, path: &[&str]) -> Option<String> {
     match at(v, path)? {
         Value::String(s) => Some(s.clone()),
@@ -29,7 +30,7 @@ fn text(v: &Value, path: &[&str]) -> Option<String> {
     }
 }
 
-/// `(int)` do PHP: número, ou os dígitos do começo do texto.
+/// PHP's `(int)`: a number, or the digits at the start of the text.
 fn int(v: &Value, path: &[&str]) -> Option<i64> {
     match at(v, path)? {
         Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
@@ -57,12 +58,12 @@ fn array<'a>(v: &'a Value, path: &[&str]) -> &'a [Value] {
         .unwrap_or_default()
 }
 
-/// `array_filter` do PHP sobre textos: tira vazios e "0".
+/// PHP's `array_filter` over texts: removes empty ones and "0".
 fn truthy(s: &str) -> bool {
     !s.is_empty() && s != "0"
 }
 
-/// `array_unique`: mantém a primeira ocorrência.
+/// `array_unique`: keeps the first occurrence.
 fn unique(items: Vec<String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     items
@@ -121,7 +122,7 @@ pub fn scopus(data: &Value) -> (u64, Vec<SearchItem>) {
     let results = at(data, &["search-results"]).unwrap_or(&Value::Null);
     let items = array(results, &["entry"])
         .iter()
-        // "Result set was empty" vem como uma entrada com `error`.
+        // "Result set was empty" comes as an entry with `error`.
         .filter(|e| e.get("error").is_none())
         .map(|e| {
             let authors: Vec<String> = array(e, &["author"])
@@ -195,7 +196,7 @@ pub fn openalex(data: &Value) -> (u64, Vec<SearchItem>) {
     (total(data, &["meta", "count"]), items)
 }
 
-/// O OpenAlex manda o resumo como `{palavra: [posições]}`.
+/// OpenAlex sends the abstract as `{word: [positions]}`.
 fn inverted_index(index: &Value) -> Option<String> {
     let map = index.as_object().filter(|m| !m.is_empty())?;
     let mut words = BTreeMap::new();
@@ -211,7 +212,7 @@ fn inverted_index(index: &Value) -> Option<String> {
 
 // ---------------------------------------------------------------- PubMed
 
-/// Resposta do `esearch`: total, PMIDs da página e o erro de sintaxe, se houver.
+/// Response of `esearch`: total, PMIDs of the page, and the syntax error, if any.
 pub struct PubmedIds {
     pub count: u64,
     pub ids: Vec<String>,
@@ -230,7 +231,7 @@ pub fn pubmed_search(data: &Value) -> PubmedIds {
     }
 }
 
-/// Todos os nós que o caminho alcança a partir de `node` (um XPath só com nomes).
+/// Every node the path reaches from `node` (an XPath with names only).
 fn find<'a, 'i>(node: roxmltree::Node<'a, 'i>, path: &str) -> Vec<roxmltree::Node<'a, 'i>> {
     path.split('/').fold(vec![node], |nodes, name| {
         nodes
@@ -240,7 +241,7 @@ fn find<'a, 'i>(node: roxmltree::Node<'a, 'i>, path: &str) -> Vec<roxmltree::Nod
     })
 }
 
-/// `textContent` do DOM: o texto de todos os descendentes.
+/// The DOM's `textContent`: the text of all descendants.
 fn deep_text(node: roxmltree::Node) -> String {
     node.descendants()
         .filter(|n| n.is_text())
@@ -252,12 +253,12 @@ fn collapsed(node: roxmltree::Node) -> String {
     SPACES.replace_all(&deep_text(node), " ").trim().to_string()
 }
 
-/// Texto do primeiro nó do caminho, com os espaços colapsados.
+/// Text of the first node of the path, with the spaces collapsed.
 fn first_text(node: roxmltree::Node, path: &str) -> Option<String> {
     find(node, path).first().map(|n| collapsed(*n))
 }
 
-/// Lê o XML do `efetch`. `None` quando o XML é ilegível.
+/// Reads the XML of `efetch`. `None` when the XML is unreadable.
 pub fn pubmed_articles(xml: &str) -> Option<Vec<SearchItem>> {
     let options = roxmltree::ParsingOptions {
         allow_dtd: true,
@@ -346,7 +347,7 @@ pub fn pubmed_articles(xml: &str) -> Option<Vec<SearchItem>> {
     Some(items)
 }
 
-/// Texto de erro que a própria API mandou, se houver (o `errorMessage` da web).
+/// Error text sent by the API itself, if any (the web's `errorMessage`).
 pub fn api_error_message(body: &str) -> Option<String> {
     let json: Value = serde_json::from_str(body).ok()?;
     let candidates = [

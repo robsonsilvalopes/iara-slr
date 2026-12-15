@@ -41,7 +41,7 @@ const SMALL: Font = Font {
     italic: false,
 };
 
-/// Escreve `text` a partir de `x` na linha de base `y`; devolve onde a escrita parou.
+/// Writes `text` from `x` on the baseline `y`; returns where the writing stopped.
 fn write(out: &mut Vec<Glyph>, text: &str, x: f32, y: f32, f: Font) -> f32 {
     let w = f.size * 0.5;
     let mut x = x;
@@ -79,7 +79,7 @@ fn page(glyphs: Vec<Glyph>) -> PageGlyphs {
     }
 }
 
-/// Texto de enchimento para passar do mínimo de letras por página.
+/// Filler text to go over the minimum of letters per page.
 const FILLER: &str = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor";
 
 fn filler(out: &mut Vec<Glyph>, x: f32, mut y: f32, lines: usize) -> f32 {
@@ -91,7 +91,7 @@ fn filler(out: &mut Vec<Glyph>, x: f32, mut y: f32, lines: usize) -> f32 {
 }
 
 fn md(pages: Vec<PageGlyphs>) -> String {
-    markdown(&pages).expect("texto")
+    markdown(&pages).expect("text")
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn two_columns_are_read_left_then_right() {
         60.0,
         TITLE,
     );
-    // As duas colunas na mesma grade de linhas, escritas intercaladas no PDF.
+    // The two columns on the same line grid, written interleaved in the PDF.
     for k in 0..8 {
         let y = 120.0 + 12.0 * k as f32;
         line(
@@ -196,8 +196,8 @@ fn two_columns_are_read_left_then_right() {
     let right = out.find("right column line number 0").expect("direita");
     assert!(out.starts_with("# Full width title"), "{out}");
     assert!(left < right, "{out}");
-    // A coluna da esquerda não termina frase: continua na da direita? Não: começa minúscula,
-    // então vira um parágrafo só.
+    // The left column does not end a sentence: does it continue in the right one? No: it starts in
+    // lowercase, so it becomes a single paragraph.
     assert_eq!(out.matches("\n\n").count(), 1, "{out}");
 }
 

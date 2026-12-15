@@ -27,24 +27,24 @@
     exclusion: NumberedItem[];
     screenings: ScreeningSummary[];
     calibrationEnabled: boolean;
-    /** Muda quando a fila grava respostas: recarrega a tabela e o estudo aberto. */
+    /** Changes when the queue saves answers: reloads the table and the open study. */
     version: number;
     onchanged: () => void;
-    /** "final": seleção final (estudos incluídos na inicial), com leitor de PDF e do artigo. */
+    /** "final": final selection (studies included in the initial one), with a PDF and article reader. */
     phase?: ScreeningPhase;
   }
 
   let { inclusion, exclusion, screenings, calibrationEnabled, version, onchanged, phase = "initial" }: Props = $props();
 
   const isFinal = $derived(phase === "final");
-  /** Aba do painel na seleção final; "data" = dados do estudo e decisões. */
+  /** Panel tab in the final selection; "data" = study data and decisions. */
   type Reader = "data" | "pdf" | "article";
   let reader = $state<Reader>("data");
   let article = $state<string | null>(null);
   let articleError = $state<string | null>(null);
 
   type Decision = "include" | "exclude" | "na";
-  /** "study" = decisão do próprio estudo; senão, o uuid de uma triagem humana. */
+  /** "study" = the study's own decision; otherwise, the uuid of a human screening. */
   type Target = string;
 
   let search = $state("");
@@ -121,7 +121,7 @@
       .catch(showError);
   });
 
-  // A fila gravou respostas: o estudo aberto mostra as novas.
+  // The queue saved answers: the open study shows the new ones.
   $effect(() => {
     void version;
     const uuid = selected;

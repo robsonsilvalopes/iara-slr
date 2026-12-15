@@ -1,5 +1,5 @@
-//! Vincular, baixar e sincronizar um projeto (`sync-api/README.md`, seção 1): meta, revisores,
-//! uploads, push em lotes, pull em páginas e downloads dos PDFs.
+//! Linking, downloading, and syncing a project (`sync-api/README.md`, section 1): meta, reviewers,
+//! uploads, push in batches, pull in pages, and PDF downloads.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use crate::client::{Limits, ProjectSummary, SyncClient};
 use crate::SyncError;
 
-/// Etapa em andamento, para a interface.
+/// Stage in progress, for the interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "stage", rename_all = "camelCase")]
 pub enum Stage {
@@ -22,7 +22,7 @@ pub enum Stage {
     Downloading { done: usize, total: usize },
 }
 
-/// O que uma sincronização fez.
+/// What a sync did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
@@ -49,7 +49,7 @@ async fn checked_meta(client: &SyncClient) -> Result<Limits, SyncError> {
     Ok(meta.limits)
 }
 
-/// Sincroniza um projeto vinculado e grava a sincronização no histórico.
+/// Syncs a linked project and records the sync in the history.
 pub async fn sync_project(
     store: &ProjectStore,
     client: &SyncClient,
@@ -110,8 +110,8 @@ async fn run_sync(
     let mut report = SyncReport::default();
     let mut tried = BTreeSet::new();
 
-    // 1. Revisores primeiro: o revisor local precisa existir e estar ligado à conta antes
-    //    dos registros que o citam.
+    // 1. Reviewers first: the local reviewer must exist and be linked to the account before the
+    //    records that cite it.
     push_all(
         store,
         client,
@@ -138,7 +138,7 @@ async fn run_sync(
         }
     }
 
-    // 2. O resto do push.
+    // 2. The rest of the push.
     push_all(
         store,
         client,
@@ -165,7 +165,7 @@ async fn run_sync(
     )
     .await?;
 
-    // 4. PDFs que faltam.
+    // 4. Missing PDFs.
     if link.sync_pdfs {
         download_missing(store, client, &project, &limits, &mut report, progress).await?;
     }
@@ -228,8 +228,8 @@ async fn push_all(
                 continue;
             }
             Err(e) if matches!(e.code(), Some("batchIdReused" | "invalidRequest")) => {
-                // O servidor não aceita o lote como está: ele sai e os registros ficam para
-                // o próximo lote, recompactados.
+                // The server does not accept the batch as it is: it is dropped and the records are
+                // left for the next batch, compacted again.
                 store.discard_pending_batch().await?;
                 report.problems.push(format!("lote recusado: {e}"));
                 continue;
@@ -264,7 +264,7 @@ async fn push_all(
     }
 }
 
-/// Envia um PDF em partes. `false` se o servidor já tinha.
+/// Uploads a PDF in parts. `false` if the server already had it.
 async fn upload_file(
     client: &SyncClient,
     project: &str,
@@ -343,7 +343,7 @@ async fn pull_all(
         {
             Ok(p) => p,
             Err(e) if e.code() == Some("cursorExpired") && since.is_some() => {
-                // Cursor velho demais: recomeça do zero. Registros com alteração pendente ficam.
+                // Cursor too old: start from scratch. Records with a pending change stay.
                 report.problems.push(
                     "the cursor expired on the server; the whole project was read again".into(),
                 );
@@ -402,14 +402,14 @@ async fn download_missing(
         if ok {
             report.downloaded += 1;
         } else {
-            // Hash diferente (arquivo parcial estragado): na próxima vez baixa do zero.
+            // Different hash (damaged partial file): next time it downloads from scratch.
             report.problems.push(format!(
                 "PDF {} arrived different from expected",
                 &pdf.sha256[..12]
             ));
         }
-        // A cópia parcial sai depois de usada (outro estudo com o mesmo hash baixa de novo
-        // só se precisar; o `adopt_pdf` faz uma cópia própria).
+        // The partial copy is removed after use (another study with the same hash only downloads
+        // again if needed; `adopt_pdf` makes its own copy).
         let still_needed = store
             .missing_pdfs()
             .await?
@@ -422,7 +422,7 @@ async fn download_missing(
     Ok(())
 }
 
-/// Envia um projeto local ao servidor: cria o projeto remoto e sobe tudo.
+/// Sends a local project to the server: creates the remote project and uploads everything.
 pub async fn link_project(
     store: &ProjectStore,
     client: &SyncClient,
@@ -466,7 +466,7 @@ pub async fn link_project(
     result
 }
 
-/// Baixa um projeto do servidor para `<parent>/<nome>.alrproj` e devolve a pasta.
+/// Downloads a project from the server to `<parent>/<name>.alrproj` and returns the folder.
 pub async fn clone_project(
     parent: &Path,
     summary: &ProjectSummary,
@@ -490,7 +490,7 @@ pub async fn clone_project(
             )
             .await?;
         let report = run_sync(&store, client, progress).await?;
-        // A linha do projeto precisa ter chegado.
+        // The project row must have arrived.
         store.info().await?;
         Ok::<_, SyncError>(report)
     }

@@ -1,5 +1,5 @@
-//! "Meus modelos": os modelos de IA escolhidos para usar nas triagens e extrações, num
-//! `models.json` ao lado do `settings.json` (na web, a tabela `available_models` do usuário).
+//! "My models": the AI models chosen for the screenings and extractions, in a `models.json` next to
+//! `settings.json` (on the web, the user's `available_models` table).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,17 +16,17 @@ const FILE: &str = "models.json";
 #[serde(rename_all = "camelCase")]
 pub struct AvailableModel {
     pub provider: Provider,
-    /// Identificador no provedor (`openai/gpt-5-mini`, `llama3.1:8b`).
+    /// Identifier at the provider (`openai/gpt-5-mini`, `llama3.1:8b`).
     pub model_id: String,
     pub name: String,
-    /// Dólares por milhão de tokens.
+    /// Dollars per million tokens.
     pub price_input: Option<f64>,
     pub price_output: Option<f64>,
     pub context_length: Option<u64>,
-    /// Níveis de esforço de raciocínio que o modelo aceita (só OpenRouter).
+    /// Reasoning effort levels the model accepts (OpenRouter only).
     #[serde(default)]
     pub effort: EffortLevels,
-    /// O objeto do modelo como veio do provedor (`model_json` da web).
+    /// The model object as it came from the provider (the web's `model_json`).
     #[serde(default)]
     pub model_json: Value,
     pub added_at: String,
@@ -38,7 +38,7 @@ struct ModelsFile {
     models: Vec<AvailableModel>,
 }
 
-/// Lê e grava o `models.json`.
+/// Reads and writes `models.json`.
 #[derive(Debug)]
 pub struct ModelsStore {
     path: PathBuf,
@@ -46,8 +46,8 @@ pub struct ModelsStore {
 }
 
 impl ModelsStore {
-    /// Carrega de `dir`. Arquivo ausente: lista vazia. Ilegível: guarda uma cópia `.bak` e
-    /// recomeça vazio.
+    /// Loads from `dir`. Missing file: empty list. Unreadable: keeps a `.bak` copy and starts
+    /// empty.
     pub fn load(dir: &Path) -> Result<Self, ConfigError> {
         fs::create_dir_all(dir)?;
         let path = dir.join(FILE);
@@ -76,8 +76,8 @@ impl ModelsStore {
             .find(|m| m.provider == provider && m.model_id == model_id)
     }
 
-    /// Acrescenta o modelo ou atualiza o que já existe (mesmo provedor e identificador),
-    /// mantendo a data em que entrou.
+    /// Adds the model or updates the existing one (same provider and identifier), keeping the date
+    /// it was added.
     pub fn upsert(&mut self, mut model: AvailableModel) -> Result<&[AvailableModel], ConfigError> {
         model.model_id = model.model_id.trim().to_string();
         let mut next = self.models.clone();
@@ -147,11 +147,11 @@ mod tests {
                 "GPT-5 mini",
                 "d1",
             ))
-            .expect("grava");
+            .expect("writes");
         store
             .upsert(model(Provider::Ollama, "llama3.1:8b", "llama3.1:8b", "d2"))
-            .expect("grava");
-        // O mesmo identificador em outro provedor é outro modelo; no mesmo, atualiza.
+            .expect("writes");
+        // The same identifier at another provider is another model; at the same one, it updates.
         let models = store
             .upsert(model(
                 Provider::OpenRouter,
@@ -159,7 +159,7 @@ mod tests {
                 "GPT-5 Mini",
                 "d3",
             ))
-            .expect("grava")
+            .expect("writes")
             .to_vec();
         assert_eq!(models.len(), 2);
         assert_eq!(models[0].name, "GPT-5 Mini");
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn unreadable_file_is_kept_as_backup() {
         let dir = tempfile::tempdir().expect("tempdir");
-        fs::write(dir.path().join(FILE), "{ quebrado").expect("grava");
+        fs::write(dir.path().join(FILE), "{ quebrado").expect("writes");
         let store = ModelsStore::load(dir.path()).expect("carrega");
         assert!(store.models().is_empty());
         assert!(dir.path().join("models.json.bak").is_file());

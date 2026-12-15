@@ -1,4 +1,4 @@
-//! Leitura de respostas gravadas no formato de cada API.
+//! Reading of recorded responses in the format of each API.
 
 use alr_sources::parse;
 use alr_sources::SearchItem;
@@ -24,7 +24,7 @@ fn ieee() {
     assert_eq!(a.authors.as_deref(), Some("Ana Silva; Bruno Lima"));
     assert_eq!(a.year, Some(2024));
     assert_eq!(a.doi.as_deref(), Some("10.1109/EDUCON.2024.1"));
-    // Termos do autor primeiro, depois os do IEEE, sem repetir.
+    // Author terms first, then IEEE's, without repeating.
     assert_eq!(
         a.keywords.as_deref(),
         Some("LLM; Education; Large language models")
@@ -61,7 +61,7 @@ fn scopus() {
         a.journal_conference.as_deref(),
         Some("Computers & Education")
     );
-    // Visão STANDARD: sem lista de autores, fica o dc:creator.
+    // STANDARD view: without an author list, dc:creator is used.
     assert_eq!(items[1].authors.as_deref(), Some("Only Creator"));
     assert_eq!(items[1].abstract_text, None);
 
@@ -82,7 +82,7 @@ fn openalex() {
         a.abstract_text.as_deref(),
         Some("Large language models help.")
     );
-    // Sem página de destino, o link é o DOI.
+    // Without a landing page, the link is the DOI.
     assert_eq!(
         a.link.as_deref(),
         Some("https://doi.org/10.48550/arxiv.2401.1")

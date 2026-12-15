@@ -1,4 +1,4 @@
-//! O lado do banco da sincronização: lotes de push, respostas, conflitos e pull num clone.
+//! The database side of the sync: push batches, responses, conflicts, and pull in a clone.
 
 #![allow(clippy::unwrap_used)]
 
@@ -31,7 +31,7 @@ fn change<'a>(batch: &'a PushBatch, entity: &str) -> &'a Value {
         .changes
         .iter()
         .find(|c| c["entity"] == entity)
-        .unwrap_or_else(|| panic!("sem {entity} no lote: {:#?}", batch.changes))
+        .unwrap_or_else(|| panic!("no {entity} in the batch: {:#?}", batch.changes))
 }
 
 fn accepted(batch: &PushBatch, first_rev: i64) -> Vec<Value> {
@@ -57,7 +57,7 @@ async fn push_batches_results_conflicts_and_pull() {
     std::fs::write(&pdf, b"%PDF-1.4 sync").unwrap();
     let study = a
         .add_study(StudyInput {
-            name: "Estudo".into(),
+            name: "Study".into(),
             year: Some(2019),
             initial_status: Some(true),
             ..Default::default()
@@ -77,7 +77,7 @@ async fn push_batches_results_conflicts_and_pull() {
         .await
         .unwrap();
 
-    // Vincular: tudo sobe como insert; o projeto já foi criado pelo POST /projects.
+    // Linking: everything goes up as an insert; the project was already created by POST /projects.
     let info = a.info().await.unwrap();
     a.set_sync_link(
         "http://localhost:8081",
@@ -120,7 +120,7 @@ async fn push_batches_results_conflicts_and_pull() {
     assert_eq!(uploads.len(), 1);
     assert_eq!(uploads[0].size, 13);
 
-    // Sem resposta: o mesmo lote volta, com o mesmo batchId.
+    // Without a response: the same batch comes back, with the same batchId.
     let again = a
         .next_push_batch(100, 1 << 20, None, &BTreeSet::new())
         .await
@@ -140,12 +140,12 @@ async fn push_batches_results_conflicts_and_pull() {
         .unwrap()
         .is_none());
 
-    // Uma alteração vira update com o valor de antes em `base`.
+    // A change becomes an update with the previous value in `base`.
     a.update_study(
         &study.uuid,
         StudyInput {
             custom_id: Some(study.custom_id.clone()),
-            name: "Estudo revisto".into(),
+            name: "Revised study".into(),
             year: Some(2019),
             initial_status: Some(true),
             ..Default::default()
@@ -161,34 +161,34 @@ async fn push_batches_results_conflicts_and_pull() {
     let s = change(&batch, "study");
     assert_eq!(s["op"], "update");
     assert_eq!(s["baseRev"], json!(4));
-    assert_eq!(s["fields"], json!({"name": "Estudo revisto"}));
-    assert_eq!(s["base"], json!({"name": "Estudo"}));
+    assert_eq!(s["fields"], json!({"name": "Revised study"}));
+    assert_eq!(s["base"], json!({"name": "Study"}));
 
-    // O servidor tinha outro título: conflito no campo; o ano dele entra.
+    // The server had another title: conflict on the field; its year is applied.
     let server = json!({
         "entity": "study", "uuid": study.uuid, "rev": 9,
         "createdAt": "2026-12-12T10:00:00Z", "updatedAt": "2026-12-12T11:00:00Z",
         "updatedBy": "0190f0c2-0000-7000-8000-000000000002", "deleted": false,
-        "fields": {"name": "Título do servidor", "year": 2020}
+        "fields": {"name": "Title from the server", "year": 2020}
     });
     let result = json!({"entity": "study", "uuid": study.uuid, "status": "conflict",
         "conflict": {"kind": "fields", "fields": ["name"], "server": server}});
     let out = a.apply_push_results(&batch, &[result]).await.unwrap();
     assert_eq!(out.conflicts, 1);
     let local = a.study(&study.uuid).await.unwrap();
-    assert_eq!(local.name, "Estudo revisto");
+    assert_eq!(local.name, "Revised study");
     assert_eq!(local.year, Some(2020));
     let conflicts = a.sync_conflicts().await.unwrap();
     assert_eq!(conflicts.len(), 1);
     assert_eq!(conflicts[0].field.as_deref(), Some("name"));
-    assert_eq!(conflicts[0].remote_value, json!("Título do servidor"));
+    assert_eq!(conflicts[0].remote_value, json!("Title from the server"));
     assert!(a
         .next_push_batch(100, 1 << 20, None, &BTreeSet::new())
         .await
         .unwrap()
         .is_none());
 
-    // "Manter o meu": sobe com base igual ao valor do servidor.
+    // "Keep mine": goes up with the base equal to the server's value.
     a.resolve_conflict(conflicts[0].id, Resolution::Local)
         .await
         .unwrap();
@@ -198,14 +198,14 @@ async fn push_batches_results_conflicts_and_pull() {
         .unwrap()
         .unwrap();
     let s = change(&batch, "study");
-    assert_eq!(s["fields"], json!({"name": "Estudo revisto"}));
-    assert_eq!(s["base"], json!({"name": "Título do servidor"}));
+    assert_eq!(s["fields"], json!({"name": "Revised study"}));
+    assert_eq!(s["base"], json!({"name": "Title from the server"}));
     assert_eq!(s["baseRev"], json!(9));
     a.apply_push_results(&batch, &accepted(&batch, 10))
         .await
         .unwrap();
 
-    // Apagar sobe como delete com a revisão atual.
+    // Deleting goes up as a delete with the current revision.
     a.delete_numbered(NumberedKind::ResearchQuestion, &rq.uuid)
         .await
         .unwrap();
@@ -226,7 +226,7 @@ async fn push_batches_results_conflicts_and_pull() {
     assert_eq!(state.errors[0].error, "schema: teste");
     a.close().await;
 
-    // Clone: os registros chegam fora da ordem de dependência.
+    // Clone: the records arrive out of dependency order.
     let other = tempfile::tempdir().unwrap();
     let b = ProjectStore::create_clone(other.path(), "RSL", actor(2, "Bia"))
         .await
@@ -244,7 +244,7 @@ async fn push_batches_results_conflicts_and_pull() {
     let records = vec![
         json!({"entity": "study", "uuid": study.uuid, "rev": 10, "createdAt": "2026-12-12T10:00:00Z",
                "updatedAt": "2026-12-12T12:00:00Z", "updatedBy": actor(1, "").uuid, "deleted": false,
-               "fields": {"custom_id": "S1", "name": "Estudo revisto", "year": 2020, "initial_status": 1,
+               "fields": {"custom_id": "S1", "name": "Revised study", "year": 2020, "initial_status": 1,
                           "pdf_sha256": sha, "pdf_size": 13}}),
         json!({"entity": "project", "uuid": info.uuid, "rev": 1, "createdAt": "2026-12-12T10:00:00Z",
                "updatedAt": "2026-12-12T10:00:00Z", "updatedBy": actor(1, "").uuid, "deleted": false,
@@ -266,7 +266,8 @@ async fn push_batches_results_conflicts_and_pull() {
         b.sync_link().await.unwrap().unwrap().cursor.as_deref(),
         Some("r10")
     );
-    // O que veio do servidor não volta no push; só o revisor local (Bia) sobe.
+    // What came from the server does not go back in the push; only the local reviewer (Bia) goes
+    // up.
     let batch = b
         .next_push_batch(100, 1 << 20, None, &BTreeSet::new())
         .await
@@ -283,7 +284,7 @@ async fn push_batches_results_conflicts_and_pull() {
     assert!(b.missing_pdfs().await.unwrap().is_empty());
     assert!(b.study_pdf(&study.uuid).await.unwrap().is_file());
 
-    // Lápide: o estudo sai, com o PDF.
+    // Tombstone: the study is removed, with its PDF.
     let pdf_b = b.study_pdf(&study.uuid).await.unwrap();
     let tomb = json!({"entity": "study", "uuid": study.uuid, "rev": 11,
         "createdAt": "2026-12-12T10:00:00Z", "updatedAt": "2026-12-12T13:00:00Z",

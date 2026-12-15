@@ -50,7 +50,7 @@ async fn markdown_queue_save_failures_and_retry() {
     store.attach_pdf(&b.uuid, &pdf).await.unwrap();
     assert_eq!(store.markdown_counts().await.unwrap(), counts(2, 0, 0));
 
-    // O primeiro da fila é o primeiro cadastrado; o Markdown fica com o nome do PDF.
+    // The first in the queue is the first registered; the Markdown gets the PDF's name.
     let job = store.next_markdown_job().await.unwrap().unwrap();
     assert_eq!(job.custom_id, "S1");
     assert!(store.save_markdown(&job, "# A\n").await.unwrap());
@@ -65,7 +65,7 @@ async fn markdown_queue_save_failures_and_retry() {
     assert_eq!(store.study_markdown(&a.uuid).await.unwrap(), "# A\n");
     assert_eq!(store.markdown_counts().await.unwrap(), counts(1, 1, 0));
 
-    // Falha: sai da fila e aparece no estudo.
+    // Failure: leaves the queue and appears on the study.
     let job_b = store.next_markdown_job().await.unwrap().unwrap();
     assert_eq!(job_b.custom_id, "S2");
     store
@@ -84,14 +84,14 @@ async fn markdown_queue_save_failures_and_retry() {
         Some("noText")
     );
 
-    // Trocar o PDF descarta o Markdown e a falha do PDF antigo deixa de valer.
+    // Replacing the PDF discards the Markdown, and the old PDF's failure no longer applies.
     store.attach_pdf(&a.uuid, &pdf).await.unwrap();
     assert!(!store.root().join(&md_path).exists());
     store.attach_pdf(&b.uuid, &pdf).await.unwrap();
     assert_eq!(store.study(&b.uuid).await.unwrap().markdown_error, None);
     assert_eq!(store.markdown_counts().await.unwrap(), counts(2, 0, 0));
 
-    // Conversão de um PDF que foi trocado no meio do caminho não é gravada.
+    // The conversion of a PDF that was replaced midway is not saved.
     let stale = store.next_markdown_job().await.unwrap().unwrap();
     store.attach_pdf(&a.uuid, &pdf).await.unwrap();
     assert!(!store.save_markdown(&stale, "velho").await.unwrap());
@@ -103,7 +103,7 @@ async fn markdown_queue_save_failures_and_retry() {
         0
     );
 
-    // Tentar de novo: as falhas voltam para a fila; reset refaz um estudo.
+    // Trying again: the failures go back to the queue; reset redoes one study.
     let job = store.next_markdown_job().await.unwrap().unwrap();
     store
         .record_markdown_failure(&job, MarkdownFailure::Unreadable, Some("x"))
@@ -111,7 +111,7 @@ async fn markdown_queue_save_failures_and_retry() {
         .unwrap();
     assert_eq!(store.retry_markdown_failures().await.unwrap(), 1);
     let job = store.next_markdown_job().await.unwrap().unwrap();
-    assert!(store.save_markdown(&job, "texto").await.unwrap());
+    assert!(store.save_markdown(&job, "text").await.unwrap());
     let reset = store.reset_markdown(&job.uuid).await.unwrap();
     assert_eq!(reset.md_path, None);
     assert_eq!(store.markdown_counts().await.unwrap(), counts(2, 0, 0));

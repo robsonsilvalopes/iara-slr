@@ -15,14 +15,14 @@
   let { initialParent, onclose, oncreated }: Props = $props();
 
   let name = $state("");
-  // Só a sugestão inicial; depois o usuário escolhe.
+  // Only the initial suggestion; after that the user chooses.
   let parent = $state(untrack(() => initialParent));
   let error = $state<string | null>(null);
   let busy = $state(false);
-  /** Arquivo de exportação (da web ou do desktop) para começar com o planejamento pronto. */
+  /** Export file (from the web or the desktop) to start with the planning ready. */
   let file = $state<string | null>(null);
 
-  // Prévia do nome da pasta; a regra que vale é a do backend (alr-store::folder_name_for).
+  // Preview of the folder name; the rule that counts is the backend's (alr-store::folder_name_for).
   const folder = $derived(
     name.trim()
       ? `${name

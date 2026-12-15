@@ -1,15 +1,15 @@
-//! Clientes de IA (plano, Fase 3): OpenRouter e Ollama.
+//! AI clients (plan, Phase 3): OpenRouter and Ollama.
 //!
-//! - catálogo de modelos do OpenRouter (preços, contexto, níveis de raciocínio) e modelos locais
-//!   do Ollama (`/api/tags`);
-//! - uma chamada de chat com o prompt já montado, devolvendo o texto, os tokens (inclusive os de
-//!   raciocínio) e o custo em dólares.
+//! - OpenRouter model catalog (prices, context, reasoning levels) and local Ollama models
+//!   (`/api/tags`);
+//! - a chat call with the prompt already built, returning the text, the tokens (including
+//!   reasoning), and the cost in dollars.
 //!
-//! Os pedidos são iguais aos dos jobs da web (`ProcessOpenRouterStudy`, `ProcessOllamaStudy`).
-//! Novas tentativas ficam com quem chama (a fila de tarefas): [`LlmError::retryable`] e
-//! [`LlmError::retry_after`] dizem quando e quanto esperar.
+//! The requests are the same as those of the web's jobs (`ProcessOpenRouterStudy`,
+//! `ProcessOllamaStudy`). Retries are left to the caller (the task queue): [`LlmError::retryable`]
+//! and [`LlmError::retry_after`] say when and how long to wait.
 //!
-//! A chave de API nunca entra em mensagens de erro nem no log.
+//! The API key never goes into error messages or the log.
 
 mod ollama;
 mod openrouter;
@@ -25,7 +25,7 @@ pub use openrouter::OPENROUTER_URL;
 
 const USER_AGENT: &str = concat!("AI-LitReview-Desktop/", env!("CARGO_PKG_VERSION"));
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// Tamanho máximo do detalhe de um erro vindo da API.
+/// Maximum size of the detail of an error coming from the API.
 const MAX_DETAIL: usize = 400;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -36,13 +36,13 @@ pub enum LlmError {
     ModelRequired,
     #[error("the prompt is empty")]
     EmptyPrompt,
-    /// A API respondeu com erro (HTTP ou um `error` no corpo).
+    /// The API responded with an error (HTTP or an `error` in the body).
     #[error("{} recusou o pedido (HTTP {status}){}", provider.label(), detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default())]
     Refused {
         provider: Provider,
         status: u16,
         detail: Option<String>,
-        /// `Retry-After` em segundos, quando veio.
+        /// `Retry-After` in seconds, when present.
         retry_after: Option<u64>,
     },
     #[error("no connection to {host}")]
@@ -56,7 +56,7 @@ pub enum LlmError {
 }
 
 impl LlmError {
-    /// Vale tentar de novo mais tarde: limite de pedidos, falha temporária do servidor, rede.
+    /// Worth trying again later: rate limit, temporary server failure, network.
     pub fn retryable(&self) -> bool {
         match self {
             LlmError::Refused { status, .. } => {
@@ -70,7 +70,7 @@ impl LlmError {
         }
     }
 
-    /// Espera pedida pela API (`Retry-After`).
+    /// Wait requested by the API (`Retry-After`).
     pub fn retry_after(&self) -> Option<Duration> {
         match self {
             LlmError::Refused {
@@ -82,18 +82,18 @@ impl LlmError {
     }
 }
 
-/// Uma chamada de chat: o prompt já montado (uma mensagem do usuário, como na web).
+/// A chat call: the prompt already built (one user message, as on the web).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatRequest {
     pub model: String,
     pub prompt: String,
-    /// `None`: o OpenRouter usa 0,7 (padrão da web) e o Ollama, o padrão do modelo.
+    /// `None`: OpenRouter uses 0.7 (the web's default) and Ollama, the model's default.
     pub temperature: Option<f64>,
-    /// Só no OpenRouter; `None` não manda o parâmetro (comportamento do próprio modelo).
+    /// OpenRouter only; `None` does not send the parameter (the model's own behavior).
     pub effort: Option<ReasoningEffort>,
-    /// Só no Ollama: tamanho do contexto (`options.num_ctx`). A seleção final manda 32768, como
-    /// a web, para o texto completo caber; `None` usa o padrão do modelo.
+    /// Ollama only: context size (`options.num_ctx`). The final selection sends 32768, like the
+    /// web, so that the full text fits; `None` uses the model's default.
     #[serde(default)]
     pub context_window: Option<u32>,
 }
@@ -110,27 +110,27 @@ impl ChatRequest {
     }
 }
 
-/// Resposta de uma chamada de chat.
+/// Response of a chat call.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatResponse {
-    /// Texto da resposta; `None` quando a API respondeu sem conteúdo.
+    /// Response text; `None` when the API responded without content.
     pub content: Option<String>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
-    /// Já incluídos em `output_tokens` (OpenRouter).
+    /// Already included in `output_tokens` (OpenRouter).
     pub reasoning_tokens: Option<u64>,
     pub total_tokens: Option<u64>,
-    /// Custo em dólares informado pelo OpenRouter; o Ollama não tem custo.
+    /// Cost in dollars reported by OpenRouter; Ollama has no cost.
     pub cost: Option<f64>,
     pub duration_ms: u64,
-    /// Modelo que respondeu, quando a API diz (o OpenRouter pode rotear).
+    /// Model that answered, when the API says so (OpenRouter may route).
     pub model: Option<String>,
-    /// Corpo da resposta, guardado como a web guarda (`output_ai`).
+    /// Response body, stored as the web stores it (`output_ai`).
     pub raw: String,
 }
 
-/// Um modelo do catálogo do OpenRouter.
+/// A model of the OpenRouter catalog.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogModel {
@@ -138,17 +138,17 @@ pub struct CatalogModel {
     pub name: String,
     pub description: String,
     pub context_length: Option<u64>,
-    /// Dólares por milhão de tokens; `None` quando variável ou ausente.
+    /// Dollars per million tokens; `None` when variable or absent.
     pub price_input: Option<f64>,
     pub price_output: Option<f64>,
     pub effort: EffortLevels,
-    /// Data de criação (segundos Unix), para ordenar pelos mais novos.
+    /// Creation date (Unix seconds), to sort by the newest.
     pub created: Option<i64>,
-    /// O objeto como veio da API (a web guarda em `available_models.model_json`).
+    /// The object as it came from the API (the web stores it in `available_models.model_json`).
     pub raw: Value,
 }
 
-/// Um modelo instalado no Ollama.
+/// A model installed in Ollama.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalModel {
@@ -160,7 +160,7 @@ pub struct LocalModel {
     pub raw: Value,
 }
 
-/// Onde mandar a chamada.
+/// Where to send the call.
 #[derive(Debug, Clone)]
 pub enum Endpoint {
     OpenRouter { api_key: String },
@@ -176,7 +176,7 @@ impl Endpoint {
     }
 }
 
-/// Cliente HTTP dos dois provedores. Barato de clonar; crie um e reaproveite.
+/// HTTP client of both providers. Cheap to clone; create one and reuse it.
 #[derive(Debug, Clone)]
 pub struct LlmClient {
     http: reqwest::Client,
@@ -188,10 +188,10 @@ impl LlmClient {
         Self::with_openrouter_url(OPENROUTER_URL)
     }
 
-    /// Outro endereço para a API do OpenRouter (testes).
+    /// Another address for the OpenRouter API (tests).
     pub fn with_openrouter_url(url: &str) -> Result<Self, LlmError> {
-        // O ring fica no lugar do aws-lc-rs (licença OpenSSL). Outro trecho do processo pode
-        // já ter instalado um provedor: tudo bem.
+        // ring takes the place of aws-lc-rs (OpenSSL license). Another part of the process may have
+        // already installed a provider: that is fine.
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let http = reqwest::Client::builder()
@@ -205,7 +205,7 @@ impl LlmClient {
         })
     }
 
-    /// Uma chamada de chat no provedor indicado.
+    /// A chat call to the given provider.
     pub async fn chat(
         &self,
         endpoint: &Endpoint,
@@ -251,7 +251,7 @@ fn retry_after(response: &reqwest::Response) -> Option<u64> {
         .map(|s| s.ceil() as u64)
 }
 
-/// A mensagem de erro de um corpo JSON (`{"error": {"message": ...}}` ou `{"error": "..."}`).
+/// The error message of a JSON body (`{"error": {"message": ...}}` or `{"error": "..."}`).
 fn error_message(body: &str) -> Option<String> {
     let value: Value = serde_json::from_str(body).ok()?;
     let error = value.get("error")?;
@@ -259,7 +259,7 @@ fn error_message(body: &str) -> Option<String> {
         Value::String(s) => s.clone(),
         Value::Object(o) => {
             let message = o.get("message").and_then(Value::as_str).unwrap_or_default();
-            // O OpenRouter põe o erro do provedor em metadata.raw.
+            // OpenRouter puts the provider's error in metadata.raw.
             let raw = o
                 .get("metadata")
                 .and_then(|m| m.get("raw"))
@@ -290,7 +290,7 @@ async fn refused(provider: Provider, response: reqwest::Response) -> LlmError {
     let body = response.text().await.unwrap_or_default();
     let detail = error_message(&body).or_else(|| {
         let text = body.trim();
-        // Uma página HTML de erro não ajuda ninguém.
+        // An HTML error page does not help anyone.
         (!text.is_empty() && !text.starts_with('<')).then(|| truncate(text, MAX_DETAIL))
     });
     LlmError::Refused {

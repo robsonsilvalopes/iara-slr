@@ -1093,7 +1093,7 @@ export const en: Record<MessageKey, string> = {
   "prisma.copied": "Copied.",
   "prisma.locationPlaceholder": "e.g. Methods, p. 4",
   "prisma.checklistSource": "Checklist from Page MJ, McKenzie JE, Bossuyt PM, et al. The PRISMA 2020 statement: an updated guideline for reporting systematic reviews. BMJ 2021;372:n71, licensed under CC BY 4.0. Item 2 has its own checklist (PRISMA 2020 for Abstracts).",
-  // sincronização (Fase 8)
+  // sync (Phase 8)
   "home.cloneProject": "Download from server",
   "server.title": "Web server",
   "server.hint": "Connect the IAra-slr web version to review in pairs and sync projects. Each server has its own account; AI API keys are never sent.",
@@ -1227,7 +1227,7 @@ export const en: Record<MessageKey, string> = {
   "sync.entity.quality_assessment": "Quality assessment",
   "sync.entity.quality_assessment_study": "Study assessment",
   "sync.entity.quality_score": "Quality score",
-  // atualizações (Fase 9)
+  // updates (Phase 9)
   "update.available": "Version {version} is available.",
   "update.install": "Update and restart",
   "update.later": "Later",

@@ -1,9 +1,9 @@
-//! Conversão dos PDFs em Markdown em segundo plano (Fase 2c), como o job `GenerateStudyMarkdown`
-//! da web.
+//! Converts the PDFs to Markdown in the background (Phase 2c), like the web's
+//! `GenerateStudyMarkdown` job.
 //!
-//! Uma tarefa só percorre a fila do projeto aberto, um PDF por vez. O projeto não fica travado
-//! durante a conversão: o resultado só é gravado se o mesmo projeto continuar aberto e o PDF não
-//! tiver mudado. Cada passo avisa a interface pelo evento [`STATUS_EVENT`].
+//! A single task goes through the open project's queue, one PDF at a time. The project is not
+//! locked during the conversion: the result is only saved if the same project is still open and the
+//! PDF has not changed. Each step notifies the interface through the [`STATUS_EVENT`] event.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -20,18 +20,18 @@ use crate::state::AppState;
 
 pub const STATUS_EVENT: &str = "markdown-status";
 
-/// Fila de conversão: o sinal para acordar a tarefa e o que ela está fazendo.
+/// Conversion queue: the signal that wakes the task and what it is doing.
 #[derive(Default)]
 pub struct MarkdownQueue {
     wake: Notify,
-    /// Código do estudo em conversão.
+    /// Code of the study being converted.
     current: Mutex<Option<String>>,
-    /// O PDFium não carregou: a conversão fica parada.
+    /// PDFium did not load: the conversion is stopped.
     unavailable: OnceLock<String>,
 }
 
 impl MarkdownQueue {
-    /// Avisa que pode haver PDF novo para converter.
+    /// Tells the task that there may be a new PDF to convert.
     pub fn wake(&self) {
         self.wake.notify_one();
     }
@@ -56,9 +56,9 @@ impl MarkdownQueue {
 pub struct MarkdownStatus {
     #[serde(flatten)]
     counts: MarkdownCounts,
-    /// Código do estudo em conversão.
+    /// Code of the study being converted.
     current: Option<String>,
-    /// O conversor não está disponível (biblioteca do PDFium ausente).
+    /// The converter is not available (PDFium library missing).
     unavailable: bool,
 }
 
@@ -88,8 +88,8 @@ async fn emit_status(app: &AppHandle) {
     }
 }
 
-/// Onde procurar a biblioteca do PDFium: `ALR_PDFIUM`, os recursos do instalador, a pasta do
-/// executável e, em desenvolvimento, a pasta baixada por `scripts/fetch-pdfium.sh`.
+/// Where to look for the PDFium library: `ALR_PDFIUM`, the installer's resources, the executable's
+/// folder, and, in development, the folder downloaded by `scripts/fetch-pdfium.sh`.
 fn library_candidates(app: &AppHandle) -> Vec<PathBuf> {
     let name = PdfConverter::library_file_name();
     let mut out = Vec::new();
@@ -133,7 +133,7 @@ fn load_converter(app: &AppHandle) -> Result<PdfConverter, String> {
     Ok(converter)
 }
 
-/// Inicia a tarefa da fila. Ela dorme até [`MarkdownQueue::wake`].
+/// Starts the queue's task. It sleeps until [`MarkdownQueue::wake`].
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut converter: Option<Arc<PdfConverter>> = None;
@@ -145,7 +145,7 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-/// Converte tudo o que estiver na fila do projeto aberto.
+/// Converts everything in the open project's queue.
 async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>) {
     let state = app.state::<AppState>();
     loop {
@@ -209,7 +209,7 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
 
         let guard = state.project.lock().await;
         let Some(store) = guard.as_ref().filter(|s| s.root() == root) else {
-            // O projeto foi fechado ou trocado durante a conversão.
+            // The project was closed or switched during the conversion.
             continue;
         };
         let outcome = match &result {
@@ -230,7 +230,8 @@ async fn run_pending(app: &AppHandle, converter: &mut Option<Arc<PdfConverter>>)
                 "PDF conversion"
             ),
             Err(e) => {
-                // Sem conseguir gravar, a fila andaria em círculo: para até o próximo aviso.
+                // Without being able to save, the queue would go in circles: stop until the next
+                // signal.
                 tracing::error!(error = %e, "conversion result not saved");
                 return;
             }
@@ -249,14 +250,14 @@ pub async fn markdown_status(state: State<'_, AppState>) -> CommandResult<Markdo
     Ok(status_of(&state.markdown, guard.as_ref()).await)
 }
 
-/// O texto (Markdown) do PDF do estudo.
+/// The text (Markdown) of the study's PDF.
 #[tauri::command]
 pub async fn study_markdown(state: State<'_, AppState>, uuid: String) -> CommandResult<String> {
     let guard = state.project.lock().await;
     Ok(store_of(&guard)?.study_markdown(&uuid).await?)
 }
 
-/// Descarta o Markdown (ou a falha) do estudo e converte o PDF de novo.
+/// Discards the study's Markdown (or failure) and converts the PDF again.
 #[tauri::command]
 pub async fn regenerate_markdown(state: State<'_, AppState>, uuid: String) -> CommandResult<Study> {
     let study = {
@@ -267,7 +268,7 @@ pub async fn regenerate_markdown(state: State<'_, AppState>, uuid: String) -> Co
     Ok(study)
 }
 
-/// Põe de volta na fila os PDFs que falharam.
+/// Puts the PDFs that failed back in the queue.
 #[tauri::command]
 pub async fn retry_markdown_failures(state: State<'_, AppState>) -> CommandResult<MarkdownStatus> {
     let guard = state.project.lock().await;

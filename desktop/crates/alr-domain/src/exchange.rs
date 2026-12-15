@@ -1,6 +1,6 @@
-//! Arquivo de exportação do planejamento (`ai-litreview-project`, versão 1), compatível com a web
-//! nos dois sentidos. Aqui ficam as seções, a prévia de um arquivo e o plano de importação
-//! (o que entra e o que é pulado), com as regras de `app/Services/ProjectImporter.php`.
+//! Planning export file (`ai-litreview-project`, version 1), compatible with the web both ways.
+//! This module has the sections, the preview of a file, and the import plan (what goes in and what
+//! is skipped), with the rules of `app/Services/ProjectImporter.php`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -30,7 +30,7 @@ pub enum Section {
 }
 
 impl Section {
-    /// Na ordem da web (`ProjectController::EXPORT_SECTIONS`).
+    /// In the web's order (`ProjectController::EXPORT_SECTIONS`).
     pub const ALL: [Section; 9] = [
         Section::Protocol,
         Section::QuestionFramework,
@@ -66,7 +66,7 @@ impl Section {
         }
     }
 
-    /// Seções que são um objeto (as outras são listas).
+    /// Sections that are an object (the others are lists).
     pub fn is_object(self) -> bool {
         matches!(
             self,
@@ -77,7 +77,7 @@ impl Section {
         )
     }
 
-    /// Ordena e remove repetições, na ordem da web.
+    /// Sorts and removes repetitions, in the web's order.
     pub fn ordered(sections: &[Section]) -> Vec<Section> {
         Self::ALL
             .into_iter()
@@ -94,7 +94,7 @@ pub enum ExchangeError {
     NothingToImport,
 }
 
-/// O arquivo decodificado, se for uma exportação de projeto.
+/// The decoded file, if it is a project export.
 pub fn parse(text: &str) -> Result<Map<String, Value>, ExchangeError> {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) if map.get("format").and_then(Value::as_str) == Some(FORMAT) => {
@@ -116,11 +116,11 @@ pub struct Preview {
 #[serde(rename_all = "camelCase")]
 pub struct SectionPreview {
     pub section: Section,
-    /// Itens das listas (e questões da avaliação de qualidade); `None` nas outras seções.
+    /// Items of the lists (and questions of the quality assessment); `None` in the other sections.
     pub count: Option<usize>,
 }
 
-/// O que o arquivo traz, para a pessoa escolher o que importar.
+/// What the file contains, for the person to choose what to import.
 pub fn preview(data: &Map<String, Value>) -> Preview {
     let sections = Section::ALL
         .into_iter()
@@ -145,7 +145,7 @@ pub fn preview(data: &Map<String, Value>) -> Preview {
     }
 }
 
-/// Itens de uma lista. Como no PHP, um objeto JSON também é percorrido pelos seus valores.
+/// Items of a list. As in PHP, a JSON object is also iterated through its values.
 pub fn items(v: Option<&Value>) -> Vec<&Value> {
     match v {
         Some(Value::Array(a)) => a.iter().collect(),
@@ -154,7 +154,7 @@ pub fn items(v: Option<&Value>) -> Vec<&Value> {
     }
 }
 
-/// Conteúdo de uma seção, se for uma lista ou um objeto (`is_array` no PHP).
+/// Content of a section, if it is a list or an object (PHP's `is_array`).
 pub fn section_payload(data: &Map<String, Value>, section: Section) -> Option<&Value> {
     data.get(section.key())
         .filter(|v| matches!(v, Value::Array(_) | Value::Object(_)))
@@ -173,7 +173,7 @@ pub struct Counts {
     pub skipped: usize,
 }
 
-/// Resultado por seção: "atualizado" (protocolo, framework) ou contagens.
+/// Result per section: "updated" (protocol, framework) or counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SectionResult {
@@ -181,9 +181,9 @@ pub enum SectionResult {
     Counts(Counts),
 }
 
-// ------------------------------------------------------------------ protocolo
+// ------------------------------------------------------------------ protocol
 
-/// Colunas do projeto alteradas pelo protocolo: só os campos presentes no arquivo.
+/// Project columns changed by the protocol: only the fields present in the file.
 pub fn plan_protocol(payload: &Value) -> Vec<(&'static str, Option<String>)> {
     const FIELDS: [(&str, &str, Option<usize>); 5] = [
         ("description", "description", None),
@@ -255,7 +255,7 @@ pub fn plan_framework(payload: &Value) -> ProjectFramework {
     }
 }
 
-// ------------------------------------------------------------------ listas
+// ------------------------------------------------------------------ lists
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewNumbered {
@@ -264,8 +264,8 @@ pub struct NewNumbered {
     pub answer: Option<String>,
 }
 
-/// Perguntas e critérios: pula textos que o projeto já tem; mantém o código importado quando
-/// livre, senão usa o próximo.
+/// Questions and criteria: skips texts the project already has; keeps the imported code when it is
+/// free, otherwise uses the next one.
 pub fn plan_numbered(
     kind: NumberedKind,
     existing: &[(String, String)],
@@ -377,18 +377,18 @@ pub fn plan_templates(
     (out, counts)
 }
 
-// ------------------------------------------------------------------ qualidade e calibração
+// ------------------------------------------------------------------ quality and calibration
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewQualityQuestion {
     pub custom_id: String,
     pub dimension: Option<String>,
     pub question: String,
-    /// (nota, descrição), na ordem do arquivo, sem notas repetidas.
+    /// (score, description), in the file's order, without repeated scores.
     pub options: Vec<(f64, Option<String>)>,
 }
 
-/// Liga a fase quando o arquivo a traz ligada (nunca desliga) e adiciona as questões.
+/// Turns the phase on when the file has it on (never turns it off) and adds the questions.
 pub fn plan_quality(
     existing: &[(String, String)],
     payload: &Value,
@@ -449,7 +449,8 @@ pub fn plan_quality(
     (enable, out, counts)
 }
 
-/// Liga a calibração quando o arquivo a traz ligada (nunca desliga) e usa os limites do arquivo.
+/// Turns the calibration on when the file has it on (never turns it off) and uses the file's
+/// thresholds.
 pub fn plan_calibration(payload: &Value) -> (bool, Option<CalibrationSettings>, Counts) {
     let enable = php::truthy(field(payload, "enabled"));
     let thresholds = field(payload, "thresholds")
@@ -488,7 +489,7 @@ mod tests {
             })
             .to_string(),
         )
-        .expect("exportação");
+        .expect("export");
         let p = preview(&data);
         assert_eq!(p.project_name.as_deref(), Some("RSL"));
         assert_eq!(
@@ -531,7 +532,7 @@ mod tests {
         assert_eq!(fw.framework.as_deref(), Some("pcc"));
         assert_eq!(fw.elements.len(), 1);
         assert_eq!(fw.elements[0].label, "Concept");
-        assert_eq!(fw.date_to, None, "fim antes do início é descartado");
+        assert_eq!(fw.date_to, None, "an end before the start is discarded");
         assert!(!fw.date_limit);
 
         let none = plan_framework(&json!({"framework": "bogus", "elements": [{"key": "P"}]}));

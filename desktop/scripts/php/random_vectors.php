@@ -1,13 +1,13 @@
 <?php
-// Vetores de referência do sorteio do PHP para conferir a porta em Rust
-// (crates/alr-domain/src/random.rs), usada no sorteio da amostra e no bootstrap da calibração.
+// Reference vectors of PHP's random draw to check the Rust port (crates/alr-domain/src/random.rs),
+// used in the sample draw and the calibration bootstrap.
 //
-// Uso (PHP 8.2 ou mais novo, sem dependências):
+// Usage (PHP 8.2 or newer, no dependencies):
 //   php scripts/php/random_vectors.php > crates/alr-domain/tests/fixtures/php_random.json
 //   cargo test -p alr-domain --test php_parity
 //
-// Só usa Random\Engine\Mt19937 e Random\Randomizer, as mesmas chamadas do
-// SampleCalibration da web: shuffleArray() para a ordem do sorteio e getInt() no bootstrap.
+// Only uses Random\Engine\Mt19937 and Random\Randomizer, the same calls as the web's
+// SampleCalibration: shuffleArray() for the order of the draw and getInt() in the bootstrap.
 
 declare(strict_types=1);
 
@@ -15,14 +15,14 @@ use Random\Engine\Mt19937;
 use Random\Randomizer;
 
 if (PHP_VERSION_ID < 80200) {
-    fwrite(STDERR, "Precisa do PHP 8.2 ou mais novo (Random\\Randomizer).\n");
+    fwrite(STDERR, "Needs PHP 8.2 or newer (Random\\Randomizer).\n");
     exit(1);
 }
 
-// Inclui 0, negativos e valores acima de 32 bits: o Mt19937 usa os 32 bits de baixo.
+// Includes 0, negatives, and values above 32 bits: Mt19937 uses the low 32 bits.
 $seeds = [0, 1, 7, 42, 123, 2026, 987654321, 4294967295, 4294967296 + 5, -1, -123456];
 
-// Intervalos do bootstrap (0..n-1) e alguns de controle (potência de dois, um só valor).
+// Ranges of the bootstrap (0..n-1) and some control ones (power of two, a single value).
 $ranges = [[0, 0], [0, 1], [0, 6], [0, 15], [0, 30], [0, 99], [0, 999], [0, 4095], [5, 5000]];
 
 $out = [
@@ -34,7 +34,7 @@ $out = [
 ];
 
 foreach ($seeds as $seed) {
-    // Saída bruta do motor: generate() devolve 4 bytes little-endian.
+    // Raw output of the engine: generate() returns 4 little-endian bytes.
     $engine = new Mt19937($seed);
     $raw = [];
     for ($i = 0; $i < 20; $i++) {
@@ -51,7 +51,7 @@ foreach ($seeds as $seed) {
         $out['get_int'][] = ['seed' => $seed, 'min' => $min, 'max' => $max, 'values' => $values];
     }
 
-    // A ordem do sorteio: ids crescentes embaralhados (tamanhos variados, como amostras reais).
+    // The order of the draw: ascending ids shuffled (varied sizes, like real samples).
     foreach ([1, 2, 10, 31, 50, 257, 3002] as $n) {
         $r = new Randomizer(new Mt19937($seed));
         $out['shuffle'][] = ['seed' => $seed, 'n' => $n, 'values' => $r->shuffleArray(range(1, $n))];

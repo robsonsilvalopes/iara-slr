@@ -1,10 +1,10 @@
-//! Regras dos modelos de IA que precisam bater com a web (`ReasoningEffort.php`): os níveis de
-//! esforço de raciocínio que cada modelo do OpenRouter aceita e o parâmetro do pedido.
+//! AI model rules that must match the web (`ReasoningEffort.php`): the reasoning effort levels each
+//! OpenRouter model accepts and the request parameter.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Onde o modelo roda. Na web: `available_models.type` (`openrouter` | `local`).
+/// Where the model runs. On the web: `available_models.type` (`openrouter` | `local`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
@@ -15,7 +15,7 @@ pub enum Provider {
 impl Provider {
     pub const ALL: [Provider; 2] = [Provider::OpenRouter, Provider::Ollama];
 
-    /// Nome estável (fila de tarefas, arquivos).
+    /// Stable name (task queue, files).
     pub fn as_str(self) -> &'static str {
         match self {
             Provider::OpenRouter => "openRouter",
@@ -27,7 +27,7 @@ impl Provider {
         Self::ALL.into_iter().find(|p| p.as_str() == value)
     }
 
-    /// O `type` da tabela `available_models` da web.
+    /// The `type` of the web's `available_models` table.
     pub fn web_type(self) -> &'static str {
         match self {
             Provider::OpenRouter => "openrouter",
@@ -43,7 +43,7 @@ impl Provider {
     }
 }
 
-/// Esforço de raciocínio de uma triagem do OpenRouter, do menor ao maior.
+/// Reasoning effort of an OpenRouter screening, from lowest to highest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReasoningEffort {
@@ -55,7 +55,7 @@ pub enum ReasoningEffort {
 }
 
 impl ReasoningEffort {
-    /// Os níveis que uma triagem pode usar, do menor ao maior raciocínio.
+    /// The levels a screening can use, from least to most reasoning.
     pub const LEVELS: [ReasoningEffort; 5] = [
         ReasoningEffort::None,
         ReasoningEffort::Minimal,
@@ -64,8 +64,8 @@ impl ReasoningEffort {
         ReasoningEffort::High,
     ];
 
-    /// Padrão quando o modelo aceita: melhor recall na triagem por título e resumo
-    /// (Heller et al., 2026).
+    /// Default when the model accepts it: best recall in title and abstract screening (Heller et
+    /// al., 2026).
     pub const PREFERRED: ReasoningEffort = ReasoningEffort::Medium;
 
     pub fn as_str(self) -> &'static str {
@@ -82,13 +82,13 @@ impl ReasoningEffort {
         Self::LEVELS.into_iter().find(|l| l.as_str() == value)
     }
 
-    /// O trecho extra do corpo do `chat/completions` para este esforço.
+    /// The extra part of the `chat/completions` body for this effort.
     pub fn request_parameters(effort: Option<Self>) -> Option<Value> {
         effort.map(|e| json!({ "effort": e.as_str() }))
     }
 }
 
-/// Os níveis que o modelo aceita e o que vem marcado.
+/// The levels the model accepts and the preselected one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EffortLevels {
@@ -96,10 +96,10 @@ pub struct EffortLevels {
     pub default: Option<ReasoningEffort>,
 }
 
-/// Níveis e padrão a partir do objeto `reasoning` de um modelo em `GET /api/v1/models`:
-/// `supported_efforts` lista os níveis aceitos (`null`: todos; ausente: o esforço não pode ser
-/// escolhido), `default_effort` é o nível do próprio modelo, e modelos com `mandatory` não
-/// desligam o raciocínio (`none`).
+/// Levels and default from the `reasoning` object of a model in `GET /api/v1/models`:
+/// `supported_efforts` lists the accepted levels (`null`: all; absent: the effort cannot be
+/// chosen), `default_effort` is the model's own level, and models with `mandatory` cannot turn
+/// reasoning off (`none`).
 pub fn effort_levels(reasoning: Option<&Value>) -> EffortLevels {
     let Some(reasoning) = reasoning.and_then(Value::as_object) else {
         return EffortLevels::default();
@@ -131,7 +131,7 @@ pub fn effort_levels(reasoning: Option<&Value>) -> EffortLevels {
     } else if let Some(d) = model_default.filter(|d| levels.contains(d)) {
         d
     } else {
-        // O padrão do modelo está acima dos níveis oferecidos aqui (xhigh, max): o maior.
+        // The model's default is above the levels offered here (xhigh, max): use the highest.
         highest
     };
     EffortLevels {
@@ -140,7 +140,7 @@ pub fn effort_levels(reasoning: Option<&Value>) -> EffortLevels {
     }
 }
 
-/// `!empty()` do PHP para os valores que aparecem num JSON.
+/// PHP's `!empty()` for the values that appear in a JSON.
 fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
@@ -152,8 +152,8 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
-/// Tokens de raciocínio de uma resposta do `chat/completions` (já fazem parte de
-/// `completion_tokens` e são cobrados como saída).
+/// Reasoning tokens of a `chat/completions` response (already part of `completion_tokens` and
+/// charged as output).
 pub fn reasoning_tokens(usage: Option<&Value>) -> Option<u64> {
     let tokens = usage?
         .get("completion_tokens_details")?
@@ -165,14 +165,14 @@ pub fn reasoning_tokens(usage: Option<&Value>) -> Option<u64> {
     }
 }
 
-/// Preço por token como o OpenRouter manda (`"0.0000025"`), em dólares por milhão de tokens.
+/// Price per token as OpenRouter sends it (`"0.0000025"`), in dollars per million tokens.
 pub fn price_per_million(per_token: Option<&Value>) -> Option<f64> {
     let value = match per_token? {
         Value::Number(n) => n.as_f64()?,
         Value::String(s) => s.trim().parse::<f64>().ok()?,
         _ => return None,
     };
-    // -1 marca preço variável (roteadores como openrouter/auto).
+    // -1 marks a variable price (routers such as openrouter/auto).
     (value >= 0.0).then_some(value * 1_000_000.0)
 }
 
@@ -185,7 +185,7 @@ mod tests {
         effort_levels(Some(&v))
     }
 
-    // Os mesmos casos do ReasoningEffortTest.php da web.
+    // The same cases as the web's ReasoningEffortTest.php.
 
     #[test]
     fn levels_follow_the_models_supported_efforts() {

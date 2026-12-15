@@ -1,9 +1,10 @@
-//! Tarefa da busca de PDFs de acesso aberto (`DownloadStudyPdf` da web): um estudo por tarefa.
-//! O grupo é a busca; o resultado de cada estudo (achado, não achado, pulado, os links) fica na
-//! coluna `result` da tarefa, que a janela da busca mostra.
+//! Open-access PDF search task (the web's `DownloadStudyPdf`): one study per task. The group is the
+//! search; the result of each study (found, not found, skipped, the links) goes into the task's
+//! `result` column, which the search window shows.
 //!
-//! Uma tentativa só, como na web: os motivos de não achar são respostas, não falhas. O e-mail de
-//! contato e a chave do CORE são lidos quando a tarefa roda, para a chave nunca ir para a fila.
+//! A single attempt, as on the web: the reasons for not finding are answers, not failures. The
+//! contact e-mail and the CORE key are read when the task runs, so that the key never goes into the
+//! queue.
 
 use std::sync::Arc;
 
@@ -15,21 +16,21 @@ use serde_json::{json, Value};
 use crate::{BoxFuture, Failure, Runner};
 
 pub const OPEN_ACCESS_KIND: &str = "openAccessPdf";
-/// Provedor das tarefas de download (limite próprio de tarefas simultâneas).
+/// Provider of the download tasks (its own limit of simultaneous tasks).
 pub const OPEN_ACCESS_PROVIDER: &str = "openAccess";
 
-/// Credenciais lidas na hora da busca.
+/// Credentials read at search time.
 pub type CredentialsResolver = Arc<dyn Fn() -> OaCredentials + Send + Sync>;
-/// Avisado quando um PDF novo foi gravado (a conversão para Markdown começa).
+/// Called when a new PDF has been saved (the conversion to Markdown starts).
 pub type PdfAdded = Arc<dyn Fn() + Send + Sync>;
 
-/// Resultado de um estudo na busca.
+/// Result of a study in the search.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum PdfSearchResult {
     #[serde(rename_all = "camelCase")]
     Found {
-        /// Domínio de onde o PDF veio.
+        /// Domain the PDF came from.
         source: String,
         via: String,
         size: usize,
@@ -38,11 +39,11 @@ pub enum PdfSearchResult {
         reason: alr_sources::NotFound,
         links: Vec<OaLink>,
     },
-    /// `alreadyHasPdf`, `uploadedMeanwhile` ou `studyDeleted`.
+    /// `alreadyHasPdf`, `uploadedMeanwhile`, or `studyDeleted`.
     Skipped { reason: String },
 }
 
-/// A tarefa de um estudo numa busca. O grupo é a busca; o alvo, o estudo.
+/// The task of a study in a search. The group is the search; the target, the study.
 pub fn open_access_task(search: &str, study: &str) -> NewTask {
     NewTask {
         group_uuid: search.to_string(),

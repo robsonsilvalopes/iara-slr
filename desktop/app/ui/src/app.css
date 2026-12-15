@@ -186,7 +186,7 @@ textarea {
   word-break: break-all;
 }
 
-/* ---------------------------------------------------------------- páginas do projeto */
+/* ---------------------------------------------------------------- project pages */
 
 .page {
   max-width: 900px;
@@ -315,9 +315,9 @@ textarea.mono {
   overflow-wrap: anywhere;
 }
 
-/* ---------------------------------------------------------------- impressão do relatório */
+/* ---------------------------------------------------------------- report printing */
 
-/* O relatório imprime uma cópia do documento posta fora do app; o resto some. */
+/* The report prints a copy of the document placed outside the app; the rest is hidden. */
 #print-root {
   display: none;
 }

@@ -1,4 +1,4 @@
-//! Perguntas de pesquisa, critérios de inclusão e de exclusão, e strings de busca.
+//! Research questions, inclusion and exclusion criteria, and search strings.
 
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +7,7 @@ use crate::php;
 pub const CUSTOM_ID_MAX: usize = 30;
 pub const DATABASE_MAX: usize = 250;
 
-/// Listas numeradas do protocolo: o código (`RQ1`, `IC1`, `EC1`) e um texto.
+/// Numbered lists of the protocol: the code (`RQ1`, `IC1`, `EC1`) and a text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NumberedKind {
@@ -31,7 +31,7 @@ impl NumberedKind {
         }
     }
 
-    /// Campo do texto no JSON de exportação da web.
+    /// Text field in the web's export JSON.
     pub fn text_field(self) -> &'static str {
         match self {
             NumberedKind::ResearchQuestion => "research_question",
@@ -40,7 +40,7 @@ impl NumberedKind {
         }
     }
 
-    /// Só as perguntas de pesquisa têm resposta (preenchida no relatório).
+    /// Only research questions have an answer (filled in on the report).
     pub fn has_answer(self) -> bool {
         self == NumberedKind::ResearchQuestion
     }
@@ -55,13 +55,13 @@ pub struct NumberedItem {
     pub answer: Option<String>,
 }
 
-/// Item enviado pela interface. Código vazio: o próximo livre (`RQ3`...).
+/// Item sent by the interface. Empty code: the next free one (`RQ3`...).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NumberedInput {
     pub custom_id: Option<String>,
     pub text: String,
-    /// `None` mantém a resposta atual numa alteração.
+    /// `None` keeps the current answer in an update.
     pub answer: Option<String>,
 }
 
@@ -103,7 +103,7 @@ impl NumberedInput {
     }
 }
 
-/// Próximo código livre: o maior `<PREFIXO><n>` mais um.
+/// Next free code: the highest `<PREFIX><n>` plus one.
 pub fn next_custom_id<'a>(
     prefix: &str,
     existing: impl IntoIterator<Item = &'a str>,
@@ -128,7 +128,7 @@ pub fn next_custom_id<'a>(
     format!("{prefix}{}", max + 1)
 }
 
-/// Bases com API de busca (`search_strings.api_source`).
+/// Databases with a search API (`search_strings.api_source`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiSource {
@@ -231,7 +231,7 @@ mod tests {
             answer: None,
         }
         .normalized()
-        .expect("válido");
+        .expect("valid");
         assert_eq!(ok.custom_id, None);
         assert_eq!(ok.text, "What?");
 
@@ -250,7 +250,7 @@ mod tests {
             api_source: Some(ApiSource::Scopus),
             string: " TITLE-ABS-KEY(x) ".into(),
         };
-        let ok = input.clone().normalized().expect("válido");
+        let ok = input.clone().normalized().expect("valid");
         assert_eq!(ok.database, "Scopus");
         assert_eq!(ok.string, "TITLE-ABS-KEY(x)");
         assert_eq!(

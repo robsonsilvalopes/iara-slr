@@ -1,14 +1,14 @@
-//! Comportamentos do PHP que a versão web usa ao ler e normalizar dados, reproduzidos
-//! para que o desktop aceite e normalize um arquivo exatamente como a web.
+//! PHP behaviors that the web version relies on when reading and normalizing data, reproduced so
+//! that the desktop accepts and normalizes a file exactly like the web.
 
 use serde_json::Value;
 
-/// `trim()` do PHP: só espaço, \t, \n, \r, \0 e \x0B (não os espaços Unicode).
+/// PHP's `trim()`: only space, \t, \n, \r, \0, and \x0B (not the Unicode spaces).
 pub fn trim(s: &str) -> &str {
     s.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0B'])
 }
 
-/// `preg_replace('/\s+/', ' ', $s)` sem a flag `u`: só espaços ASCII.
+/// `preg_replace('/\s+/', ' ', $s)` without the `u` flag: only ASCII spaces.
 pub fn collapse_ws(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut in_ws = false;
@@ -26,13 +26,13 @@ pub fn collapse_ws(s: &str) -> String {
     out
 }
 
-/// `mb_substr($s, 0, $n)`: os primeiros `n` caracteres.
+/// `mb_substr($s, 0, $n)`: the first `n` characters.
 pub fn truncate(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// `(string)` de um valor escalar, como o PHP converte (bool true = "1", false = "").
-/// Arrays, objetos e null dão `None`.
+/// `(string)` of a scalar value, as PHP converts it (bool true = "1", false = ""). Arrays, objects,
+/// and null give `None`.
 pub fn scalar_string(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
@@ -51,14 +51,14 @@ fn number_string(n: &serde_json::Number) -> String {
         return u.to_string();
     }
     match n.as_f64() {
-        // PHP escreve floats inteiros sem casas: (string) 2.0 === "2"
+        // PHP writes integral floats without decimals: (string) 2.0 === "2"
         Some(f) if f.fract() == 0.0 && f.abs() < 1e15 => format!("{f:.0}"),
         Some(f) => f.to_string(),
         None => n.to_string(),
     }
 }
 
-/// `ProjectImporter::text()`: escalar aparado, senão texto vazio.
+/// `ProjectImporter::text()`: trimmed scalar, otherwise empty text.
 pub fn text(v: Option<&Value>) -> String {
     v.and_then(scalar_string)
         .map(|s| trim(&s).to_string())
@@ -77,7 +77,7 @@ pub fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// `is_numeric($v)` e o valor, para números e textos numéricos.
+/// `is_numeric($v)` and the value, for numbers and numeric texts.
 pub fn numeric(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
@@ -86,7 +86,7 @@ pub fn numeric(v: &Value) -> Option<f64> {
     }
 }
 
-/// Texto numérico no sentido do PHP 8: espaços nas pontas, sinal, dígitos, ponto e expoente.
+/// Numeric text in the PHP 8 sense: spaces at the ends, sign, digits, point, and exponent.
 pub fn numeric_str(s: &str) -> Option<f64> {
     let t = s.trim_matches([' ', '\t', '\n', '\r', '\x0B', '\x0C']);
     let valid = !t.is_empty()
@@ -113,8 +113,8 @@ pub fn bool_flag(v: &Value) -> bool {
     }
 }
 
-/// Chave de comparação do importador: aparado, espaços colapsados, minúsculas;
-/// vários valores unidos por U+001F.
+/// Comparison key of the importer: trimmed, spaces collapsed, lowercase; several values joined by
+/// U+001F.
 pub fn compare_key(values: &[&str]) -> String {
     values
         .iter()
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn comparison_key() {
-        assert_eq!(compare_key(&["  Uso  de\tLLMs "]), "uso de llms");
+        assert_eq!(compare_key(&["  Use  of\tLLMs "]), "use of llms");
         assert_eq!(compare_key(&["A", "B"]), "a\u{1F}b");
     }
 }

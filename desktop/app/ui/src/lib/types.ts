@@ -1,4 +1,4 @@
-// Tipos espelhados dos comandos Rust (app/src-tauri/src/commands.rs).
+// Types mirrored from the Rust commands (app/src-tauri/src/commands.rs).
 
 export type SecretKey =
   | "openRouterApiKey"
@@ -119,7 +119,7 @@ export interface ProjectView {
   steps: StepStatus[];
 }
 
-// ---------------------------------------------------------------- planejamento
+// ---------------------------------------------------------------- planning
 
 export type NumberedKind = "researchQuestion" | "inclusionCriterion" | "exclusionCriterion";
 
@@ -133,7 +133,7 @@ export interface NumberedItem {
 export interface NumberedInput {
   customId: string | null;
   text: string;
-  /** `null` mantém a resposta atual numa alteração. */
+  /** `null` keeps the current answer in an update. */
   answer: string | null;
 }
 
@@ -184,7 +184,7 @@ export interface FrameworkDefinition {
   elements: { key: string; label: string; search: boolean }[];
 }
 
-/** Mesmo JSON da web (snake_case). */
+/** Same JSON as the web (snake_case). */
 export interface FrameworkElement {
   key: string;
   label: string;
@@ -273,7 +273,7 @@ export interface CommandError {
   message: string;
 }
 
-// ---------------------------------------------------------------- estudos (Fase 2)
+// ---------------------------------------------------------------- studies (Phase 2)
 
 export interface Study {
   uuid: string;
@@ -299,21 +299,21 @@ export interface Study {
   extractionStatus: boolean | null;
   pdfPath: string | null;
   mdPath: string | null;
-  /** Por que o PDF não virou texto. */
+  /** Why the PDF did not become text. */
   markdownError: MarkdownError | null;
   createdAt: string;
 }
 
 export type MarkdownError = "noText" | "encrypted" | "unreadable" | "missing";
 
-/** Situação da extração do texto dos PDFs do projeto (evento `markdown-status`). */
+/** State of the text extraction of the project's PDFs (`markdown-status` event). */
 export interface MarkdownStatus {
   pending: number;
   done: number;
   failed: number;
-  /** Código do estudo em conversão. */
+  /** Code of the study being converted. */
   current: string | null;
-  /** O conversor (PDFium) não está disponível. */
+  /** The converter (PDFium) is not available. */
   unavailable: boolean;
 }
 
@@ -451,7 +451,7 @@ export interface AutoDuplicatesResult {
   kept: number;
 }
 
-// ---------------------------------------------------------------- busca nas bases (Fase 2b)
+// ---------------------------------------------------------------- database search (Phase 2b)
 
 export interface SearchItem {
   name: string | null;
@@ -483,7 +483,7 @@ export interface SearchImportResult {
   skipped: number;
 }
 
-// ---------------------------------------------------------------- modelos de IA (Fase 3)
+// ---------------------------------------------------------------- AI models (Phase 3)
 
 export type Provider = "openRouter" | "ollama";
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
@@ -493,7 +493,7 @@ export interface EffortLevels {
   default: ReasoningEffort | null;
 }
 
-/** Um modelo de "Meus modelos". Preços em dólares por milhão de tokens. */
+/** A model of "My models". Prices in dollars per million tokens. */
 export interface AvailableModel {
   provider: Provider;
   modelId: string;
@@ -519,7 +519,7 @@ export interface CatalogEntry {
 export interface CatalogView {
   fetchedAt: string;
   models: CatalogEntry[];
-  /** A atualização falhou; o catálogo é o guardado. */
+  /** The refresh failed; the catalog is the cached one. */
   refreshError: CommandError | null;
 }
 
@@ -557,7 +557,7 @@ export interface ModelTestResult {
   pretty: string;
 }
 
-// ---------------------------------------------------------------- fila de tarefas
+// ---------------------------------------------------------------- task queue
 
 export interface TaskCounts {
   pending: number;
@@ -575,7 +575,7 @@ export interface TaskGroup {
   lastError: string | null;
 }
 
-// ---------------------------------------------------------------- seleção inicial
+// ---------------------------------------------------------------- initial selection
 
 export type ScreeningKind = "human" | "openRouter" | "ollama";
 export type Scope = "all" | "sample" | "rest";
@@ -652,7 +652,7 @@ export interface StudyScreening {
   cost: number | null;
 }
 
-/** Um estudo na tela de uma triagem, com a decisão e os critérios dela. */
+/** A study on a screening's screen, with that screening's decision and criteria. */
 export interface ScreenedStudy {
   uuid: string;
   customId: string;
@@ -789,7 +789,7 @@ export interface ConfigView {
   evaluation: ConfigEvaluation;
 }
 
-/** Os nomes seguem o JSON da web (snake_case). */
+/** The names follow the web's JSON (snake_case). */
 export interface CalibrationSettings {
   recall: number;
   kappa: number;
@@ -846,7 +846,7 @@ export interface ScreeningImportResult {
   missingCriteria: string[];
 }
 
-// ---------------------------------------------------------------- extração e qualidade (Fase 6)
+// ---------------------------------------------------------------- extraction and quality (Phase 6)
 
 export type RunPhase = "extraction" | "quality";
 
@@ -893,7 +893,7 @@ export interface RunReply {
   error: string | null;
   inputAi: string | null;
   outputAi: string | null;
-  /** Trechos por uuid do campo ou da questão. */
+  /** Passages by uuid of the field or question. */
   evidence: Record<string, string[]>;
   durationMs: number | null;
   inputTokens: number | null;
@@ -962,7 +962,7 @@ export interface QualityDetail {
   reply: RunReply;
 }
 
-// ---------------------------------------------------------------- relatório e PRISMA (Fase 7)
+// ---------------------------------------------------------------- report and PRISMA (Phase 7)
 
 export interface PhaseCriteria {
   inclusion: string[];
@@ -978,7 +978,7 @@ export interface ReportStudy {
   duplicates: boolean | null;
   initial: boolean | null;
   finalStatus: boolean | null;
-  /** Por fase: `duplicates`, `initial`, `final`. */
+  /** By phase: `duplicates`, `initial`, `final`. */
   criteria: Partial<Record<"duplicates" | "initial" | "final", PhaseCriteria>>;
 }
 
@@ -1010,7 +1010,7 @@ export interface QualityReport {
     customId: string;
     dimension: string | null;
     question: string;
-    /** [nota, descrição] */
+    /** [score, description] */
     options: [string, string | null][];
   }[];
   maxTotal: number;
@@ -1055,7 +1055,7 @@ export interface ProjectReport {
   sankey: SankeyNumbers;
 }
 
-/** Chaves da web (snake_case), como em `project.prisma_flow`. */
+/** Web keys (snake_case), as in `project.prisma_flow`. */
 export type FlowKey =
   | "registers"
   | "duplicates"
@@ -1116,7 +1116,7 @@ export interface PrismaView {
 
 export type ReportExportKind = "flowSvg" | "flowPng" | "checklist" | "report";
 
-// ---------------------------------------------------------------- sincronização (Fase 8)
+// ---------------------------------------------------------------- sync (Phase 8)
 
 export type SyncModeName = "manual" | "auto" | "paused";
 

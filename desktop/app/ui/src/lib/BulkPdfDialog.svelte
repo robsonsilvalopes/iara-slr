@@ -8,7 +8,7 @@
   let { onclose, onchange }: { onclose: () => void; onchange: () => void } = $props();
 
   let result = $state<BulkPdfResult | null>(null);
-  /** Código digitado para cada PDF sem estudo, pelo caminho do arquivo. */
+  /** Code typed for each PDF without a study, by file path. */
   let codes = $state<Record<string, string>>({});
   let options = $state<StudyRow[]>([]);
   let busy = $state(false);

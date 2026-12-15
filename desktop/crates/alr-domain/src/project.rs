@@ -1,15 +1,15 @@
-//! Informações gerais do projeto (uma revisão sistemática por projeto).
+//! General information of the project (one systematic review per project).
 //!
-//! Espelha as colunas de `projects` da versão web que descrevem o projeto. Os campos do
-//! framework de perguntas, da calibração e do PRISMA são guardados no banco desde a Fase 0,
-//! mas só ganham regras e telas nas fases seguintes.
+//! Mirrors the columns of the web version's `projects` that describe the project. The fields of the
+//! question framework, the calibration, and PRISMA have been stored in the database since Phase 0,
+//! but only get rules and screens in the following phases.
 
 use serde::{Deserialize, Serialize};
 
-/// Tamanho máximo do nome do projeto (a web usa `string`, 255 caracteres).
+/// Maximum size of the project name (the web uses `string`, 255 characters).
 pub const NAME_MAX_CHARS: usize = 255;
 
-/// Informações gerais do projeto, como a interface as vê.
+/// General information of the project, as the interface sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectInfo {
@@ -26,7 +26,7 @@ pub struct ProjectInfo {
     pub updated_at: String,
 }
 
-/// Alteração das informações gerais enviada pela interface.
+/// Change to the general information sent by the interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectInfoUpdate {
@@ -49,7 +49,7 @@ pub enum ValidationError {
 }
 
 impl ProjectInfoUpdate {
-    /// Normaliza (apara espaços; texto vazio vira ausente) e valida.
+    /// Normalizes (trims spaces; empty text becomes absent) and validates.
     pub fn normalized(self) -> Result<Self, ValidationError> {
         let name = validate_name(&self.name)?;
         Ok(Self {
@@ -64,7 +64,7 @@ impl ProjectInfoUpdate {
     }
 }
 
-/// Valida o nome de um projeto e devolve-o aparado.
+/// Validates a project name and returns it trimmed.
 pub fn validate_name(name: &str) -> Result<String, ValidationError> {
     let name = name.trim();
     if name.is_empty() {
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn trims_and_drops_empty_text() {
-        let u = update("  Minha RSL ").normalized().expect("válido");
+        let u = update("  Minha RSL ").normalized().expect("valid");
         assert_eq!(u.name, "Minha RSL");
         assert_eq!(u.description, None);
         assert_eq!(u.objective.as_deref(), Some("Mapear ferramentas"));

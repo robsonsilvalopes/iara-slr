@@ -1,8 +1,8 @@
-//! Fila de tarefas em segundo plano (Fase 3): a tabela `tasks` e as mudanças de estado.
+//! Background task queue (Phase 3): the `tasks` table and the state changes.
 //!
-//! O executor (`alr-jobs`) trabalha com um [`TaskStore`], que só enxerga esta tabela e pode ser
-//! clonado à vontade. Cada mudança de estado confere o estado anterior, para que um resultado
-//! atrasado nunca sobrescreva um cancelamento.
+//! The executor (`alr-jobs`) works with a [`TaskStore`], which only sees this table and can be
+//! cloned freely. Each state change checks the previous state, so that a late result never
+//! overwrites a cancellation.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,7 +44,7 @@ impl TaskState {
     }
 }
 
-/// Uma tarefa nova.
+/// A new task.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewTask {
     pub group_uuid: String,
@@ -64,7 +64,7 @@ pub struct Task {
     pub target: Option<String>,
     pub payload: Value,
     pub state: TaskState,
-    /// Execuções iniciadas (inclui a atual).
+    /// Runs started (includes the current one).
     pub attempts: u32,
     pub not_before: Option<i64>,
     pub error: Option<String>,
@@ -73,7 +73,7 @@ pub struct Task {
     pub updated_at: String,
 }
 
-/// Quantas tarefas de um grupo estão em cada estado.
+/// How many tasks of a group are in each state.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskCounts {
@@ -89,13 +89,13 @@ impl TaskCounts {
         self.pending + self.running + self.done + self.failed + self.cancelled
     }
 
-    /// Ainda há o que executar.
+    /// There is still something to run.
     pub fn active(&self) -> bool {
         self.pending + self.running > 0
     }
 }
 
-/// Um grupo de tarefas (uma triagem, uma extração...).
+/// A group of tasks (a screening, an extraction...).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskGroup {
@@ -103,17 +103,17 @@ pub struct TaskGroup {
     pub kind: String,
     pub provider: String,
     pub counts: TaskCounts,
-    /// Erro mais recente entre as tarefas que falharam.
+    /// Most recent error among the failed tasks.
     pub last_error: Option<String>,
 }
 
-/// Acesso à tabela `tasks` do projeto aberto. Clonar é barato.
+/// Access to the `tasks` table of the open project. Cloning is cheap.
 #[derive(Debug, Clone)]
 pub struct TaskStore {
     pool: SqlitePool,
 }
 
-/// Agora em milissegundos desde 1970 (UTC).
+/// Now in milliseconds since 1970 (UTC).
 pub fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
@@ -147,7 +147,7 @@ fn read_task(row: &SqliteRow) -> Result<Task, StoreError> {
 }
 
 impl ProjectStore {
-    /// A fila de tarefas deste projeto.
+    /// This project's task queue.
     pub fn tasks(&self) -> TaskStore {
         TaskStore {
             pool: self.pool.clone(),
@@ -156,8 +156,8 @@ impl ProjectStore {
 }
 
 impl TaskStore {
-    /// Põe as tarefas na fila. Uma tarefa com o mesmo grupo e alvo de outra já existente é
-    /// ignorada. Devolve quantas entraram.
+    /// Puts the tasks in the queue. A task with the same group and target as an existing one is
+    /// ignored. Returns how many were queued.
     pub async fn enqueue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let now = time::now();
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -183,9 +183,9 @@ impl TaskStore {
         Ok(added)
     }
 
-    /// Põe tarefas na fila de novo: as que já terminaram (feitas, com falha ou canceladas)
-    /// voltam a pendentes com o payload novo; as pendentes ou rodando ficam como estão.
-    /// Devolve quantas entraram ou voltaram.
+    /// Puts tasks in the queue again: those that already finished (done, failed, or canceled)
+    /// become pending again with the new payload; the pending or running ones stay as they are.
+    /// Returns how many were added or came back.
     pub async fn requeue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let now = time::now();
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -209,7 +209,8 @@ impl TaskStore {
         Ok(added)
     }
 
-    /// Tarefas interrompidas (app fechado no meio): voltam para a fila, sem contar a tentativa.
+    /// Interrupted tasks (app closed midway): they go back to the queue, without counting the
+    /// attempt.
     pub async fn reset_interrupted(&self) -> Result<u64, StoreError> {
         Ok(sqlx::query(
             "UPDATE tasks SET state = 'pending', attempts = max(attempts - 1, 0), updated_at = ? \
@@ -221,7 +222,7 @@ impl TaskStore {
         .rows_affected())
     }
 
-    /// Pega a próxima tarefa do provedor que já pode rodar e a marca como `running`.
+    /// Takes the provider's next task that can already run and marks it as `running`.
     pub async fn claim(&self, provider: &str) -> Result<Option<Task>, StoreError> {
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE tasks SET state = 'running', attempts = attempts + 1, updated_at = ? \
@@ -237,7 +238,7 @@ impl TaskStore {
         row.as_ref().map(read_task).transpose()
     }
 
-    /// Quando a próxima tarefa adiada do provedor pode rodar (ms desde 1970).
+    /// When the provider's next postponed task can run (ms since 1970).
     pub async fn next_not_before(&self, provider: &str) -> Result<Option<i64>, StoreError> {
         Ok(sqlx::query_scalar(
             "SELECT min(not_before) FROM tasks WHERE provider = ? AND state = 'pending' \
@@ -275,13 +276,13 @@ impl TaskStore {
             > 0)
     }
 
-    /// Terminou bem. Devolve `false` se a tarefa não estava mais rodando (foi cancelada).
+    /// Finished well. Returns `false` if the task was no longer running (it was canceled).
     pub async fn complete(&self, id: i64, result: &Value) -> Result<bool, StoreError> {
         self.finish_running(id, TaskState::Done, None, Some(result), None, 0)
             .await
     }
 
-    /// Falha temporária: volta para a fila, para rodar a partir de `not_before`.
+    /// Temporary failure: goes back to the queue, to run from `not_before` on.
     pub async fn retry_later(
         &self,
         id: i64,
@@ -299,27 +300,27 @@ impl TaskStore {
         .await
     }
 
-    /// Falha definitiva.
+    /// Permanent failure.
     pub async fn fail(&self, id: i64, error: &str) -> Result<bool, StoreError> {
         self.finish_running(id, TaskState::Failed, Some(error), None, None, 0)
             .await
     }
 
-    /// Interrompida porque o executor parou (projeto fechado): volta para a fila sem contar a
-    /// tentativa.
+    /// Interrupted because the executor stopped (project closed): goes back to the queue without
+    /// counting the attempt.
     pub async fn release(&self, id: i64) -> Result<bool, StoreError> {
         self.finish_running(id, TaskState::Pending, None, None, None, -1)
             .await
     }
 
-    /// Interrompida por um cancelamento.
+    /// Interrupted by a cancellation.
     pub async fn mark_cancelled(&self, id: i64) -> Result<bool, StoreError> {
         self.finish_running(id, TaskState::Cancelled, None, None, None, 0)
             .await
     }
 
-    /// Cancela as tarefas do grupo que ainda não começaram. As que estão rodando são
-    /// interrompidas pelo executor.
+    /// Cancels the group's tasks that have not started yet. The running ones are interrupted by the
+    /// executor.
     pub async fn cancel_pending(&self, group_uuid: &str) -> Result<u64, StoreError> {
         Ok(sqlx::query(
             "UPDATE tasks SET state = 'cancelled', updated_at = ? \
@@ -332,8 +333,8 @@ impl TaskStore {
         .rows_affected())
     }
 
-    /// Põe de volta na fila as tarefas do grupo que falharam ou foram canceladas
-    /// ("reprocessar só pendentes", como na web).
+    /// Puts the group's failed or canceled tasks back in the queue ("reprocess only pending", as on
+    /// the web).
     pub async fn retry_group(&self, group_uuid: &str) -> Result<u64, StoreError> {
         Ok(sqlx::query(
             "UPDATE tasks SET state = 'pending', attempts = 0, error = NULL, not_before = NULL, \
@@ -346,8 +347,8 @@ impl TaskStore {
         .rows_affected())
     }
 
-    /// Apaga o grupo inteiro (a triagem foi apagada). Não mexe nas que estão rodando: cancele
-    /// antes.
+    /// Deletes the whole group (the screening was deleted). Does not touch the running ones: cancel
+    /// first.
     pub async fn delete_group(&self, group_uuid: &str) -> Result<u64, StoreError> {
         Ok(
             sqlx::query("DELETE FROM tasks WHERE group_uuid = ? AND state <> 'running'")
@@ -369,7 +370,7 @@ impl TaskStore {
         read_task(&row)
     }
 
-    /// As tarefas do grupo, na ordem da fila.
+    /// The group's tasks, in queue order.
     pub async fn group_tasks(&self, group_uuid: &str) -> Result<Vec<Task>, StoreError> {
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM tasks WHERE group_uuid = ? ORDER BY id"
@@ -380,7 +381,7 @@ impl TaskStore {
         rows.iter().map(read_task).collect()
     }
 
-    /// Os grupos com as contagens, do mais recente ao mais antigo.
+    /// The groups with their counts, from the most recent to the oldest.
     pub async fn groups(&self) -> Result<Vec<TaskGroup>, StoreError> {
         let rows = sqlx::query(
             "SELECT group_uuid, min(kind) AS kind, min(provider) AS provider, \

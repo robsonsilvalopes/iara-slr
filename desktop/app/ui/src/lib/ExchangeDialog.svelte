@@ -14,11 +14,11 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
-  // Exportar
+  // Export
   let exportSections = $state<Section[]>([...SECTIONS]);
   let exportedTo = $state<string | null>(null);
 
-  // Importar
+  // Import
   let file = $state<string | null>(null);
   let preview = $state<ImportPreview | null>(null);
   let importSections = $state<Section[]>([]);

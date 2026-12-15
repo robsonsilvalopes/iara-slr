@@ -1,5 +1,6 @@
-//! Extração e avaliação de qualidade (Fase 6): campos e questões, execuções sobre os incluídos
-//! na seleção final, respostas da IA com `_evidence`, edição humana e as planilhas.
+//! Extraction and quality assessment (Phase 6): fields and questions, runs over the studies
+//! included in the final selection, AI responses with `_evidence`, human editing, and the
+//! spreadsheets.
 
 #![allow(clippy::unwrap_used)]
 
@@ -25,7 +26,7 @@ fn actor() -> Actor {
 
 struct Setup {
     store: ProjectStore,
-    /// S1 a S3: S1 e S2 incluídos na seleção final, S3 excluído.
+    /// S1 to S3: S1 and S2 included in the final selection, S3 excluded.
     studies: Vec<String>,
 }
 
@@ -113,10 +114,10 @@ async fn extraction_fields_runs_and_sheet() {
         StoreError::Extraction(ExtractionError::FieldIdTaken { .. })
     ));
 
-    // Um template de extração; a IA recebe o texto completo e o [[jsondata]].
+    // An extraction template; the AI receives the full text and the [[jsondata]].
     let template = store
         .add_template(TemplateInput {
-            name: "Extração".into(),
+            name: "Extraction".into(),
             kind: TemplateType::Extraction,
             template: "[[id]] [[title]]\n[[fullstudy]]\n[[jsondata]]".into(),
         })
@@ -131,7 +132,7 @@ async fn extraction_fields_runs_and_sheet() {
         .await
         .unwrap();
     assert_eq!(ai.number, 1);
-    // Só os incluídos na seleção final.
+    // Only those included in the final selection.
     let targets = store.run_targets(&ai.uuid, true).await.unwrap();
     assert_eq!(targets, s.studies[..2].to_vec());
 
@@ -148,7 +149,7 @@ async fn extraction_fields_runs_and_sheet() {
     )
     .await;
     let RunPrepared::Ready(work) = jobs.prepare(&ai.uuid, &s.studies[0]).await.unwrap() else {
-        panic!("o texto completo existe");
+        panic!("the full text exists");
     };
     assert!(work.prompt.contains("The aim was to reduce errors."));
     assert!(work.prompt.contains("\"ED1\": null"), "{}", work.prompt);
@@ -170,7 +171,7 @@ async fn extraction_fields_runs_and_sheet() {
         .await
         .unwrap();
     assert_eq!(answered, 2);
-    // O estudo respondido sai dos pendentes.
+    // The answered study leaves the pending ones.
     assert_eq!(
         store.run_targets(&ai.uuid, true).await.unwrap(),
         vec![s.studies[1].clone()]
@@ -187,7 +188,7 @@ async fn extraction_fields_runs_and_sheet() {
         detail.reply.evidence[&aim.uuid],
         vec!["The aim was to reduce errors.".to_string()]
     );
-    // Na outbox, os trechos vão como objeto JSON (contrato sync-api), não como texto.
+    // In the outbox, the passages go as a JSON object (sync-api contract), not as text.
     let sent = store
         .outbox()
         .await
@@ -201,7 +202,7 @@ async fn extraction_fields_runs_and_sheet() {
         "The aim was to reduce errors."
     );
 
-    // A pessoa corrige a resposta da IA; o vazio vira nulo.
+    // The person corrects the AI's answer; an empty one becomes null.
     store
         .save_extraction_values(
             &ai.uuid,
@@ -251,7 +252,7 @@ async fn extraction_fields_runs_and_sheet() {
     assert!(step.done);
     assert_eq!(step.detail, StepDetail::Extraction { runs: 1, total: 2 });
 
-    // Apagar um campo apaga os valores dele.
+    // Deleting a field deletes its values.
     store.delete_extraction_field(&aim.uuid).await.unwrap();
     let detail = store
         .extraction_detail(&ai.uuid, &s.studies[0])
@@ -288,7 +289,7 @@ async fn quality_questions_scores_and_sheet() {
     let s = setup(dir.path()).await;
     let store = &s.store;
 
-    // Desligada nas informações do projeto, a avaliação não aceita questões.
+    // Turned off in the project information, the assessment does not accept questions.
     let off = store
         .add_quality_question(question("Clear aim?", None))
         .await
@@ -327,7 +328,7 @@ async fn quality_questions_scores_and_sheet() {
         )
         .await
         .unwrap();
-    // A nota precisa ser uma das opções.
+    // The score must be one of the options.
     let bad = store
         .save_quality_scores(
             &human.uuid,
@@ -375,7 +376,7 @@ async fn quality_questions_scores_and_sheet() {
         Some("Stated in the intro")
     );
 
-    // Nota e justificativa vazias apagam a linha.
+    // An empty score and justification delete the row.
     store
         .save_quality_scores(
             &human.uuid,
@@ -394,7 +395,7 @@ async fn quality_questions_scores_and_sheet() {
         .unwrap();
     assert!(!detail.scores.contains_key(&q2));
 
-    // A IA: nota fora das opções vira nula, com o aviso na justificativa.
+    // The AI: a score outside the options becomes null, with the warning in the justification.
     let template = store
         .add_template(TemplateInput {
             name: "Qualidade".into(),
@@ -420,7 +421,7 @@ async fn quality_questions_scores_and_sheet() {
     .await;
     let jobs = store.run_jobs();
     let RunPrepared::Ready(work) = jobs.prepare(&ai.uuid, &s.studies[1]).await.unwrap() else {
-        panic!("o texto completo existe");
+        panic!("the full text exists");
     };
     assert!(work.prompt.contains("QA1"), "{}", work.prompt);
     let content = r#"{"QA1": {"score": 3, "justification": "Clear"}, "QA2": {"score": "1", "justification": "Validated"}, "_evidence": {"QA2": ["The method was validated twice."]}}"#;
@@ -452,7 +453,7 @@ async fn quality_questions_scores_and_sheet() {
     assert!(sheet.headers.iter().any(|h| h == "Total"));
     assert_eq!(sheet.rows.len(), 2);
 
-    // Os dois estudos elegíveis têm nota em alguma avaliação: a etapa está concluída.
+    // Both eligible studies have a score in some assessment: the step is done.
     let step = store
         .step_statuses()
         .await

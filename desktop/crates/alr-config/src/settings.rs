@@ -1,4 +1,4 @@
-//! `settings.json` no diretório de configuração do usuário.
+//! `settings.json` in the user's configuration directory.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_OLLAMA_URL: &str = "http://localhost:11434";
-/// Quantos projetos recentes a tela inicial lembra.
+/// How many recent projects the home screen remembers.
 pub const MAX_RECENT: usize = 12;
 const FILE: &str = "settings.json";
 
-/// Quem usa esta instalação. O `uuid` identifica o revisor em todos os projetos
-/// e não muda quando o nome muda.
+/// Who uses this installation. The `uuid` identifies the reviewer in every project and does not
+/// change when the name changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewerProfile {
@@ -28,7 +28,7 @@ pub struct RecentProject {
     pub last_opened: String,
 }
 
-/// Conta da web conectada a um servidor (o token fica no cofre do sistema).
+/// Web account connected to a server (the token stays in the system vault).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerAccount {
@@ -37,22 +37,22 @@ pub struct ServerAccount {
     pub connected_at: String,
 }
 
-/// Um servidor da versão web (Configurações → Servidor web).
+/// A server of the web version (Settings → Web server).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerConfig {
     pub id: String,
     pub name: String,
-    /// Sem barra no fim.
+    /// Without a trailing slash.
     pub url: String,
     pub account: Option<ServerAccount>,
 }
 
-/// Padrões para novos vínculos de projeto.
+/// Defaults for new project links.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SyncDefaults {
-    /// `manual`, `auto` ou `paused`.
+    /// `manual`, `auto`, or `paused`.
     pub mode: String,
     pub interval_minutes: i64,
     pub sync_pdfs: bool,
@@ -75,12 +75,12 @@ impl Default for SyncDefaults {
 pub struct Settings {
     pub reviewer: ReviewerProfile,
     pub ollama_url: String,
-    /// Usado pelo Unpaywall e pelo Crossref (Fase 5).
+    /// Used by Unpaywall and Crossref (Phase 5).
     pub contact_email: Option<String>,
     /// `None` is the default, English.
     pub language: Option<String>,
     pub recent_projects: Vec<RecentProject>,
-    /// Uuid desta instalação (`ALR-Client-Id` da sincronização), gerado uma vez.
+    /// Uuid of this installation (the sync's `ALR-Client-Id`), generated once.
     pub installation_id: Option<String>,
     pub servers: Vec<ServerConfig>,
     pub sync_defaults: SyncDefaults,
@@ -105,7 +105,7 @@ impl Default for Settings {
     }
 }
 
-/// Alteração vinda da tela Configurações (o `uuid` do revisor nunca muda por aqui).
+/// Change coming from the Settings screen (the reviewer's `uuid` never changes through here).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsUpdate {
@@ -190,7 +190,7 @@ impl SettingsUpdate {
     }
 }
 
-/// Lê e grava o `settings.json`.
+/// Reads and writes `settings.json`.
 #[derive(Debug)]
 pub struct ConfigStore {
     dir: PathBuf,
@@ -198,8 +198,8 @@ pub struct ConfigStore {
 }
 
 impl ConfigStore {
-    /// Carrega de `dir`. Arquivo ausente: padrões (e grava, para fixar o uuid do revisor).
-    /// Arquivo ilegível: guarda uma cópia `.bak` e recomeça dos padrões.
+    /// Loads from `dir`. Missing file: defaults (and writes them, to fix the reviewer's uuid).
+    /// Unreadable file: keeps a `.bak` copy and starts again from the defaults.
     pub fn load(dir: &Path) -> Result<Self, ConfigError> {
         fs::create_dir_all(dir)?;
         let path = dir.join(FILE);
@@ -245,7 +245,7 @@ impl ConfigStore {
         self.replace(next)
     }
 
-    /// Põe o projeto no topo da lista de recentes.
+    /// Puts the project at the top of the recents list.
     pub fn touch_recent(&mut self, path: &Path, name: &str) -> Result<&Settings, ConfigError> {
         let mut next = self.settings.clone();
         next.recent_projects.retain(|r| !same_path(&r.path, path));
@@ -352,7 +352,7 @@ impl ConfigStore {
     }
 }
 
-/// No Windows, caminhos diferem só em maiúsculas/minúsculas e barras.
+/// On Windows, paths may differ only in case and slashes.
 fn same_path(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
         let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
@@ -362,7 +362,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Endereço de servidor sem barra no fim; HTTPS obrigatório, exceto em localhost.
+/// Server address without a trailing slash; HTTPS required, except on localhost.
 fn normalize_server_url(url: &str) -> Option<String> {
     let trimmed = url.trim().trim_end_matches('/');
     let parsed = url::Url::parse(trimmed).ok()?;
@@ -401,7 +401,7 @@ fn system_user_name() -> String {
         .ok()
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "Revisor".into())
+        .unwrap_or_else(|| "Reviewer".into())
 }
 
 #[cfg(test)]
@@ -423,7 +423,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let first = ConfigStore::load(dir.path()).expect("carrega");
         assert!(dir.path().join(FILE).is_file());
-        let again = ConfigStore::load(dir.path()).expect("carrega de novo");
+        let again = ConfigStore::load(dir.path()).expect("loads again");
         assert_eq!(
             first.settings().reviewer.uuid,
             again.settings().reviewer.uuid
@@ -513,7 +513,7 @@ mod tests {
             .expect("b");
         store
             .touch_recent(Path::new("/p/a.alrproj"), "A2")
-            .expect("a de novo");
+            .expect("a again");
         let names: Vec<_> = store
             .settings()
             .recent_projects
@@ -555,7 +555,7 @@ mod tests {
             .add_server("Local", "http://localhost:8081/")
             .expect("adiciona");
         assert!(matches!(
-            store.add_server("De novo", "http://localhost:8081"),
+            store.add_server("Again", "http://localhost:8081"),
             Err(ConfigError::ServerExists)
         ));
         let server = store

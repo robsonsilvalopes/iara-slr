@@ -1,4 +1,4 @@
-//! Abrir, criar e alterar um projeto.
+//! Opening, creating, and changing a project.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -14,11 +14,11 @@ use crate::folder::{self, FolderLock};
 use crate::outbox::{self, OutboxEntry, OutboxOp};
 use crate::{time, StoreError};
 
-/// Formato da pasta, gravado em `schema_info`. Muda só se a estrutura de pastas mudar;
-/// mudanças no banco usam migrations.
+/// Folder format, recorded in `schema_info`. Changes only if the folder structure changes; database
+/// changes use migrations.
 pub const FORMAT: &str = "alrproj-1";
 
-/// Tabelas das execuções (as que têm `executor`).
+/// Tables of the runs (those that have an `executor`).
 pub(crate) const RUN_TABLES: [&str; 4] = [
     "initial_screenings",
     "final_screenings",
@@ -28,7 +28,7 @@ pub(crate) const RUN_TABLES: [&str; 4] = [
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
-/// Quem está fazendo as alterações: o revisor local (perfil das Configurações).
+/// Who is making the changes: the local reviewer (profile in the Settings).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     pub uuid: String,
@@ -36,15 +36,15 @@ pub struct Actor {
     pub initials: Option<String>,
 }
 
-/// Projeto aberto. Segura a trava da pasta enquanto existir (ou existir uma cópia de
-/// `shared()`, usada pela sincronização em segundo plano).
+/// Open project. Holds the folder lock while it exists (or while there is a copy from `shared()`,
+/// used by the background sync).
 #[derive(Debug)]
 pub struct ProjectStore {
     root: PathBuf,
     pub(crate) pool: SqlitePool,
     pub(crate) actor: Actor,
-    /// Uuid desta instalação do app (`ALR-Client-Id`): executor das execuções por IA criadas
-    /// aqui (`client:<uuid>`).
+    /// Uuid of this installation of the app (`ALR-Client-Id`): executor of the AI runs created here
+    /// (`client:<uuid>`).
     pub(crate) installation: Option<String>,
     _lock: std::sync::Arc<FolderLock>,
 }
@@ -53,7 +53,7 @@ const PROJECT_COLUMNS: &str = "uuid, name, description, objective, research_time
      type_of_publication, quality_assessment, sample_calibration, created_at, updated_at, server_rev";
 
 impl ProjectStore {
-    /// Cria `<parent>/<nome>.alrproj` com um projeto novo.
+    /// Creates `<parent>/<name>.alrproj` with a new project.
     pub async fn create(parent: &Path, name: &str, actor: Actor) -> Result<Self, StoreError> {
         let name = validate_name(name)?;
         let root = parent.join(folder::folder_name_for(&name)?);
@@ -61,7 +61,7 @@ impl ProjectStore {
 
         let result = Self::create_in(&root, &name, actor).await;
         if result.is_err() {
-            // Não deixa uma pasta pela metade para trás.
+            // Does not leave a half-made folder behind.
             if let Err(e) = std::fs::remove_dir_all(&root) {
                 tracing::warn!(path = %root.display(), error = %e, "could not remove the incomplete folder");
             }
@@ -127,8 +127,9 @@ impl ProjectStore {
         Ok(store)
     }
 
-    /// Cria a pasta de um projeto que vai ser baixado do servidor: o banco fica sem a linha do
-    /// projeto até o primeiro pull trazê-la. Se o pull falhar, quem chamou apaga a pasta.
+    /// Creates the folder of a project that will be downloaded from the server: the database has no
+    /// project row until the first pull brings it. If the pull fails, the caller deletes the
+    /// folder.
     pub async fn create_clone(parent: &Path, name: &str, actor: Actor) -> Result<Self, StoreError> {
         let name = validate_name(name)?;
         let root = parent.join(folder::folder_name_for(&name)?);
@@ -163,7 +164,7 @@ impl ProjectStore {
         result
     }
 
-    /// Apaga a pasta de um clone que não terminou.
+    /// Deletes the folder of a clone that did not finish.
     pub async fn discard(self) {
         let root = self.root.clone();
         self.close().await;
@@ -172,7 +173,7 @@ impl ProjectStore {
         }
     }
 
-    /// Abre uma pasta `.alrproj` existente, aplicando migrations pendentes.
+    /// Opens an existing `.alrproj` folder, applying pending migrations.
     pub async fn open(root: &Path, actor: Actor) -> Result<Self, StoreError> {
         if !folder::is_project_folder(root) {
             return Err(StoreError::NotAProject(root.to_path_buf()));
@@ -208,8 +209,8 @@ impl ProjectStore {
         Ok(store)
     }
 
-    /// Informa o uuid desta instalação. As execuções por IA criadas sem vínculo com um
-    /// servidor, e ainda sem executor, passam a ser desta instalação.
+    /// Provides the uuid of this installation. AI runs created without a link to a server, and
+    /// still without an executor, become this installation's.
     pub async fn set_installation(&mut self, installation: &str) -> Result<(), StoreError> {
         self.installation = Some(installation.to_string());
         let linked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM sync_link)")
@@ -230,8 +231,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Outra referência ao mesmo projeto aberto (mesmo banco e mesma trava), para trabalhos
-    /// longos que não podem segurar o projeto da janela, como a sincronização.
+    /// Another reference to the same open project (same database and same lock), for long jobs that
+    /// cannot hold the window's project, such as the sync.
     pub fn shared(&self) -> ProjectStore {
         ProjectStore {
             root: self.root.clone(),
@@ -246,7 +247,7 @@ impl ProjectStore {
         self.installation.as_deref()
     }
 
-    /// Executor de uma execução nova: esta instalação nas execuções por IA.
+    /// Executor of a new run: this installation for AI runs.
     pub(crate) fn executor_for(&self, ai: bool) -> Option<String> {
         match (&self.installation, ai) {
             (Some(id), true) => Some(format!("client:{id}")),
@@ -254,7 +255,7 @@ impl ProjectStore {
         }
     }
 
-    /// Só o executor processa uma execução por IA (seção 2 do contrato).
+    /// Only the executor processes an AI run (section 2 of the contract).
     pub(crate) async fn ensure_executor(
         &self,
         conn: &mut SqliteConnection,
@@ -280,8 +281,9 @@ impl ProjectStore {
         }
     }
 
-    /// Calcula o hash dos PDFs que ainda não têm (projetos de antes da Fase 8). Não gera
-    /// outbox: o hash só viaja quando o projeto é vinculado, junto com o estudo inteiro.
+    /// Computes the hash of the PDFs that do not have one yet (projects from before Phase 8). Does
+    /// not add to the outbox: the hash only travels when the project is linked, together with the
+    /// whole study.
     async fn hash_missing_pdfs(&self) -> Result<(), StoreError> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT uuid, pdf_path FROM studies WHERE pdf_path IS NOT NULL AND pdf_sha256 IS NULL",
@@ -312,7 +314,7 @@ impl ProjectStore {
         &self.actor
     }
 
-    /// Fecha o banco (checkpoint do WAL) e solta a trava.
+    /// Closes the database (WAL checkpoint) and releases the lock.
     pub async fn close(self) {
         self.pool.close().await;
         tracing::info!(path = %self.root.display(), "project closed");
@@ -323,7 +325,7 @@ impl ProjectStore {
         read_info(&mut conn).await
     }
 
-    /// Altera as informações gerais. Só os campos que mudaram vão para a `sync_outbox`.
+    /// Changes the general information. Only the fields that changed go to `sync_outbox`.
     pub async fn update_info(&self, update: ProjectInfoUpdate) -> Result<ProjectInfo, StoreError> {
         let u = update.normalized()?;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -344,7 +346,7 @@ impl ProjectStore {
         Ok(info)
     }
 
-    /// Alterações locais ainda não enviadas a um servidor.
+    /// Local changes not yet sent to a server.
     pub async fn pending_changes(&self) -> Result<i64, StoreError> {
         Ok(sqlx::query_scalar("SELECT COUNT(*) FROM sync_outbox")
             .fetch_one(&self.pool)
@@ -359,7 +361,7 @@ impl ProjectStore {
 
 pub(crate) fn options(root: &Path, create: bool) -> Result<SqliteConnectOptions, StoreError> {
     let db = folder::db_path(root);
-    // O caminho entra como `filename`, não em URL, para aceitar acentos e espaços.
+    // The path goes in as a `filename`, not in a URL, to accept accents and spaces.
     Ok(SqliteConnectOptions::from_str("sqlite:")?
         .filename(&db)
         .create_if_missing(create)
@@ -369,11 +371,12 @@ pub(crate) fn options(root: &Path, create: bool) -> Result<SqliteConnectOptions,
         .busy_timeout(Duration::from_secs(5)))
 }
 
-/// Aplica as migrations pendentes numa conexão própria com as chaves estrangeiras desligadas:
-/// recriar uma tabela (para mudar um CHECK) exige isso, e o PRAGMA não vale dentro da transação
-/// em que o sqlx roda cada migration. No fim, nenhuma referência pode ter ficado quebrada.
+/// Applies the pending migrations on a connection of its own with foreign keys off: recreating a
+/// table (to change a CHECK) requires it, and the PRAGMA has no effect inside the transaction in
+/// which sqlx runs each migration. In the end, no reference may have been broken.
 async fn migrate(root: &Path, create: bool) -> Result<(), StoreError> {
-    // Um pool de uma conexão só (o `Migrator` sobre uma conexão solta não gera um futuro `Send`).
+    // A pool with a single connection (the `Migrator` over a loose connection does not produce a
+    // `Send` future).
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options(root, create)?.foreign_keys(false))

@@ -22,7 +22,7 @@
     ),
   );
 
-  /** Notas 6 e 7 contam como "se aplica" (as mesmas regras da web). */
+  /** Scores 6 and 7 count as "applies" (the same rules as the web). */
   function level(score: number): "strong" | "weak" | "none" {
     return score >= 6 ? "strong" : score >= 4 ? "weak" : "none";
   }

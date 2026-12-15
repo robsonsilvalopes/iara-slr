@@ -1,4 +1,4 @@
-//! Busca de PDFs de acesso aberto contra um servidor local que faz o papel das APIs.
+//! Open-access PDF search against a local server that plays the role of the APIs.
 
 #![allow(clippy::unwrap_used)]
 
@@ -49,7 +49,7 @@ async fn follows_the_landing_page_when_indexed_links_are_blocked() {
         }),
     )
     .await;
-    // O editor responde com uma página de login no lugar do PDF.
+    // The publisher responds with a sign-in page instead of the PDF.
     Mock::given(method("GET"))
         .and(path("/blocked.pdf"))
         .respond_with(ResponseTemplate::new(200).set_body_string("<html>login</html>"))
@@ -92,7 +92,7 @@ async fn grey_literature_is_never_downloaded() {
         json!({"message": {"type": "dissertation"}}),
     )
     .await;
-    // Mesmo com o OpenAlex dizendo que está aberto.
+    // Even with OpenAlex saying it is open.
     json_at(
         &server,
         "/openalex/works/doi:10.5555/thesis",
@@ -116,8 +116,8 @@ async fn grey_literature_is_never_downloaded() {
 async fn blocked_downloads_list_links_for_the_browser() {
     let server = MockServer::start().await;
     let base = server.uri();
-    // Sem registro no Crossref (DOI da DataCite, por exemplo) e fechado no OpenAlex, mas aberto
-    // no Unpaywall, que exige o e-mail.
+    // Not registered in Crossref (a DataCite DOI, for example) and closed in OpenAlex, but open in
+    // Unpaywall, which requires the e-mail.
     json_at(
         &server,
         "/openalex/works/doi:10.1234/xyz",
@@ -126,7 +126,7 @@ async fn blocked_downloads_list_links_for_the_browser() {
     .await;
     Mock::given(method("GET"))
         .and(path("/unpaywall/v2/10.1234/xyz"))
-        .and(query_param("email", "pessoa@exemplo.org"))
+        .and(query_param("email", "person@example.org"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "genre": "journal-article",
             "best_oa_location": {"version": "acceptedVersion", "url_for_pdf": format!("{base}/repo.pdf")}
@@ -135,7 +135,7 @@ async fn blocked_downloads_list_links_for_the_browser() {
         .await;
     Mock::given(method("GET"))
         .and(path("/core/v3/search/works"))
-        .and(header("authorization", "Bearer chave"))
+        .and(header("authorization", "Bearer key"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"results": [
             {"doi": "10.1234/XYZ", "outputs": ["https://api.core.ac.uk/v3/outputs/99"]}
         ]})))
@@ -147,14 +147,14 @@ async fn blocked_downloads_list_links_for_the_browser() {
         .await;
 
     let credentials = OaCredentials {
-        email: Some("pessoa@exemplo.org".into()),
-        core_key: Some("chave".into()),
+        email: Some("person@example.org".into()),
+        core_key: Some("key".into()),
     };
     let outcome = client(&server)
         .fetch(Some("10.1234/xyz"), &credentials)
         .await;
     let OaOutcome::Missing { reason, links } = outcome else {
-        panic!("não devia achar");
+        panic!("should not find");
     };
     assert_eq!(reason, NotFound::Blocked { tried: 3 });
     let urls: Vec<_> = links

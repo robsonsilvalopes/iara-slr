@@ -1,6 +1,6 @@
-//! Converte PDFs para Markdown, para comparar a saída com outra ferramenta.
+//! Converts PDFs to Markdown, to compare the output with another tool.
 //!
-//! `cargo run -p alr-pdf --release --example convert -- <pdfium.dll|libpdfium.so> <pasta ou PDF> <pasta de saída>`
+//! `cargo run -p alr-pdf --release --example convert -- <pdfium.dll|libpdfium.so> <folder or PDF> <output folder>`
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -10,7 +10,7 @@ use alr_pdf::PdfConverter;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [library, input, output] = args.as_slice() else {
-        eprintln!("uso: convert <biblioteca do PDFium> <pasta ou PDF> <pasta de saída>");
+        eprintln!("usage: convert <PDFium library> <folder or PDF> <output folder>");
         std::process::exit(1);
     };
     let converter = PdfConverter::load(Path::new(library))?;
@@ -36,12 +36,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(md) => {
                 std::fs::write(Path::new(output).join(format!("{name}.md")), &md)?;
                 println!(
-                    "{name}: {} caracteres em {:.2} s",
+                    "{name}: {} characters in {:.2} s",
                     md.len(),
                     started.elapsed().as_secs_f32()
                 );
             }
-            Err(e) => println!("{name}: erro: {e}"),
+            Err(e) => println!("{name}: error: {e}"),
         }
     }
     Ok(())

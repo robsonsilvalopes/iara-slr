@@ -14,7 +14,7 @@ use crate::models::Catalog;
 pub struct Paths {
     pub config_dir: PathBuf,
     pub log_dir: PathBuf,
-    /// Cache que pode ser apagado (catálogo de modelos do OpenRouter).
+    /// Cache that can be deleted (OpenRouter model catalog).
     pub cache_dir: PathBuf,
 }
 
@@ -22,25 +22,26 @@ pub struct AppState {
     pub paths: Paths,
     config: Mutex<ConfigStore>,
     pub secrets: Box<dyn SecretStore>,
-    /// Projeto aberto nesta janela. O `tokio::Mutex` serializa abrir, fechar e alterar.
+    /// Project open in this window. The `tokio::Mutex` serializes opening, closing, and changing
+    /// it.
     pub project: tokio::sync::Mutex<Option<ProjectStore>>,
-    /// Cliente HTTP da busca nas bases, criado no primeiro uso.
+    /// HTTP client of the database search, created on first use.
     search: OnceLock<SearchClient>,
-    /// Conversão dos PDFs em Markdown, em segundo plano.
+    /// Conversion of the PDFs to Markdown, in the background.
     pub markdown: MarkdownQueue,
-    /// "Meus modelos" (`models.json`).
+    /// "My models" (`models.json`).
     models: Mutex<ModelsStore>,
-    /// Cliente do OpenRouter e do Ollama, criado no primeiro uso.
+    /// OpenRouter and Ollama client, created on first use.
     llm: OnceLock<LlmClient>,
-    /// Catálogo do OpenRouter lido por último.
+    /// OpenRouter catalog read most recently.
     pub catalog: tokio::sync::Mutex<Option<Catalog>>,
-    /// Executor da fila de tarefas do projeto aberto.
+    /// Executor of the open project's task queue.
     pub executor: tokio::sync::Mutex<Option<Executor>>,
-    /// Para os eventos enviados de fora dos comandos (executor de tarefas).
+    /// For events sent from outside the commands (task executor).
     pub handle: OnceLock<AppHandle>,
-    /// Uma sincronização por vez (manual, automática ou ao fechar).
+    /// One sync at a time (manual, automatic, or on closing).
     pub sync_running: tokio::sync::Mutex<()>,
-    /// Cancela o login pelo navegador em andamento.
+    /// Cancels the browser sign-in in progress.
     pub login_cancel: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
 }
 
@@ -96,7 +97,7 @@ impl AppState {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// O revisor local, como os projetos o gravam.
+    /// The local reviewer, as projects record it.
     pub fn actor(&self) -> Actor {
         let config = self.config();
         let r = &config.settings().reviewer;
@@ -107,7 +108,7 @@ impl AppState {
         }
     }
 
-    /// Para o executor de tarefas: as que estavam rodando voltam para a fila do projeto.
+    /// Stops the task executor: the tasks that were running go back to the project's queue.
     pub async fn stop_executor(&self) {
         if let Some(executor) = self.executor.lock().await.take() {
             executor.shutdown().await;

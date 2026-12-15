@@ -5,13 +5,13 @@
   import { renderMarkdown } from "./markdownView";
 
   interface Props {
-    /** Estudo cujo texto (Markdown extraído do PDF) é mostrado. */
+    /** Study whose text (Markdown extracted from the PDF) is shown. */
     study: string;
-    /** Trechos citados pela IA, um grupo por campo ou questão. */
+    /** Passages quoted by the AI, one group per field or question. */
     fields: EvidenceField[];
-    /** Quantos trechos de cada campo foram achados no texto. */
+    /** How many passages of each field were found in the text. */
     onresults?: (results: Record<string, EvidenceResult>) => void;
-    /** O texto não existe (ainda em extração ou falhou): a mensagem a mostrar no lugar. */
+    /** The text does not exist (still being extracted, or it failed): the message to show instead. */
     missing?: string | null;
   }
 
@@ -43,7 +43,7 @@
     };
   });
 
-  // Remonta o artigo e refaz os destaques quando o texto ou os trechos mudam.
+  // Rebuilds the article and redoes the highlights when the text or the passages change.
   $effect(() => {
     const root = article;
     const md = text;
@@ -58,7 +58,7 @@
 
   const withQuotes = $derived(fields.filter((f) => f.quotes.length > 0));
 
-  /** Rola até um trecho do campo: o indicado ou, a cada chamada, o seguinte. */
+  /** Scrolls to a passage of the field: the given one or, on each call, the next one. */
   export function jump(fieldId: string, quoteIndex?: number): boolean {
     if (!article) return false;
     showMarks = true;

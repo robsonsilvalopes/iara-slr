@@ -20,7 +20,7 @@
 
   let items = $state<NumberedItem[]>([]);
   let loaded = $state(false);
-  /** `null`: nenhum editor; `""`: item novo; senão o uuid em edição. */
+  /** `null`: no editor; `""`: new item; otherwise the uuid being edited. */
   let editing = $state<string | null>(null);
   let form = $state({ customId: "", text: "", answer: "" });
   let busy = $state(false);

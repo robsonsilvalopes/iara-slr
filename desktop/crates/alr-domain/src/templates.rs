@@ -1,5 +1,5 @@
-//! Templates de prompt: tipos, variáveis, exemplos e validação.
-//! Os exemplos são os de `app/Services/TemplateExamples.php`, sem alteração.
+//! Prompt templates: types, variables, examples, and validation. The examples are those of
+//! `app/Services/TemplateExamples.php`, unchanged.
 
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +35,7 @@ impl TemplateType {
         Self::ALL.into_iter().find(|t| t.as_str() == s)
     }
 
-    /// Variáveis que o tipo aceita, na ordem da ajuda da web.
+    /// Variables the type accepts, in the order of the web's help.
     pub fn variables(self) -> &'static [&'static str] {
         match self {
             TemplateType::Initial => &[
@@ -71,7 +71,7 @@ impl TemplateType {
         }
     }
 
-    /// Variável sem a qual a IA não recebe o que deve responder.
+    /// Variable without which the AI does not receive what it must answer.
     pub fn required_variable(self) -> Option<&'static str> {
         match self {
             TemplateType::Extraction => Some("[[jsondata]]"),
@@ -128,7 +128,7 @@ impl TemplateInput {
         if name.chars().count() > 255 {
             return Err(TemplateError::NameTooLong);
         }
-        // A web apara toda entrada (middleware TrimStrings do Laravel), inclusive o template.
+        // The web trims every input (Laravel's TrimStrings middleware), including the template.
         let template = php::trim(&self.template).to_string();
         if template.is_empty() {
             return Err(TemplateError::TextRequired);
@@ -141,7 +141,7 @@ impl TemplateInput {
     }
 }
 
-/// O template não tem a variável obrigatória do tipo (a web mostra um aviso, sem bloquear).
+/// The template lacks the type's required variable (the web shows a warning, without blocking).
 pub fn missing_required_variable(kind: TemplateType, template: &str) -> Option<&'static str> {
     kind.required_variable()
         .filter(|v| !template.to_lowercase().contains(v))
@@ -308,7 +308,7 @@ mod tests {
             let example = kind.example();
             let mut rest = example.as_str();
             while let Some(start) = rest.find("[[") {
-                let end = rest[start..].find("]]").expect("variável fechada") + start + 2;
+                let end = rest[start..].find("]]").expect("closed variable") + start + 2;
                 let var = &rest[start..end];
                 assert!(kind.variables().contains(&var), "{kind:?} usa {var}");
                 rest = &rest[end..];
@@ -334,11 +334,11 @@ mod tests {
         let input = TemplateInput {
             name: "  Likert  ".into(),
             kind: TemplateType::Initial,
-            template: "\n texto \n".into(),
+            template: "\n text \n".into(),
         };
-        let ok = input.clone().normalized().expect("válido");
+        let ok = input.clone().normalized().expect("valid");
         assert_eq!(ok.name, "Likert");
-        assert_eq!(ok.template, "texto");
+        assert_eq!(ok.template, "text");
         assert_eq!(
             TemplateInput {
                 name: " ".into(),

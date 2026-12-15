@@ -1,6 +1,6 @@
-//! O lado do banco da sincronização com a web (`sync-api/README.md`): vínculo, compactação da
-//! outbox em lotes de push, resultado do push, aplicação do pull, conflitos e histórico. O
-//! HTTP fica no crate `alr-sync`.
+//! The database side of the sync with the web (`sync-api/README.md`): link, compaction of the
+//! outbox into push batches, push result, application of the pull, conflicts, and history. The HTTP
+//! part is in the `alr-sync` crate.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ use crate::outbox::OutboxOp;
 use crate::store::RUN_TABLES;
 use crate::{entity, time, ProjectStore, StoreError};
 
-/// Colunas de sincronização: viajam no envelope, não em `fields`.
+/// Sync columns: they travel in the envelope, not in `fields`.
 const ENVELOPE: &[&str] = &[
     "uuid",
     "created_at",
@@ -23,14 +23,14 @@ const ENVELOPE: &[&str] = &[
     "server_rev",
 ];
 
-/// Colunas booleanas do contrato (o SQLite guarda 0/1).
+/// Boolean columns of the contract (SQLite stores 0/1).
 const BOOL_COLUMNS: &[&str] = &[
     "quality_assessment",
     "sample_calibration",
     "search_date_limit",
 ];
 
-/// Uma entidade sincronizada: nome no contrato, tabela e colunas que não viajam.
+/// A synced entity: name in the contract, table, and columns that do not travel.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SyncEntity {
     pub name: &'static str,
@@ -57,7 +57,7 @@ const fn run(name: &'static str, table: &'static str) -> SyncEntity {
     }
 }
 
-/// As entidades na ordem de `sync-api/entities.json` (pais antes dos filhos).
+/// The entities in the order of `sync-api/entities.json` (parents before children).
 pub(crate) const ENTITIES: &[SyncEntity] = &[
     e("reviewer", "reviewers"),
     SyncEntity {
@@ -113,7 +113,7 @@ pub(crate) fn sync_entity(name: &str) -> Option<&'static SyncEntity> {
     ENTITIES.iter().find(|e| e.name == name)
 }
 
-/// Nome do campo no contrato para uma coluna do desktop.
+/// Field name in the contract for a desktop column.
 fn field_name<'a>(entity: &SyncEntity, column: &'a str) -> &'a str {
     if entity.name == "reviewer" && column == "remote_user_id" {
         "user_uuid"
@@ -122,7 +122,7 @@ fn field_name<'a>(entity: &SyncEntity, column: &'a str) -> &'a str {
     }
 }
 
-/// Coluna do desktop para um campo do contrato.
+/// Desktop column for a contract field.
 fn column_name<'a>(entity: &SyncEntity, field: &'a str) -> &'a str {
     if entity.name == "reviewer" && field == "user_uuid" {
         "remote_user_id"
@@ -131,7 +131,7 @@ fn column_name<'a>(entity: &SyncEntity, field: &'a str) -> &'a str {
     }
 }
 
-/// Colunas da tabela que viajam em `fields` (com os nomes do desktop).
+/// Columns of the table that travel in `fields` (with the desktop names).
 async fn data_columns(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
@@ -149,7 +149,7 @@ async fn data_columns(
         .collect())
 }
 
-/// `json_object(...)` com o envelope e as colunas de dados, as colunas JSON decodificadas.
+/// `json_object(...)` with the envelope and the data columns, with the JSON columns decoded.
 fn row_json_sql(entity: &SyncEntity, columns: &[String], extra: &[&str]) -> String {
     let mut pairs: Vec<String> = ENVELOPE
         .iter()
@@ -170,7 +170,7 @@ fn row_json_sql(entity: &SyncEntity, columns: &[String], extra: &[&str]) -> Stri
     )
 }
 
-/// Valor de uma coluna como o contrato espera (booleanos de verdade).
+/// Value of a column as the contract expects it (real booleans).
 fn to_contract(column: &str, value: Value) -> Value {
     if BOOL_COLUMNS.contains(&column) {
         match value {
@@ -182,7 +182,7 @@ fn to_contract(column: &str, value: Value) -> Value {
     }
 }
 
-/// Mesmo valor para o servidor: números pelo valor, 0/1 igual a booleano.
+/// Same value for the server: numbers by value, 0/1 equal to booleans.
 fn same_value(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
@@ -208,7 +208,7 @@ fn bind_value<'q>(query: Query<'q>, entity: &SyncEntity, column: &str, value: &V
     }
 }
 
-// ------------------------------------------------------------------ vínculo
+// ------------------------------------------------------------------ link
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -236,7 +236,7 @@ impl SyncMode {
     }
 }
 
-/// Vínculo do projeto com um projeto do servidor.
+/// Link of the project with a project on the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncLink {
@@ -249,11 +249,11 @@ pub struct SyncLink {
     pub interval_minutes: i64,
     pub sync_pdfs: bool,
     pub omit_ai_io: bool,
-    /// `owner` ou `collaborator`, como o servidor informou.
+    /// `owner` or `collaborator`, as reported by the server.
     pub role: Option<String>,
 }
 
-/// Preferências do vínculo que a pessoa altera.
+/// Link preferences that the person changes.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncPreferences {
@@ -263,17 +263,17 @@ pub struct SyncPreferences {
     pub omit_ai_io: bool,
 }
 
-/// Resumo para a barra do projeto e a tela de sincronização.
+/// Summary for the project bar and the sync screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncState {
     pub link: Option<SyncLink>,
-    /// Registros com alteração local ainda não aceita pelo servidor.
+    /// Records with a local change not yet accepted by the server.
     pub pending: i64,
     pub conflicts: i64,
-    /// Alterações recusadas pelo servidor (`invalid`), com o motivo.
+    /// Changes rejected by the server (`invalid`), with the reason.
     pub errors: Vec<OutboxError>,
-    /// Estudos com PDF no servidor ainda não baixado.
+    /// Studies with a PDF on the server not downloaded yet.
     pub missing_pdfs: i64,
 }
 
@@ -285,7 +285,7 @@ pub struct OutboxError {
     pub error: String,
 }
 
-/// Uma sincronização no histórico.
+/// A sync in the history.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncHistoryEntry {
@@ -293,7 +293,7 @@ pub struct SyncHistoryEntry {
     pub id: i64,
     pub started_at: String,
     pub finished_at: String,
-    /// `sync`, `clone` ou `link`.
+    /// `sync`, `clone`, or `link`.
     pub kind: String,
     pub pushed: i64,
     pub pulled: i64,
@@ -304,7 +304,7 @@ pub struct SyncHistoryEntry {
     pub error: Option<String>,
 }
 
-/// Uma alteração do lote, com as entradas da outbox que ela resolve.
+/// A change of the batch, with the outbox entries it resolves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchItem {
@@ -314,7 +314,7 @@ pub struct BatchItem {
     pub outbox_ids: Vec<i64>,
 }
 
-/// Um lote de push: o corpo (`pushRequest`) e o que cada alteração resolve.
+/// A push batch: the body (`pushRequest`) and what each change resolves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PushBatch {
@@ -324,13 +324,13 @@ pub struct PushBatch {
 }
 
 impl PushBatch {
-    /// Corpo de `POST /projects/{uuid}/changes`.
+    /// Body of `POST /projects/{uuid}/changes`.
     pub fn request(&self) -> Value {
         json!({ "batchId": self.batch_id, "changes": self.changes })
     }
 }
 
-/// Um PDF a enviar antes do lote.
+/// A PDF to upload before the batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UploadItem {
     pub sha256: String,
@@ -338,7 +338,7 @@ pub struct UploadItem {
     pub path: PathBuf,
 }
 
-/// Um PDF que está no servidor e falta aqui.
+/// A PDF that is on the server and missing here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingPdf {
     pub study_uuid: String,
@@ -346,19 +346,19 @@ pub struct MissingPdf {
     pub size: Option<u64>,
 }
 
-/// O que aconteceu com um lote de push.
+/// What happened to a push batch.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PushOutcome {
     pub accepted: i64,
     pub conflicts: i64,
-    /// Mensagens para o histórico (`invalid`, `forbidden`).
+    /// Messages for the history (`invalid`, `forbidden`).
     pub problems: Vec<String>,
-    /// Registros a buscar de novo no servidor (`forbidden`, `duplicate`): entidade e uuid.
+    /// Records to fetch again from the server (`forbidden`, `duplicate`): entity and uuid.
     pub refetch: Vec<(String, String)>,
 }
 
-/// O que aconteceu com uma página do pull.
+/// What happened to a page of the pull.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyOutcome {
@@ -367,14 +367,14 @@ pub struct ApplyOutcome {
     pub problems: Vec<String>,
 }
 
-/// Conflito à espera de decisão (seção 3.7.4 do plano).
+/// Conflict waiting for a decision (section 3.7.4 of the plan).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncConflict {
     pub id: i64,
     pub entity: String,
     pub entity_uuid: String,
-    /// `fields`, `deletedRemotely` ou `editedRemotely`.
+    /// `fields`, `deletedRemotely`, or `editedRemotely`.
     pub kind: String,
     pub field: Option<String>,
     pub local_value: Value,
@@ -383,18 +383,18 @@ pub struct SyncConflict {
     pub remote_updated_by_name: Option<String>,
     pub remote_updated_at: Option<String>,
     pub detected_at: String,
-    /// Como o registro aparece para a pessoa (código e nome).
+    /// How the record appears to the person (code and name).
     pub label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Resolution {
-    /// "Manter o meu".
+    /// "Keep mine".
     Local,
-    /// "Usar o do servidor".
+    /// "Use the server's".
     Remote,
-    /// "Restaurar": o registro apagado no servidor volta com um uuid novo.
+    /// "Restore": the record deleted on the server comes back with a new uuid.
     Restore,
 }
 
@@ -434,7 +434,7 @@ async fn pending_entries(
     Ok(map)
 }
 
-/// Campos com alteração local pendente de um registro (outbox e conflitos não resolvidos).
+/// Fields of a record with a pending local change (outbox and unresolved conflicts).
 async fn pending_fields(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -465,8 +465,8 @@ async fn pending_fields(
     Ok((fields, has_outbox))
 }
 
-/// Tira campos das entradas da outbox de um registro; entradas que ficam vazias saem (as de
-/// `delete` não são tocadas).
+/// Removes fields from a record's outbox entries; entries left empty are removed (`delete` ones are
+/// not touched).
 async fn drop_outbox_fields(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -541,7 +541,7 @@ async fn delete_outbox_ids(conn: &mut SqliteConnection, ids: &[i64]) -> Result<(
     Ok(())
 }
 
-/// Registros com conflito de registro inteiro ainda não resolvido (não sobem).
+/// Records with an unresolved conflict over the whole record (they are not sent).
 async fn record_conflicts(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -556,7 +556,7 @@ async fn record_conflicts(
     Ok(rows.into_iter().collect())
 }
 
-/// Campos em conflito ainda não resolvido, por registro.
+/// Fields with an unresolved conflict, by record.
 async fn field_conflicts(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -575,7 +575,7 @@ async fn field_conflicts(
     Ok(map)
 }
 
-/// Uma linha como objeto JSON (envelope + colunas de dados).
+/// A row as a JSON object (envelope + data columns).
 async fn read_row(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
@@ -591,7 +591,7 @@ async fn read_row(
         .transpose()
 }
 
-/// `fields` de um registro local, com os nomes e valores do contrato.
+/// `fields` of a local record, with the contract's names and values.
 fn contract_fields(
     entity: &SyncEntity,
     columns: &[String],
@@ -612,14 +612,14 @@ fn str_of(row: &Map<String, Value>, key: &str) -> Option<String> {
 }
 
 impl ProjectStore {
-    // -------------------------------------------------------------- vínculo
+    // -------------------------------------------------------------- link
 
     pub async fn sync_link(&self) -> Result<Option<SyncLink>, StoreError> {
         let mut conn = self.pool.acquire().await?;
         read_link(&mut conn).await
     }
 
-    /// Grava o vínculo (ao enviar ou baixar um projeto).
+    /// Records the link (when sending or downloading a project).
     pub async fn set_sync_link(
         &self,
         server_url: &str,
@@ -694,7 +694,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Desvincula: a cópia local continua como projeto independente.
+    /// Unlinks: the local copy continues as an independent project.
     pub async fn unlink(&self) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("DELETE FROM sync_link")
@@ -710,8 +710,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Prepara um projeto local para ser enviado a um servidor: todo registro volta a ser
-    /// "nunca enviado" (sobe como `insert`) e a outbox antiga sai.
+    /// Prepares a local project to be sent to a server: every record goes back to "never sent" (it
+    /// goes up as an `insert`) and the old outbox is removed.
     pub async fn prepare_link(&self) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for e in ENTITIES {
@@ -732,7 +732,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// `fields` completos do projeto, para `POST /projects`.
+    /// Complete `fields` of the project, for `POST /projects`.
     pub async fn project_fields(&self) -> Result<(String, Map<String, Value>), StoreError> {
         let mut conn = self.pool.acquire().await?;
         let entity = sync_entity("project").ok_or(StoreError::NotFound)?;
@@ -746,7 +746,7 @@ impl ProjectStore {
         Ok((uuid, contract_fields(entity, &columns, &row)))
     }
 
-    /// Depois do `POST /projects`: o projeto já está no servidor com essa revisão.
+    /// After `POST /projects`: the project is already on the server with this revision.
     pub async fn project_created(&self, rev: i64) -> Result<(), StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let uuid: String = sqlx::query_scalar("SELECT uuid FROM project WHERE id = 1")
@@ -761,7 +761,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Revisores locais desta pessoa ainda não ligados a uma conta da web, já no servidor.
+    /// Local reviewers of this person not yet linked to a web account, already on the server.
     pub async fn reviewers_to_claim(&self) -> Result<Vec<String>, StoreError> {
         Ok(sqlx::query_scalar(
             "SELECT uuid FROM reviewers WHERE uuid = ? AND remote_user_id IS NULL \
@@ -828,9 +828,9 @@ impl ProjectStore {
 
     // -------------------------------------------------------------- push
 
-    /// O próximo lote a enviar: o lote ainda sem resposta (mesmo `batchId`) ou um novo,
-    /// compactado da outbox (seção 5.1 do contrato). `only` limita às entidades dadas; `skip`
-    /// deixa de fora registros (entidade, uuid) já tentados nesta sincronização.
+    /// The next batch to send: the batch still without a response (same `batchId`) or a new one,
+    /// compacted from the outbox (section 5.1 of the contract). `only` limits it to the given
+    /// entities; `skip` leaves out records (entity, uuid) already tried in this sync.
     pub async fn next_push_batch(
         &self,
         max_changes: usize,
@@ -889,7 +889,7 @@ impl ProjectStore {
         Ok(Some(batch))
     }
 
-    /// Esquece o lote sem resposta (o servidor recusou o lote inteiro).
+    /// Forgets the batch without a response (the server refused the whole batch).
     pub async fn discard_pending_batch(&self) -> Result<(), StoreError> {
         sqlx::query("UPDATE sync_link SET pending_batch = NULL WHERE id = 1")
             .execute(&self.pool)
@@ -897,7 +897,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// As alterações compactadas de uma entidade.
+    /// The compacted changes of an entity.
     async fn entity_changes(
         &self,
         conn: &mut SqliteConnection,
@@ -909,7 +909,7 @@ impl ProjectStore {
         let conflicted = field_conflicts(conn, entity.name).await?;
         let mut out = Vec::new();
 
-        // Registros nunca enviados: insert com os valores atuais.
+        // Records never sent: insert with the current values.
         let sql = format!(
             "{} WHERE server_rev IS NULL AND deleted_at IS NULL ORDER BY rowid",
             row_json_sql(entity, &columns, &[])
@@ -946,7 +946,7 @@ impl ProjectStore {
             ));
         }
 
-        // Registros que o servidor já tem: update ou delete.
+        // Records the server already has: update or delete.
         let mut noop_ids = Vec::new();
         for (uuid, entries) in outbox {
             let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
@@ -958,7 +958,7 @@ impl ProjectStore {
                 continue;
             };
             let Some(base_rev) = row.get("server_rev").and_then(Value::as_i64) else {
-                // Nunca enviado e já apagado: nada a enviar.
+                // Never sent and already deleted: nothing to send.
                 noop_ids.extend(ids);
                 continue;
             };
@@ -1022,7 +1022,7 @@ impl ProjectStore {
                 }
             }
             if fields.is_empty() {
-                // Voltou ao valor de antes, ou só mudou o que não viaja.
+                // Went back to the previous value, or only what does not travel changed.
                 if skip.is_none() {
                     noop_ids.extend(ids);
                 }
@@ -1038,7 +1038,7 @@ impl ProjectStore {
                 "changedAt": changed_at,
                 "reviewerUuid": reviewer,
             });
-            // Com campos em conflito, as entradas ficam: elas guardam esses campos.
+            // With fields in conflict, the entries stay: they hold those fields.
             let outbox_ids = if skip.is_some() { Vec::new() } else { ids };
             out.push((
                 change,
@@ -1054,7 +1054,7 @@ impl ProjectStore {
         Ok(out)
     }
 
-    /// PDFs dos estudos do lote que precisam estar no servidor antes do push.
+    /// PDFs of the batch's studies that must be on the server before the push.
     pub async fn batch_uploads(&self, batch: &PushBatch) -> Result<Vec<UploadItem>, StoreError> {
         let mut out = Vec::new();
         let mut seen = BTreeSet::new();
@@ -1090,7 +1090,7 @@ impl ProjectStore {
         Ok(out)
     }
 
-    /// Aplica a resposta do servidor a um lote (seção 5.4 do contrato).
+    /// Applies the server's response to a batch (section 5.4 of the contract).
     pub async fn apply_push_results(
         &self,
         batch: &PushBatch,
@@ -1192,7 +1192,8 @@ impl ProjectStore {
                     ));
                     delete_outbox_of(&mut tx, &item.entity, &item.uuid).await?;
                     if item.op == OutboxOp::Insert {
-                        // O servidor nunca teve o registro: ele sai daqui também, sem outbox.
+                        // The server never had the record: it is removed here too, without adding
+                        // to the outbox.
                         sqlx::query(sqlx::AssertSqlSafe(format!(
                             "UPDATE {} SET deleted_at = ?, server_rev = NULL WHERE uuid = ?",
                             entity.table
@@ -1303,7 +1304,7 @@ impl ProjectStore {
                     .execute(&mut *conn)
                     .await?;
                 }
-                // O resto do registro do servidor entra (os campos pendentes ficam).
+                // The rest of the server's record is applied (the pending fields stay).
                 if server.is_object() {
                     apply_record(conn, entity, server, &mut ApplyOutcome::default(), None).await?;
                 }
@@ -1345,8 +1346,8 @@ impl ProjectStore {
 
     // -------------------------------------------------------------- pull
 
-    /// Abre uma conexão própria, com as chaves estrangeiras desligadas, para aplicar as
-    /// páginas do pull: elas vêm em ordem de revisão, e um registro pode chegar antes do pai.
+    /// Opens a connection of its own, with foreign keys off, to apply the pages of the pull: they
+    /// come in revision order, and a record may arrive before its parent.
     pub async fn begin_pull(&self) -> Result<PullSession, StoreError> {
         let options = crate::store::options(self.root(), false)?.foreign_keys(false);
         let conn = SqliteConnection::connect_with(&options).await?;
@@ -1357,9 +1358,9 @@ impl ProjectStore {
         })
     }
 
-    // -------------------------------------------------------------- arquivos
+    // -------------------------------------------------------------- files
 
-    /// Estudos com PDF no servidor que ainda não está aqui.
+    /// Studies with a PDF on the server that is not here yet.
     pub async fn missing_pdfs(&self) -> Result<Vec<MissingPdf>, StoreError> {
         let rows: Vec<(String, String, Option<i64>)> = sqlx::query_as(
             "SELECT uuid, pdf_sha256, pdf_size FROM studies WHERE deleted_at IS NULL \
@@ -1377,13 +1378,13 @@ impl ProjectStore {
             .collect())
     }
 
-    /// Onde baixar um PDF em partes (retomável).
+    /// Where to download a PDF in parts (resumable).
     pub fn pdf_part_path(&self, sha256: &str) -> PathBuf {
         self.root().join("pdfs").join(format!(".{sha256}.part"))
     }
 
-    /// Adota um PDF baixado, se o hash confere e o estudo ainda espera esse arquivo. Outro
-    /// estudo com o mesmo hash usa uma cópia própria (como na web).
+    /// Adopts a downloaded PDF, if the hash matches and the study is still waiting for that file.
+    /// Another study with the same hash uses its own copy (as on the web).
     pub async fn adopt_pdf(&self, study_uuid: &str, part: &Path) -> Result<bool, StoreError> {
         let (hash, _) = crate::files::hash_file(part)?;
         let rel = format!("pdfs/{}.pdf", entity::new_uuid());
@@ -1409,7 +1410,7 @@ impl ProjectStore {
         Ok(true)
     }
 
-    // -------------------------------------------------------------- conflitos
+    // -------------------------------------------------------------- conflicts
 
     pub async fn sync_conflicts(&self) -> Result<Vec<SyncConflict>, StoreError> {
         type Row = (
@@ -1466,7 +1467,7 @@ impl ProjectStore {
         Ok(out)
     }
 
-    /// Resolve um conflito (seção 5.5 do contrato).
+    /// Resolves a conflict (section 5.5 of the contract).
     pub async fn resolve_conflict(
         &self,
         id: i64,
@@ -1583,7 +1584,7 @@ impl ProjectStore {
                 return Ok(());
             }
             ("editedRemotely", _) => {
-                // Manter a exclusão: o delete sobe com a revisão vista no conflito.
+                // Keep the deletion: the delete goes up with the revision seen in the conflict.
                 sqlx::query(sqlx::AssertSqlSafe(format!(
                     "UPDATE {} SET server_rev = COALESCE(?, server_rev) WHERE uuid = ?",
                     entity.table
@@ -1606,7 +1607,7 @@ impl ProjectStore {
         Ok(())
     }
 
-    // -------------------------------------------------------------- histórico
+    // -------------------------------------------------------------- history
 
     pub async fn add_sync_history(&self, entry: &SyncHistoryEntry) -> Result<(), StoreError> {
         sqlx::query(
@@ -1683,7 +1684,7 @@ impl ProjectStore {
             .collect())
     }
 
-    /// Execuções que esta instalação não processa: (uuid, executor).
+    /// Runs that this installation does not process: (uuid, executor).
     pub async fn foreign_executors(&self) -> Result<Vec<(String, String)>, StoreError> {
         let mine = self.executor_for(true);
         let mut out = Vec::new();
@@ -1750,7 +1751,7 @@ async fn read_link(conn: &mut SqliteConnection) -> Result<Option<SyncLink>, Stor
     ))
 }
 
-/// Como o registro aparece na tela de conflitos.
+/// How the record appears on the conflicts screen.
 async fn record_label(
     conn: &mut SqliteConnection,
     entity: &str,
@@ -1790,8 +1791,8 @@ async fn record_label(
         .unwrap_or_else(|| uuid.to_string()))
 }
 
-/// O servidor já tem o mesmo registro com outro uuid (`duplicate`): as referências passam a
-/// apontar para ele e a cópia local sai (o pull ou `/records` traz o do servidor).
+/// The server already has the same record with another uuid (`duplicate`): the references now point
+/// to it and the local copy is removed (the pull or `/records` brings the server's).
 async fn replace_uuid(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
@@ -1810,7 +1811,8 @@ async fn replace_uuid(
             .filter(|(_, t)| t == entity.table)
             .map(|(c, _)| c)
             .collect();
-        // Referências sem chave estrangeira (a triagem dos critérios marcados é de duas tabelas).
+        // References without a foreign key (the screening of the marked criteria comes from two
+        // tables).
         if other.table.starts_with("screening_")
             && matches!(entity.name, "initial_screening" | "final_screening")
         {
@@ -1828,7 +1830,8 @@ async fn replace_uuid(
         }
     }
     delete_outbox_of(conn, entity.name, local).await?;
-    // A cópia local vira lápide sem outbox (nunca existiu no servidor).
+    // The local copy becomes a tombstone without adding to the outbox (it never existed on the
+    // server).
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ?, server_rev = NULL WHERE uuid = ?",
         entity.table
@@ -1840,8 +1843,8 @@ async fn replace_uuid(
     Ok(())
 }
 
-/// "Restaurar": o registro apagado no servidor volta como um registro novo, com os valores
-/// locais e outro uuid; o antigo vira lápide aqui também.
+/// "Restore": the record deleted on the server comes back as a new record, with the local values
+/// and another uuid; the old one becomes a tombstone here too.
 async fn restore_as_new(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
@@ -1888,8 +1891,8 @@ async fn restore_as_new(
     Ok(())
 }
 
-/// Aplica um registro do servidor (pull, `/records`, resposta de conflito). Os campos com
-/// alteração local pendente ficam; o resto é gravado sem gerar outbox.
+/// Applies a record from the server (pull, `/records`, conflict response). Fields with a pending
+/// local change stay; the rest is written without adding to the outbox.
 async fn apply_record(
     conn: &mut SqliteConnection,
     entity: &SyncEntity,
@@ -1928,7 +1931,7 @@ async fn apply_record(
             return Ok(());
         };
         if local_deleted.is_none() && has_outbox {
-            // Editado aqui e apagado lá: conflito (a não ser que já exista).
+            // Edited here and deleted there: conflict (unless one already exists).
             let exists: bool = sqlx::query_scalar(
                 "SELECT EXISTS (SELECT 1 FROM sync_conflicts WHERE entity = ? AND entity_uuid = ? \
                  AND resolved_at IS NULL AND kind <> 'fields')",
@@ -2058,7 +2061,7 @@ async fn apply_record(
         }
         Some((local_deleted, local_sha)) => {
             if local_deleted.is_some() && has_outbox {
-                // Apagado aqui e alterado lá: o push trata (conflito editedRemotely).
+                // Deleted here and changed there: the push handles it (editedRemotely conflict).
                 return Ok(());
             }
             let mut sets = Vec::new();
@@ -2077,7 +2080,8 @@ async fn apply_record(
                     .map(|(_, v)| v.as_str().map(str::to_string));
                 if let Some(remote_sha) = remote_sha {
                     if remote_sha != local_sha && !pending.contains("pdf_sha256") {
-                        // Outro PDF: o local sai e o novo é baixado depois.
+                        // Another PDF: the local one is removed and the new one is downloaded
+                        // later.
                         if let Some(files) = files_to_remove {
                             let paths: Option<(Option<String>, Option<String>)> = sqlx::query_as(
                                 "SELECT pdf_path, md_path FROM studies WHERE uuid = ?",
@@ -2129,7 +2133,7 @@ async fn apply_record(
                 }
                 Err(err) => return Err(err.into()),
             }
-            // Conflitos abertos acompanham o valor atual do servidor.
+            // Open conflicts follow the server's current value.
             for (column, value) in &values {
                 if pending.contains(column) {
                     sqlx::query(
@@ -2153,7 +2157,7 @@ async fn apply_record(
     Ok(())
 }
 
-/// Aplicação do pull numa conexão própria (chaves estrangeiras conferidas no fim).
+/// Application of the pull on a connection of its own (foreign keys checked at the end).
 pub struct PullSession {
     conn: SqliteConnection,
     root: PathBuf,
@@ -2161,7 +2165,7 @@ pub struct PullSession {
 }
 
 impl PullSession {
-    /// Aplica uma página de registros e grava o cursor, numa transação.
+    /// Applies a page of records and stores the cursor, in one transaction.
     pub async fn apply(
         &mut self,
         records: &[Value],
@@ -2175,7 +2179,7 @@ impl PullSession {
             let Some(entity) = sync_entity(name) else {
                 outcome
                     .problems
-                    .push(format!("entidade desconhecida no pull: {name}"));
+                    .push(format!("unknown entity in the pull: {name}"));
                 continue;
             };
             apply_record(&mut tx, entity, record, &mut outcome, Some(&mut files)).await?;
@@ -2191,8 +2195,8 @@ impl PullSession {
         Ok(outcome)
     }
 
-    /// Fecha a sessão: confere as referências e apaga os arquivos dos PDFs trocados. Devolve
-    /// as tabelas com referências quebradas (não deveria haver depois do pull completo).
+    /// Closes the session: checks the references and deletes the files of the replaced PDFs.
+    /// Returns the tables with broken references (there should be none after the complete pull).
     pub async fn finish(mut self) -> Result<Vec<String>, StoreError> {
         let rows = sqlx::query("PRAGMA foreign_key_check")
             .fetch_all(&mut self.conn)

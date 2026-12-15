@@ -13,7 +13,7 @@
 
   let { fields, onchanged }: Props = $props();
 
-  /** `null`: nenhum editor; `""`: campo novo; senão o uuid em edição. */
+  /** `null`: no editor; `""`: new field; otherwise the uuid being edited. */
   let editing = $state<string | null>(null);
   let form = $state({ customId: "", name: "", value: "", note: "" });
   let busy = $state(false);

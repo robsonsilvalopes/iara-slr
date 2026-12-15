@@ -1,5 +1,5 @@
-//! Comandos chamados pela interface. Camada fina: valida a entrada, chama os crates e
-//! devolve visões serializáveis. As regras ficam em `alr-domain`, `alr-store` e `alr-config`.
+//! Commands called by the interface. Thin layer: validates the input, calls the crates, and returns
+//! serializable views. The rules live in `alr-domain`, `alr-store`, and `alr-config`.
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +12,7 @@ use tauri::State;
 use crate::error::{CommandError, CommandResult};
 use crate::state::AppState;
 
-// ---------------------------------------------------------------- visões
+// ---------------------------------------------------------------- views
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,9 +37,9 @@ pub struct SettingsView {
     ollama_url: String,
     contact_email: Option<String>,
     language: Option<String>,
-    /// Só se cada chave está salva; o valor nunca vai para a interface.
+    /// Only whether each key is saved; the value never goes to the interface.
     secrets: Vec<SecretStatus>,
-    /// Erro do cofre do sistema, se ele não puder ser lido.
+    /// Error from the system vault, if it cannot be read.
     secret_store_error: Option<String>,
 }
 
@@ -49,7 +49,7 @@ pub struct RecentView {
     path: String,
     name: String,
     last_opened: String,
-    /// A pasta ainda existe e parece um projeto.
+    /// The folder still exists and looks like a project.
     available: bool,
 }
 
@@ -59,7 +59,7 @@ pub struct ProjectView {
     path: String,
     info: ProjectInfo,
     pending_changes: i64,
-    /// Etapas visíveis, com o estado de cada uma.
+    /// Visible steps, with the state of each one.
     steps: Vec<StepStatus>,
 }
 
@@ -101,7 +101,7 @@ fn settings_view(state: &AppState) -> SettingsView {
     }
 }
 
-// ---------------------------------------------------------------- app e configurações
+// ---------------------------------------------------------------- app and settings
 
 #[tauri::command]
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
@@ -145,7 +145,7 @@ pub fn delete_secret(state: State<'_, AppState>, key: SecretKey) -> CommandResul
     Ok(settings_view(&state))
 }
 
-// ---------------------------------------------------------------- projetos recentes
+// ---------------------------------------------------------------- recent projects
 
 #[tauri::command]
 pub fn list_recent(state: State<'_, AppState>) -> Vec<RecentView> {
@@ -169,7 +169,7 @@ pub fn forget_recent(state: State<'_, AppState>, path: String) -> CommandResult<
     Ok(list_recent(state))
 }
 
-// ---------------------------------------------------------------- projeto
+// ---------------------------------------------------------------- project
 
 #[tauri::command]
 pub async fn create_project(
@@ -202,7 +202,7 @@ pub async fn open_project(state: State<'_, AppState>, path: String) -> CommandRe
     let store = match ProjectStore::open(&path, state.actor()).await {
         Ok(store) => store,
         Err(err @ StoreError::NotAProject(_)) => {
-            // Uma pasta de recentes que sumiu ou mudou: tira da lista.
+            // A recent folder that disappeared or changed: remove it from the list.
             if let Err(e) = state.config().forget_recent(&path) {
                 tracing::warn!(error = %e, "could not update the recent projects");
             }
@@ -213,7 +213,8 @@ pub async fn open_project(state: State<'_, AppState>, path: String) -> CommandRe
     replace_open_project(&state, store).await
 }
 
-/// Põe o projeto recém-aberto no lugar do atual (fechando-o) e o registra nos recentes.
+/// Puts the newly opened project in place of the current one (closing it) and records it in the
+/// recents.
 pub(crate) async fn replace_open_project(
     state: &AppState,
     mut store: ProjectStore,
@@ -225,14 +226,14 @@ pub(crate) async fn replace_open_project(
     let jobs = store.screening_jobs();
     let pdf_jobs = store.pdf_jobs();
     let run_jobs = store.run_jobs();
-    // O executor usa o banco do projeto anterior: para antes de fechá-lo.
+    // The executor uses the previous project's database: stop it before closing that project.
     state.stop_executor().await;
     let previous = state.project.lock().await.replace(store);
     if let Some(previous) = previous {
         previous.close().await;
     }
     crate::tasks::start_executor(state, tasks, jobs, pdf_jobs, run_jobs).await;
-    // PDFs sem Markdown (de outra versão ou de uma conversão interrompida) entram na fila.
+    // PDFs without Markdown (from another version or an interrupted conversion) go to the queue.
     state.markdown.wake();
     if let Err(e) = state
         .config()

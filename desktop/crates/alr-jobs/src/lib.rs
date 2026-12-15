@@ -1,12 +1,14 @@
-//! Executor de tarefas em segundo plano (plano, seção 3.4): substitui a fila do Laravel.
+//! Background task executor (plan, section 3.4): replaces the Laravel queue.
 //!
-//! - As tarefas ficam na tabela `tasks` do projeto ([`TaskStore`]); fechar o app no meio não
-//!   perde nada: ao iniciar, as que estavam rodando voltam para a fila.
-//! - Cada provedor (OpenRouter, Ollama...) tem seu limite de tarefas simultâneas.
-//! - Falhas temporárias (limite de pedidos, servidor fora) voltam para a fila com espera
-//!   crescente, ou a pedida pela API (`Retry-After`), até [`ExecutorConfig::max_attempts`].
-//! - Cancelar um grupo tira da fila as que não começaram e interrompe as que estão rodando.
-//! - Cada mudança é avisada por `on_change(group)`, para a interface atualizar sem polling.
+//! - Tasks live in the project's `tasks` table ([`TaskStore`]); closing the app midway loses
+//!   nothing: on startup, those that were running go back to the queue.
+//! - Each provider (OpenRouter, Ollama...) has its own limit of simultaneous tasks.
+//! - Temporary failures (rate limit, server down) go back to the queue with a growing wait, or the
+//!   one requested by the API (`Retry-After`), up to [`ExecutorConfig::max_attempts`].
+//! - Canceling a group removes from the queue the tasks that have not started and interrupts the
+//!   running ones.
+//! - Every change is announced by `on_change(group)`, so that the interface updates without
+//!   polling.
 
 mod chat;
 mod open_access;
@@ -39,18 +41,18 @@ pub use screening::{
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
-/// Por que uma tarefa não terminou bem.
+/// Why a task did not finish well.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     pub message: String,
-    /// Vale tentar de novo mais tarde.
+    /// Worth trying again later.
     pub retryable: bool,
-    /// Espera pedida pela API.
+    /// Wait requested by the API.
     pub retry_after: Option<Duration>,
 }
 
 impl Failure {
-    /// Falha definitiva.
+    /// Permanent failure.
     pub fn permanent(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -68,18 +70,18 @@ impl Failure {
     }
 }
 
-/// Quem executa as tarefas. O resultado vai para a coluna `result` da tarefa.
+/// Who runs the tasks. The result goes into the task's `result` column.
 pub trait Runner: Send + Sync + 'static {
     fn run(&self, task: Task) -> BoxFuture<Result<Value, Failure>>;
 
-    /// Chamado quando a tarefa falha de vez (sem mais tentativas), antes de marcá-la como
-    /// falha. As triagens gravam o erro no estudo, como a web.
+    /// Called when the task fails for good (no attempts left), before marking it as failed.
+    /// Screenings record the error in the study, like the web.
     fn failed(&self, _task: Task, _message: String) -> BoxFuture<()> {
         Box::pin(async {})
     }
 }
 
-/// Encaminha cada tarefa ao executor do seu tipo (`kind`).
+/// Forwards each task to the runner of its type (`kind`).
 #[derive(Default)]
 pub struct KindRouter {
     runners: HashMap<String, Arc<dyn Runner>>,
@@ -119,21 +121,21 @@ impl Runner for KindRouter {
 
 #[derive(Debug, Clone)]
 pub struct ExecutorConfig {
-    /// Tarefas simultâneas por provedor. Tarefas de um provedor fora da lista não rodam.
+    /// Simultaneous tasks per provider. Tasks of a provider not in the list do not run.
     pub limits: Vec<(String, usize)>,
-    /// Execuções no máximo para uma tarefa com falhas temporárias.
+    /// Maximum number of runs for a task with temporary failures.
     pub max_attempts: u32,
-    /// Primeira espera depois de uma falha temporária; dobra a cada tentativa.
+    /// First wait after a temporary failure; doubles on each attempt.
     pub base_delay: Duration,
     pub max_delay: Duration,
-    /// Maior espera aceita de um `Retry-After`.
+    /// Longest wait accepted from a `Retry-After`.
     pub max_retry_after: Duration,
 }
 
 impl Default for ExecutorConfig {
     fn default() -> Self {
         Self {
-            // Downloads de PDF: 4 simultâneos (plano, seção 3.4).
+            // PDF downloads: 4 at a time (plan, section 3.4).
             limits: vec![
                 ("openRouter".into(), 4),
                 ("ollama".into(), 1),
@@ -159,9 +161,9 @@ impl ExecutorConfig {
     }
 }
 
-/// Sem nada na fila, o despachante confere de novo de tempos em tempos.
+/// With nothing in the queue, the dispatcher checks again from time to time.
 const IDLE_CHECK: Duration = Duration::from_secs(60);
-/// Espera depois de um erro do banco, para não girar em falso.
+/// Wait after a database error, so as not to spin in vain.
 const STORE_ERROR_WAIT: Duration = Duration::from_secs(5);
 
 type OnChange = Box<dyn Fn(&str) + Send + Sync>;
@@ -170,10 +172,10 @@ struct Inner {
     store: TaskStore,
     runner: Arc<dyn Runner>,
     config: ExecutorConfig,
-    /// Cancelado ao parar o executor.
+    /// Canceled when the executor stops.
     root: CancellationToken,
-    /// Um token por grupo com tarefas rodando. O mutex também serializa "pegar uma tarefa" e
-    /// "cancelar o grupo", para nenhuma escapar do cancelamento.
+    /// One token per group with running tasks. The mutex also serializes "take a task" and "cancel
+    /// the group", so that none escapes the cancellation.
     groups: Mutex<HashMap<String, CancellationToken>>,
     wakers: HashMap<String, Arc<Notify>>,
     workers: TaskTracker,
@@ -192,14 +194,14 @@ impl Inner {
     }
 }
 
-/// O executor de um projeto aberto. Pare com [`Executor::shutdown`] antes de fechar o projeto.
+/// The executor of an open project. Stop it with [`Executor::shutdown`] before closing the project.
 pub struct Executor {
     inner: Arc<Inner>,
     dispatchers: StdMutex<Vec<JoinHandle<()>>>,
 }
 
 impl Executor {
-    /// Retoma as tarefas interrompidas e começa a executar a fila.
+    /// Resumes the interrupted tasks and starts running the queue.
     pub async fn start(
         store: TaskStore,
         runner: Arc<dyn Runner>,
@@ -243,7 +245,7 @@ impl Executor {
         })
     }
 
-    /// Avisa que pode haver tarefa nova na fila.
+    /// Tells the executor that there may be a new task in the queue.
     pub fn wake(&self) {
         self.inner.wake_all();
     }
@@ -252,7 +254,7 @@ impl Executor {
         &self.inner.store
     }
 
-    /// Põe tarefas na fila e acorda os despachantes. Devolve quantas entraram.
+    /// Puts tasks in the queue and wakes the dispatchers. Returns how many were queued.
     pub async fn enqueue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let added = self.inner.store.enqueue(tasks).await?;
         self.inner.wake_all();
@@ -265,8 +267,8 @@ impl Executor {
         Ok(added)
     }
 
-    /// Como [`Executor::enqueue`], mas devolve à fila as tarefas do mesmo alvo que já
-    /// terminaram ("processar de novo").
+    /// Like [`Executor::enqueue`], but puts back in the queue the tasks of the same target that
+    /// already finished ("process again").
     pub async fn requeue(&self, tasks: &[NewTask]) -> Result<u64, StoreError> {
         let added = self.inner.store.requeue(tasks).await?;
         self.inner.wake_all();
@@ -279,8 +281,8 @@ impl Executor {
         Ok(added)
     }
 
-    /// Cancela o grupo: tira da fila as tarefas que não começaram e interrompe as que estão
-    /// rodando. Devolve quantas saíram da fila.
+    /// Cancels the group: removes from the queue the tasks that have not started and interrupts the
+    /// running ones. Returns how many left the queue.
     pub async fn cancel_group(&self, group: &str) -> Result<u64, StoreError> {
         let removed = {
             let mut groups = self.inner.groups.lock().await;
@@ -294,7 +296,7 @@ impl Executor {
         Ok(removed)
     }
 
-    /// Põe de volta na fila as tarefas do grupo que falharam ou foram canceladas.
+    /// Puts the group's failed or canceled tasks back in the queue.
     pub async fn retry_group(&self, group: &str) -> Result<u64, StoreError> {
         let n = self.inner.store.retry_group(group).await?;
         self.inner.wake_all();
@@ -302,8 +304,8 @@ impl Executor {
         Ok(n)
     }
 
-    /// Para tudo: as tarefas em andamento são interrompidas e voltam para a fila (rodam de
-    /// novo quando o projeto for aberto).
+    /// Stops everything: the tasks in progress are interrupted and go back to the queue (they run
+    /// again when the project is opened).
     pub async fn shutdown(&self) {
         self.inner.root.cancel();
         let dispatchers = std::mem::take(
@@ -320,7 +322,7 @@ impl Executor {
     }
 }
 
-/// Pega tarefas do provedor enquanto houver vaga e as executa.
+/// Takes tasks from the provider while there is room and runs them.
 async fn dispatch(inner: Arc<Inner>, provider: String, limit: usize) {
     let slots = Arc::new(Semaphore::new(limit));
     let Some(waker) = inner.wakers.get(&provider).cloned() else {

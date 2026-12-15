@@ -1,7 +1,7 @@
 # Desktop ↔ web sync contract (v1)
 
 This is the contract that the desktop app (`crates/alr-sync`) and the web app (Laravel) follow to
-sync a project. It details section 3.7 of `PLANO_IMPLEMENTACAO.md`. Both sides are tested against
+sync a project. It details section 3.7 of `IMPLEMENTATION_PLAN.md`. Both sides are tested against
 the same files.
 
 | File | What it is |

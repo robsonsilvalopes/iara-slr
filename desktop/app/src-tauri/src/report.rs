@@ -1,5 +1,5 @@
-//! Comandos do relatório e do PRISMA 2020 (Fase 7): os dados do relatório, o fluxo com ajustes,
-//! o checklist e as exportações (SVG, PNG, XLSX e o relatório em HTML).
+//! Report and PRISMA 2020 commands (Phase 7): the report data, the flow with adjustments, the
+//! checklist, and the exports (SVG, PNG, XLSX, and the HTML report).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -41,7 +41,7 @@ pub async fn save_prisma_flow(
     Ok(store_of(&guard)?.save_prisma_flow(adjustments).await?)
 }
 
-/// Grava as respostas; devolve quantos itens estão respondidos.
+/// Saves the answers; returns how many items are answered.
 #[tauri::command]
 pub async fn save_prisma_checklist(
     state: State<'_, AppState>,
@@ -51,7 +51,7 @@ pub async fn save_prisma_checklist(
     Ok(store_of(&guard)?.save_prisma_checklist(items).await?)
 }
 
-/// Onde sugerir gravar uma exportação: `flowSvg`, `flowPng`, `checklist` ou `report`.
+/// Where to suggest saving an export: `flowSvg`, `flowPng`, `checklist`, or `report`.
 #[tauri::command]
 pub async fn report_export_path(
     state: State<'_, AppState>,
@@ -73,7 +73,7 @@ pub async fn report_export_path(
         .join(report_file_name(&name, prefix, ext)))
 }
 
-/// O diagrama com o nome do projeto no alto, como o "Download SVG" da web.
+/// The diagram with the project name at the top, like the web's "Download SVG".
 #[tauri::command]
 pub async fn export_prisma_svg(state: State<'_, AppState>, path: PathBuf) -> CommandResult<()> {
     let svg = {
@@ -122,8 +122,8 @@ pub async fn export_prisma_checklist(
     .map_err(io)
 }
 
-/// Grava um arquivo montado pela interface (o PNG do diagrama, o relatório em HTML) no
-/// caminho escolhido no diálogo de salvar.
+/// Writes a file built by the interface (the diagram's PNG, the HTML report) to the path chosen in
+/// the save dialog.
 #[tauri::command]
 pub async fn write_export_file(path: PathBuf, contents: Vec<u8>) -> CommandResult<()> {
     let ext = path

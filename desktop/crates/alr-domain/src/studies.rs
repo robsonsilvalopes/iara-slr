@@ -1,5 +1,5 @@
-//! Estudos do corpus: validação do cadastro, colunas de planilha, duplicados e bases, com as
-//! regras do `StudyController` e do model `Study` da web.
+//! Studies of the corpus: form validation, spreadsheet columns, duplicates, and databases, with the
+//! rules of the web's `StudyController` and `Study` model.
 
 use std::collections::{HashMap, HashSet};
 
@@ -8,27 +8,27 @@ use serde::{Deserialize, Serialize};
 use crate::php;
 use crate::planning::next_custom_id;
 
-/// Prefixo dos códigos automáticos (S1, S2...).
+/// Prefix of the automatic codes (S1, S2...).
 pub const STUDY_PREFIX: &str = "S";
 
-/// Próximo código livre: maior `S<n>` existente + 1 (`Study::generateNextCustomId`).
+/// Next free code: highest existing `S<n>` + 1 (`Study::generateNextCustomId`).
 pub fn next_study_id<'a>(existing: impl IntoIterator<Item = &'a str>) -> String {
     next_custom_id(STUDY_PREFIX, existing, false)
 }
 
-/// Como o estudo entrou no projeto (`registration_method`).
+/// How the study entered the project (`registration_method`).
 pub mod method {
     pub const MANUAL: &str = "Manual";
     pub const SPREADSHEET: &str = "XLS/CSV";
     pub const API: &str = "API";
 
-    /// Estudos vindos da busca numa base, como a web grava: "IEEE Xplore API".
+    /// Studies coming from a database search, as the web records it: "IEEE Xplore API".
     pub fn api(label: &str) -> String {
         format!("{label} API")
     }
 }
 
-/// Um estudo completo, para o formulário e o painel de detalhes.
+/// A complete study, for the form and the details panel.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Study {
@@ -45,7 +45,7 @@ pub struct Study {
     pub keywords: Option<String>,
     pub source: Option<String>,
     pub search_string_uuid: Option<String>,
-    /// Base do estudo: a da string de busca vinculada ou, sem ela, o campo `source`.
+    /// The study's database: that of the linked search string or, without one, the `source` field.
     pub database: Option<String>,
     #[serde(rename = "abstract")]
     pub abstract_text: Option<String>,
@@ -57,12 +57,13 @@ pub struct Study {
     pub extraction_status: Option<bool>,
     pub pdf_path: Option<String>,
     pub md_path: Option<String>,
-    /// Por que o PDF atual não virou Markdown (`noText`, `encrypted`, `unreadable`, `missing`).
+    /// Why the current PDF did not become Markdown (`noText`, `encrypted`, `unreadable`,
+    /// `missing`).
     pub markdown_error: Option<String>,
     pub created_at: String,
 }
 
-/// Linha da tabela de estudos.
+/// Row of the studies table.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyRow {
@@ -78,21 +79,21 @@ pub struct StudyRow {
     pub initial_status: Option<bool>,
     pub final_status: Option<bool>,
     pub has_pdf: bool,
-    /// Compartilha título, DOI ou link com outro estudo (aviso da tela da web).
+    /// Shares a title, DOI, or link with another study (warning on the web's screen).
     pub duplicate: bool,
-    /// Origem da decisão da seleção inicial (`human`, `ai`, `review`...).
+    /// Source of the initial selection decision (`human`, `ai`, `review`...).
     pub initial_origin: Option<String>,
-    /// Está na amostra da calibração.
+    /// It is in the calibration sample.
     pub in_sample: bool,
-    /// As duas primeiras triagens humanas da amostra divergem neste estudo.
+    /// The first two human screenings of the sample disagree on this study.
     pub divergent: bool,
-    /// Decisão da triagem escolhida na consulta.
+    /// Decision of the screening chosen in the query.
     pub screening_status: Option<bool>,
-    /// A triagem escolhida já respondeu (decisão, resposta da IA ou erro).
+    /// The chosen screening has already answered (decision, AI response, or error).
     pub screening_answered: bool,
 }
 
-/// Dados do formulário de estudo e de uma linha de planilha.
+/// Data of the study form and of a spreadsheet row.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StudyInput {
@@ -138,7 +139,7 @@ pub enum StudyError {
     LinkTooLong,
 }
 
-/// `trim()` e texto vazio vira `None` (middlewares TrimStrings e ConvertEmptyStringsToNull).
+/// `trim()` and empty text becomes `None` (TrimStrings and ConvertEmptyStringsToNull middlewares).
 fn opt(value: Option<String>) -> Option<String> {
     value
         .map(|v| php::trim(&v).to_string())
@@ -149,7 +150,7 @@ fn too_long(value: &Option<String>, max: usize) -> bool {
     value.as_ref().is_some_and(|v| v.chars().count() > max)
 }
 
-/// Regra `url` do Laravel, simplificada: esquema, `://` e nada de espaços.
+/// Laravel's `url` rule, simplified: scheme, `://`, and no spaces.
 fn is_url(value: &str) -> bool {
     match value.split_once("://") {
         Some((scheme, rest)) => {
@@ -166,7 +167,7 @@ fn is_url(value: &str) -> bool {
 }
 
 impl StudyInput {
-    /// Validação do formulário (`StudyController::store` e `update`).
+    /// Form validation (`StudyController::store` and `update`).
     pub fn normalized(self) -> Result<Self, StudyError> {
         let s = StudyInput {
             custom_id: opt(self.custom_id),
@@ -217,9 +218,9 @@ impl StudyInput {
     }
 }
 
-// ------------------------------------------------------------------ planilhas
+// ------------------------------------------------------------------ spreadsheets
 
-/// Campos que uma coluna de planilha pode preencher.
+/// Fields that a spreadsheet column can fill in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Column {
@@ -242,7 +243,7 @@ pub enum Column {
     ExtractionStatus,
 }
 
-/// Nomes de cabeçalho aceitos (`importExcel`), já em minúsculas.
+/// Accepted header names (`importExcel`), already in lowercase.
 fn column_for(header: &str) -> Option<Column> {
     use Column::*;
     Some(match header {
@@ -287,7 +288,7 @@ fn column_for(header: &str) -> Option<Column> {
     })
 }
 
-/// Coluna de cada campo; com cabeçalhos repetidos vale o último, como na web.
+/// Column of each field; with repeated headers the last one wins, as on the web.
 pub fn map_columns(headers: &[String]) -> HashMap<Column, usize> {
     headers
         .iter()
@@ -296,14 +297,14 @@ pub fn map_columns(headers: &[String]) -> HashMap<Column, usize> {
         .collect()
 }
 
-/// Por que uma linha da planilha não entrou.
+/// Why a spreadsheet row was not added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RowIssue {
     NameRequired,
 }
 
-/// `empty()` do PHP para texto: vazio ou "0".
+/// PHP's `empty()` for text: empty or "0".
 fn php_empty(s: &str) -> bool {
     s.is_empty() || s == "0"
 }
@@ -316,7 +317,7 @@ fn status(value: &str) -> Option<bool> {
     }
 }
 
-/// Lê uma linha de dados. `Ok(None)`: linha vazia, ignorada sem erro.
+/// Reads a data row. `Ok(None)`: empty row, ignored without an error.
 pub fn sheet_row(
     columns: &HashMap<Column, usize>,
     row: &[String],
@@ -342,7 +343,7 @@ pub fn sheet_row(
         .filter(|y| y.is_finite())
         .map(|y| y.trunc() as i64)
         .filter(|y| (1900..=2100).contains(y));
-    // Como na web, "0" é `empty()` e não conta como "não".
+    // As on the web, "0" is `empty()` and does not count as "no".
     let flag = |c: Column| text(c).as_deref().and_then(status);
 
     Ok(Some(StudyInput {
@@ -366,9 +367,9 @@ pub fn sheet_row(
     }))
 }
 
-// ------------------------------------------------------------------ duplicados
+// ------------------------------------------------------------------ duplicates
 
-/// Campos que identificam um mesmo trabalho.
+/// Fields that identify the same work.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DupFields {
     pub name: Option<String>,
@@ -391,9 +392,9 @@ fn php_key(v: &Option<String>) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// "Remover duplicados" (`deleteDuplicates`): na ordem dada (a de criação), cada estudo cujo
-/// título, DOI ou link já apareceu é duplicado; o primeiro fica. Um estudo duplicado pelo
-/// título não registra o seu DOI nem o link, como na web.
+/// "Remove duplicates" (`deleteDuplicates`): in the given order (creation order), each study whose
+/// title, DOI, or link has already appeared is a duplicate; the first one stays. A study that is a
+/// duplicate by title does not register its DOI or link, as on the web.
 pub fn auto_duplicates(studies: &[DupFields]) -> Vec<bool> {
     let mut names = HashSet::new();
     let mut dois = HashSet::new();
@@ -421,14 +422,14 @@ pub fn auto_duplicates(studies: &[DupFields]) -> Vec<bool> {
         .collect()
 }
 
-/// Chave do aviso de duplicado da tela (`trim().toLowerCase()` do JavaScript).
+/// Key of the screen's duplicate warning (JavaScript's `trim().toLowerCase()`).
 fn js_key(v: &Option<String>) -> Option<String> {
     v.as_deref()
         .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
 }
 
-/// Quais estudos compartilham título, link ou DOI com algum outro.
+/// Which studies share a title, link, or DOI with any other.
 pub fn flag_duplicates(studies: &[DupFields]) -> Vec<bool> {
     let mut flagged = vec![false; studies.len()];
     let fields: [fn(&DupFields) -> &Option<String>; 3] = [|s| &s.name, |s| &s.link, |s| &s.doi];
@@ -451,7 +452,7 @@ pub fn flag_duplicates(studies: &[DupFields]) -> Vec<bool> {
     flagged
 }
 
-/// Campos em que `other` repete `study` (detalhes do aviso de duplicado).
+/// Fields in which `other` repeats `study` (details of the duplicate warning).
 pub fn matching_fields(study: &DupFields, other: &DupFields) -> Vec<MatchField> {
     let same = |a: &Option<String>, b: &Option<String>| match (js_key(a), js_key(b)) {
         (Some(a), Some(b)) => a == b,
@@ -470,8 +471,8 @@ pub fn matching_fields(study: &DupFields, other: &DupFields) -> Vec<MatchField> 
     out
 }
 
-/// DOI usado para achar o registro mantido de um duplicado excluído (`keptDuplicate`):
-/// `None` quando vazio ou "n/a", e aí vale o título.
+/// DOI used to find the kept record of an excluded duplicate (`keptDuplicate`): `None` when empty
+/// or "n/a", and then the title is used.
 pub fn kept_duplicate_doi(doi: Option<&str>) -> Option<String> {
     let doi = php::trim(doi.unwrap_or(""));
     match doi.to_ascii_lowercase().as_str() {
@@ -480,10 +481,11 @@ pub fn kept_duplicate_doi(doi: Option<&str>) -> Option<String> {
     }
 }
 
-// ------------------------------------------------------------------ bases
+// ------------------------------------------------------------------ databases
 
-/// Bases para o filtro da tabela (`Project::studyDatabases`): as das strings de busca e as
-/// fontes livres de estudos sem string, sem repetir (ignorando maiúsculas), em ordem alfabética.
+/// Databases for the table filter (`Project::studyDatabases`): those of the search strings and the
+/// free-text sources of studies without a string, without repetitions (ignoring case), in
+/// alphabetical order.
 pub fn study_databases(
     search_strings: impl IntoIterator<Item = String>,
     free_sources: impl IntoIterator<Item = String>,
@@ -499,8 +501,8 @@ pub fn study_databases(
     names
 }
 
-/// Chave de título da busca nas bases (o `titleKey` da web): ASCII, minúsculas, só letras
-/// e números.
+/// Title key of the database search (the web's `titleKey`): ASCII, lowercase, only letters and
+/// numbers.
 pub fn title_key(title: &str) -> String {
     deunicode::deunicode(title)
         .to_ascii_lowercase()
@@ -515,15 +517,15 @@ static DOI_PREFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(
 static BARE_DOI: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"^10\.\d{4,9}/\S+$").expect("DOI regex"));
 
-/// O DOI puro ("10.xxxx/yyy") de um campo DOI, ou `None` quando o campo não tem um DOI
-/// (`OpenAccessPdf::normalizeDoi` da web).
+/// The plain DOI ("10.xxxx/yyy") of a DOI field, or `None` when the field has no DOI (the web's
+/// `OpenAccessPdf::normalizeDoi`).
 pub fn bare_doi(doi: Option<&str>) -> Option<String> {
     let doi = doi?.trim();
     let doi = DOI_PREFIX.replace(doi, "");
     BARE_DOI.is_match(&doi).then(|| doi.into_owned())
 }
 
-/// DOIs e títulos do projeto, para marcar os resultados de uma busca que já estão nele.
+/// DOIs and titles of the project, to flag the search results that are already in it.
 #[derive(Debug, Default)]
 pub struct ProjectKeys {
     dois: HashSet<String>,
@@ -531,7 +533,7 @@ pub struct ProjectKeys {
 }
 
 impl ProjectKeys {
-    /// `studies` traz (DOI, título) de cada estudo do projeto.
+    /// `studies` has the (DOI, title) of each study of the project.
     pub fn new(studies: impl IntoIterator<Item = (Option<String>, Option<String>)>) -> Self {
         let mut keys = Self::default();
         for (doi, name) in studies {
@@ -541,7 +543,7 @@ impl ProjectKeys {
                 }
             }
             if let Some(key) = name.map(|n| title_key(&n)) {
-                // Um título sem letras nem números não identifica nada.
+                // A title without letters or numbers does not identify anything.
                 if !key.is_empty() {
                     keys.titles.insert(key);
                 }
@@ -603,11 +605,11 @@ mod tests {
             ..Default::default()
         }
         .normalized()
-        .expect("válido");
+        .expect("valid");
         assert_eq!(ok.name, "Title");
         assert_eq!(ok.doi, None);
 
-        let err = |input: StudyInput| input.normalized().expect_err("inválido");
+        let err = |input: StudyInput| input.normalized().expect_err("invalid");
         assert_eq!(err(StudyInput::default()), StudyError::NameRequired);
         assert_eq!(
             err(StudyInput {
@@ -636,7 +638,7 @@ mod tests {
         assert_eq!(columns.get(&Column::Name), Some(&1));
         assert!(
             !columns.contains_key(&Column::CustomId),
-            "\"id\" não é o código"
+            "\"id\" is not the code"
         );
 
         let row = |cells: [&str; 6]| cells.map(String::from).to_vec();
@@ -645,7 +647,7 @@ mod tests {
             &row(["7", " A study ", "2020.0", "10.1/x", "Sim", ""]),
         )
         .expect("ok")
-        .expect("linha");
+        .expect("row");
         assert_eq!(s.name, "A study");
         assert_eq!(s.year, Some(2020));
         assert_eq!(s.initial_status, Some(true));
@@ -659,7 +661,7 @@ mod tests {
         let s = sheet_row(&columns, &row(["", "B", "", "", "0", ""]))
             .expect("ok")
             .expect("linha");
-        assert_eq!(s.initial_status, None, "\"0\" é vazio para o PHP");
+        assert_eq!(s.initial_status, None, "\"0\" is empty for PHP");
 
         assert_eq!(
             sheet_row(&columns, &row(["", "", "", "", "0", ""])),
@@ -683,7 +685,7 @@ mod tests {
         assert_eq!(
             auto_duplicates(&studies),
             vec![false, true, false, false, true],
-            "o DOI do segundo não conta porque ele já era duplicado pelo título"
+            "the second one's DOI does not count because it was already a duplicate by title"
         );
     }
 

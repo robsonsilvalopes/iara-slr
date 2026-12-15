@@ -1,6 +1,6 @@
-//! Extração de dados (Fase 6): os campos do projeto (`ExtractionDataController` da web), os
-//! valores por estudo em cada extração (`study_extraction_data`) e o que se grava da resposta
-//! da IA (`ProcessExtraction*Study`).
+//! Data extraction (Phase 6): the project's fields (the web's `ExtractionDataController`), the
+//! values per study in each extraction (`study_extraction_data`), and what is stored from the AI's
+//! response (`ProcessExtraction*Study`).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -15,10 +15,10 @@ use crate::entity::{self, Fields};
 use crate::runs::{get_run, read_reply, RunPhase, RunReply, ELIGIBLE};
 use crate::{ProjectStore, StoreError};
 
-/// Uma linha de `extraction_fields`: uuid, código, nome, valor e observação.
+/// A row of `extraction_fields`: uuid, code, name, value, and note.
 type FieldRow = (String, String, String, Option<String>, Option<String>);
 
-/// Os campos do projeto em ordem natural do código.
+/// The project's fields in natural order of the code.
 pub(crate) async fn list_fields(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<ExtractionField>, StoreError> {
@@ -41,8 +41,8 @@ pub(crate) async fn list_fields(
     Ok(extraction::sorted(&fields).into_iter().cloned().collect())
 }
 
-/// Grava as respostas da IA nos valores do estudo e devolve os trechos por campo e quantos
-/// campos ela respondeu. Campos sem resposta ficam com o valor que tinham.
+/// Stores the AI's answers in the study's values and returns the passages by field and how many
+/// fields it answered. Fields without an answer keep the value they had.
 pub(crate) async fn save_ai_answers(
     conn: &mut SqliteConnection,
     run: &str,
@@ -102,7 +102,7 @@ async fn upsert_value(
     Ok(())
 }
 
-/// Um campo com o jeito de preenchê-lo na extração humana.
+/// A field with the way to fill it in during a human extraction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldView {
@@ -111,17 +111,17 @@ pub struct FieldView {
     pub input: FieldInputKind,
 }
 
-/// Um estudo numa extração: os valores por campo e o que a IA respondeu.
+/// A study in an extraction: the values by field and what the AI answered.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtractionDetail {
     pub study: alr_domain::studies::Study,
-    /// Valor por uuid do campo.
+    /// Value by uuid of the field.
     pub values: HashMap<String, Option<String>>,
     pub reply: RunReply,
 }
 
-/// Um valor da extração humana.
+/// A value of the human extraction.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ValueInput {
@@ -129,7 +129,7 @@ pub struct ValueInput {
     pub value: Option<String>,
 }
 
-/// A planilha de uma extração: cabeçalhos e uma linha por estudo da seleção final.
+/// The spreadsheet of an extraction: headers and one row per study of the final selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractionSheet {
     pub headers: Vec<String>,
@@ -179,7 +179,7 @@ impl ProjectStore {
         Ok(next_field_id(ids.iter().map(String::as_str)))
     }
 
-    /// Cria um campo; sem código, ganha o próximo `ED<n>`.
+    /// Creates a field; without a code, it gets the next `ED<n>`.
     pub async fn add_extraction_field(
         &self,
         input: FieldInput,
@@ -254,7 +254,7 @@ impl ProjectStore {
         })
     }
 
-    /// Apaga o campo e os valores dele em todas as extrações (a web apaga em cascata).
+    /// Deletes the field and its values in every extraction (the web cascades the deletion).
     pub async fn delete_extraction_field(&self, uuid: &str) -> Result<(), StoreError> {
         let actor = &self.actor.uuid;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -299,8 +299,8 @@ impl ProjectStore {
         })
     }
 
-    /// Grava os valores que a pessoa preencheu (`saveStudyExtractionData`): todos os campos
-    /// enviados, vazios inclusive.
+    /// Saves the values the person filled in (`saveStudyExtractionData`): all the fields sent,
+    /// including empty ones.
     pub async fn save_extraction_values(
         &self,
         run: &str,
@@ -325,8 +325,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// A planilha da extração (`downloadExtractionData`): "Study ID", "Study Name" e um campo
-    /// por coluna, "nome (código)".
+    /// The extraction's spreadsheet (`downloadExtractionData`): "Study ID", "Study Name", and one
+    /// field per column, "name (code)".
     pub async fn extraction_sheet(&self, run: &str) -> Result<ExtractionSheet, StoreError> {
         let mut conn = self.pool.acquire().await?;
         let r = get_run(&mut conn, run).await?;

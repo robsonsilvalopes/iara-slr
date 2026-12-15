@@ -62,7 +62,7 @@ async fn counts(store: &TaskStore, group: &str) -> TaskCounts {
         .unwrap_or_default()
 }
 
-/// Espera até a condição valer (no máximo 10 s).
+/// Waits until the condition holds (10 s at most).
 async fn until(store: &TaskStore, group: &str, done: impl Fn(&TaskCounts) -> bool) -> TaskCounts {
     for _ in 0..500 {
         let c = counts(store, group).await;
@@ -74,15 +74,15 @@ async fn until(store: &TaskStore, group: &str, done: impl Fn(&TaskCounts) -> boo
     panic!("tempo esgotado: {:?}", counts(store, group).await);
 }
 
-/// Executor de teste: dorme, conta quantas rodam juntas e falha como mandado.
+/// Test runner: sleeps, counts how many run together, and fails as told.
 #[derive(Default)]
 struct Fake {
     sleep_ms: u64,
     running: AtomicUsize,
     max_running: AtomicUsize,
-    /// Falhas temporárias antes de dar certo, por alvo.
+    /// Temporary failures before succeeding, by target.
     temporary: Mutex<HashMap<String, u32>>,
-    /// Alvos que falham de vez.
+    /// Targets that fail for good.
     permanent: Vec<String>,
 }
 
@@ -145,7 +145,7 @@ async fn respects_the_limit_per_provider() {
     assert_eq!(c.total(), 10);
     assert_eq!(fake.max_running.load(Ordering::SeqCst), 3);
 
-    // Ollama, uma por vez.
+    // Ollama, one at a time.
     executor.enqueue(&tasks("h", "ollama", 3)).await.unwrap();
     fake.max_running.store(0, Ordering::SeqCst);
     until(executor.store(), "h", |c| c.done == 3).await;
@@ -178,24 +178,24 @@ async fn retries_temporary_failures_and_stops_on_permanent_ones() {
         .into_iter()
         .map(|t| (t.target.clone().unwrap(), t))
         .collect();
-    // Duas falhas temporárias e a terceira deu certo.
+    // Two temporary failures and the third attempt succeeds.
     assert_eq!(by_target["S0"].state, TaskState::Done);
     assert_eq!(by_target["S0"].attempts, 3);
     assert_eq!(
         by_target["S0"].result,
         Some(json!({"target": "S0", "attempt": 3}))
     );
-    // Sempre temporária: desiste no limite de tentativas.
+    // Always temporary: gives up at the attempt limit.
     assert_eq!(by_target["S1"].state, TaskState::Failed);
     assert_eq!(by_target["S1"].attempts, 5);
     assert_eq!(by_target["S1"].error.as_deref(), Some("HTTP 503"));
-    // Definitiva: uma tentativa só.
+    // Permanent: a single attempt.
     assert_eq!(
         (by_target["S2"].state, by_target["S2"].attempts),
         (TaskState::Failed, 1)
     );
 
-    // Reprocessar as que falharam.
+    // Reprocess the ones that failed.
     fake.temporary.lock().unwrap().clear();
     executor.retry_group("g").await.unwrap();
     let c = until(executor.store(), "g", |c| !c.active()).await;
@@ -228,11 +228,11 @@ async fn cancel_stops_running_and_pending_tasks() {
     assert_eq!(
         fake.running.load(Ordering::SeqCst),
         1,
-        "só a do outro grupo segue"
+        "only the other group's task goes on"
     );
     assert_eq!(counts(executor.store(), "other").await.running, 1);
 
-    // Depois de cancelar, o grupo pode voltar à fila.
+    // After being canceled, the group can go back to the queue.
     executor.cancel_group("other").await.unwrap();
     assert_eq!(executor.retry_group("g").await.unwrap(), 6);
     until(executor.store(), "g", |c| c.running == 3).await;
@@ -264,7 +264,7 @@ async fn shutdown_returns_tasks_to_the_queue_and_start_resumes_them() {
         .iter()
         .all(|t| t.attempts == 0));
 
-    // Projeto reaberto: a fila continua de onde parou.
+    // Project reopened: the queue continues from where it stopped.
     let fast = Arc::new(Fake {
         sleep_ms: 1,
         ..Default::default()
@@ -275,7 +275,7 @@ async fn shutdown_returns_tasks_to_the_queue_and_start_resumes_them() {
     executor.shutdown().await;
 }
 
-/// 429 com Retry-After na primeira chamada, 200 depois.
+/// 429 with Retry-After on the first call, 200 afterwards.
 struct RateLimitedOnce(AtomicUsize);
 
 impl Respond for RateLimitedOnce {
@@ -351,7 +351,7 @@ async fn chat_tasks_call_the_model_and_wait_when_rate_limited() {
     assert_eq!(result["content"], json!("{\"status\": 1}"));
     assert_eq!(result["totalTokens"], json!(13));
 
-    // Sem chave: falha de vez, com a mensagem.
+    // Without a key: fails for good, with the message.
     *key.lock().unwrap() = None;
     executor
         .enqueue(&[chat_task("g", Some("S2"), &payload)])

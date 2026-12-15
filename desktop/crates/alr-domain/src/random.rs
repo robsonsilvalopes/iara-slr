@@ -1,19 +1,19 @@
-//! O sorteio do PHP (`Random\Randomizer(new Random\Engine\Mt19937($seed))`), para que a mesma
-//! semente sorteie os mesmos estudos aqui e na versão web (seção 3.6 do plano).
+//! PHP's random draw (`Random\Randomizer(new Random\Engine\Mt19937($seed))`), so that the same seed
+//! draws the same studies here and in the web version (section 3.6 of the plan).
 //!
-//! Porta de `ext/random` do PHP 8.2+: o Mersenne Twister padrão (modo `MT_RAND_MT19937`, saída de
-//! 32 bits inteira), a redução de intervalo sem viés (`php_random_range`) e o embaralhamento de
-//! `shuffleArray` (Fisher-Yates de trás para frente).
+//! Port of PHP 8.2+'s `ext/random`: the standard Mersenne Twister (`MT_RAND_MT19937` mode, full
+//! 32-bit output), the unbiased range reduction (`php_random_range`), and the shuffle of
+//! `shuffleArray` (Fisher-Yates from back to front).
 
 const N: usize = 624;
 const M: usize = 397;
 const MATRIX_A: u32 = 0x9908_b0df;
 const UPPER: u32 = 0x8000_0000;
 const LOWER: u32 = 0x7fff_ffff;
-/// `PHP_RANDOM_RANGE_ATTEMPTS`: depois disso o PHP desiste com erro (na prática, nunca).
+/// `PHP_RANDOM_RANGE_ATTEMPTS`: after that PHP gives up with an error (in practice, never).
 const RANGE_ATTEMPTS: u32 = 50;
 
-/// `Random\Engine\Mt19937` no modo padrão.
+/// `Random\Engine\Mt19937` in the default mode.
 #[derive(Clone)]
 pub struct Mt19937 {
     state: [u32; N],
@@ -50,7 +50,7 @@ impl Mt19937 {
         self.index = 0;
     }
 
-    /// `generate()`: o próximo número de 32 bits.
+    /// `generate()`: the next 32-bit number.
     pub fn next_u32(&mut self) -> u32 {
         if self.index >= N {
             self.reload();
@@ -64,7 +64,7 @@ impl Mt19937 {
     }
 }
 
-/// `Random\Randomizer` sobre um [`Mt19937`].
+/// `Random\Randomizer` over an [`Mt19937`].
 #[derive(Clone)]
 pub struct Randomizer {
     engine: Mt19937,
@@ -77,7 +77,7 @@ impl Randomizer {
         }
     }
 
-    /// `rand_range32`: um número em `0..=umax` sem viés de módulo.
+    /// `rand_range32`: a number in `0..=umax` without modulo bias.
     fn range32(&mut self, umax: u32) -> u32 {
         let mut result = self.engine.next_u32();
         if umax == u32::MAX {
@@ -96,7 +96,7 @@ impl Randomizer {
         result % umax
     }
 
-    /// `rand_range64`: dois números de 32 bits formam um de 64.
+    /// `rand_range64`: two 32-bit numbers make one of 64.
     fn range64(&mut self, umax: u64) -> u64 {
         let draw = |e: &mut Mt19937| {
             let low = u64::from(e.next_u32());
@@ -119,7 +119,7 @@ impl Randomizer {
         result % umax
     }
 
-    /// `getInt($min, $max)`, com os dois extremos incluídos.
+    /// `getInt($min, $max)`, with both ends included.
     pub fn get_int(&mut self, min: i64, max: i64) -> i64 {
         let umax = (max as u64).wrapping_sub(min as u64);
         if umax > u64::from(u32::MAX) {
@@ -129,7 +129,7 @@ impl Randomizer {
         }
     }
 
-    /// `shuffleArray`: embaralha no lugar, como `php_array_data_shuffle`.
+    /// `shuffleArray`: shuffles in place, like `php_array_data_shuffle`.
     pub fn shuffle<T>(&mut self, items: &mut [T]) {
         let mut left = items.len();
         if left == 0 {
@@ -154,14 +154,14 @@ mod tests {
 
     #[test]
     fn standard_mt19937_outputs() {
-        // Valores de referência do std::mt19937 (C++11, semente padrão 5489).
+        // Reference values of std::mt19937 (C++11, default seed 5489).
         let mut mt = Mt19937::new(5489);
         assert_eq!(mt.next_u32(), 3_499_211_612);
         for _ in 1..9_999 {
             mt.next_u32();
         }
         assert_eq!(mt.next_u32(), 4_123_659_995);
-        // Semente do artigo original de Matsumoto e Nishimura (init_genrand(5489) também).
+        // Seed of the original paper by Matsumoto and Nishimura (init_genrand(5489) too).
         let mut mt = Mt19937::new(1);
         assert_eq!(mt.next_u32(), 1_791_095_845);
     }
@@ -173,11 +173,11 @@ mod tests {
             let v = r.get_int(0, 6);
             assert!((0..=6).contains(&v));
         }
-        // Intervalo de tamanho potência de dois: só a máscara dos bits baixos.
+        // Range whose size is a power of two: only the mask of the low bits.
         let mut a = Randomizer::new(7);
         let mut b = Mt19937::new(7);
         assert_eq!(a.get_int(0, 15), i64::from(b.next_u32() & 15));
-        // Um só valor possível ainda consome um número, como no PHP.
+        // A single possible value still consumes a number, as in PHP.
         let mut c = Randomizer::new(7);
         assert_eq!(c.get_int(0, 0), 0);
         assert_eq!(c.get_int(0, 15), i64::from(b.next_u32() & 15));

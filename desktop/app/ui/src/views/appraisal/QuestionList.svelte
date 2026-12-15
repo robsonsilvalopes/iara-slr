@@ -26,7 +26,7 @@
     ];
   }
 
-  /** `null`: nenhum editor; `""`: questão nova; senão o uuid em edição. */
+  /** `null`: no editor; `""`: new question; otherwise the uuid being edited. */
   let editing = $state<string | null>(null);
   let form = $state({ customId: "", dimension: "", question: "", options: [] as OptionRow[] });
   let busy = $state(false);

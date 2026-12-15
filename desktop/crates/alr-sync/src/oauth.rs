@@ -1,6 +1,6 @@
-//! Login pelo navegador: Authorization Code com PKCE (S256), cliente público, redirecionamento
-//! para `http://127.0.0.1:<porta>/callback` (RFC 8252). O app escuta numa porta livre só até
-//! o navegador voltar com o código.
+//! Browser sign-in: Authorization Code with PKCE (S256), public client, redirect to
+//! `http://127.0.0.1:<port>/callback` (RFC 8252). The app listens on a free port only until the
+//! browser comes back with the code.
 
 use std::time::Duration;
 
@@ -11,16 +11,16 @@ use tokio::net::TcpListener;
 
 use crate::{SyncError, OAUTH_CLIENT_ID};
 
-/// Tokens devolvidos pelo servidor OAuth.
+/// Tokens returned by the OAuth server.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Tokens {
     pub access_token: String,
     pub refresh_token: Option<String>,
-    /// Segundos até o token de acesso expirar.
+    /// Seconds until the access token expires.
     pub expires_in: Option<u64>,
 }
 
-/// Endereço do servidor sem barra no fim. HTTPS obrigatório, exceto em `localhost`.
+/// Server address without a trailing slash. HTTPS required, except on `localhost`.
 pub fn normalize_server_url(url: &str) -> Result<String, SyncError> {
     let trimmed = url.trim().trim_end_matches('/');
     let parsed =
@@ -45,7 +45,8 @@ pub fn normalize_server_url(url: &str) -> Result<String, SyncError> {
     Ok(trimmed.to_string())
 }
 
-/// Um login em andamento: o endereço a abrir no navegador e a porta que espera a volta.
+/// A sign-in in progress: the address to open in the browser and the port that waits for the
+/// return.
 #[derive(Debug)]
 pub struct PendingLogin {
     pub authorize_url: String,
@@ -56,7 +57,7 @@ pub struct PendingLogin {
     state: String,
 }
 
-/// Abre a porta local e monta o endereço de autorização.
+/// Opens the local port and builds the authorization address.
 pub async fn start_login(server: &str) -> Result<PendingLogin, SyncError> {
     let server = normalize_server_url(server)?;
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
@@ -86,7 +87,7 @@ pub async fn start_login(server: &str) -> Result<PendingLogin, SyncError> {
 }
 
 impl PendingLogin {
-    /// Espera o navegador voltar (até `timeout`) e troca o código pelos tokens.
+    /// Waits for the browser to come back (up to `timeout`) and exchanges the code for the tokens.
     pub async fn finish(self, timeout: Duration) -> Result<Tokens, SyncError> {
         let code = tokio::time::timeout(timeout, self.wait_code())
             .await
@@ -176,7 +177,7 @@ impl PendingLogin {
     }
 }
 
-/// Renova os tokens com o token de renovação (o servidor troca os dois).
+/// Renews the tokens with the refresh token (the server changes both).
 pub(crate) async fn refresh(
     http: &reqwest::Client,
     server: &str,
@@ -252,7 +253,7 @@ async fn respond(socket: &mut tokio::net::TcpStream, status: u16, message: &str)
     let _ = socket.shutdown().await;
 }
 
-/// `n` uuids v4 (CSPRNG do sistema) em hexadecimal: 122 bits aleatórios cada.
+/// `n` v4 uuids (system CSPRNG) in hexadecimal: 122 random bits each.
 fn random_token(n: usize) -> String {
     (0..n)
         .map(|_| uuid::Uuid::new_v4().simple().to_string())
@@ -284,7 +285,7 @@ mod tests {
 
     #[test]
     fn pkce_challenge_matches_rfc7636() {
-        // Exemplo do apêndice B da RFC 7636.
+        // Example from appendix B of RFC 7636.
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         assert_eq!(
             base64url(&Sha256::digest(verifier.as_bytes())),
@@ -322,7 +323,7 @@ mod tests {
             let addr = target.trim_start_matches("http://");
             let (host, path) = addr.split_once('/').unwrap();
             let mut s = tokio::net::TcpStream::connect(host).await.unwrap();
-            // Primeiro um pedido qualquer (o navegador pede o favicon).
+            // First an arbitrary request (the browser asks for the favicon).
             s.write_all(b"GET /favicon.ico HTTP/1.1\r\n\r\n")
                 .await
                 .unwrap();

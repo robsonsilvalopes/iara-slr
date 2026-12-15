@@ -1,6 +1,6 @@
-//! Confere o contrato `sync-api/`: os schemas são JSON Schema 2020-12 válidos e se resolvem
-//! entre si, os exemplos válidos passam e os inválidos falham, as referências do OpenAPI
-//! existem e o manifesto `entities.json` bate com os schemas.
+//! Checks the `sync-api/` contract: the schemas are valid JSON Schema 2020-12 and resolve among
+//! themselves, the valid examples pass and the invalid ones fail, the OpenAPI references exist, and
+//! the `entities.json` manifest matches the schemas.
 
 #![allow(clippy::unwrap_used)]
 
@@ -22,7 +22,7 @@ fn read(path: &Path) -> Value {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// Todos os schemas: (caminho relativo a `schemas/`, conteúdo).
+/// Every schema: (path relative to `schemas/`, content).
 fn schemas() -> Vec<(String, Value)> {
     let dir = root().join("schemas");
     let mut out = Vec::new();
@@ -63,11 +63,11 @@ fn schemas_are_valid_and_have_matching_ids() {
         assert_eq!(
             schema["$id"],
             json!(format!("{BASE}{name}")),
-            "$id de {name} não bate com o caminho"
+            "$id of {name} does not match the path"
         );
         assert!(
             jsonschema::meta::is_valid(&schema),
-            "{name} não é um JSON Schema válido"
+            "{name} is not a valid JSON Schema"
         );
     }
 }
@@ -95,12 +95,15 @@ fn examples_follow_the_schemas() {
         for (file, reference) in entries {
             listed.insert(file.clone());
             let reference = reference.as_str().unwrap();
-            assert!(pointer_exists(&all, reference), "{reference} não existe");
+            assert!(
+                pointer_exists(&all, reference),
+                "{reference} does not exist"
+            );
             let instance = read(&dir.join(file));
             let validator = validator(&registry, reference);
             let errors: Vec<String> = validator
                 .iter_errors(&instance)
-                .map(|e| format!("{} em {}", e, e.instance_path()))
+                .map(|e| format!("{} in {}", e, e.instance_path()))
                 .collect();
             if should_pass {
                 assert!(
@@ -114,7 +117,7 @@ fn examples_follow_the_schemas() {
         }
     }
 
-    // Todo exemplo no disco está no índice.
+    // Every example on disk is in the index.
     for sub in ["", "invalid/"] {
         for entry in fs::read_dir(dir.join(sub)).unwrap() {
             let path = entry.unwrap().path();
@@ -122,7 +125,7 @@ fn examples_follow_the_schemas() {
             if path.is_file() && name != "index.json" {
                 assert!(
                     listed.contains(&format!("{sub}{name}")),
-                    "{sub}{name} fora do índice"
+                    "{sub}{name} is not in the index"
                 );
             }
         }
@@ -138,11 +141,11 @@ fn openapi_references_exist() {
         let reference = piece.split('"').next().unwrap();
         assert!(
             pointer_exists(&all, reference),
-            "openapi.yaml: schemas/{reference} não existe"
+            "openapi.yaml: schemas/{reference} does not exist"
         );
         count += 1;
     }
-    assert!(count > 20, "poucas referências encontradas ({count})");
+    assert!(count > 20, "few references found ({count})");
 }
 
 #[test]
@@ -157,7 +160,7 @@ fn manifest_matches_entity_schemas() {
         .map(|e| e["name"].as_str().unwrap())
         .collect();
 
-    // O enum de entidades do envelope é o mesmo do manifesto, na mesma ordem.
+    // The envelope's enum of entities is the same as the manifest's, in the same order.
     let change = &all.iter().find(|(n, _)| n == "change.json").unwrap().1;
     let enum_names: Vec<&str> = change["$defs"]["entityName"]["enum"]
         .as_array()
@@ -174,35 +177,35 @@ fn manifest_matches_entity_schemas() {
     assert_eq!(
         files.len(),
         entities.len(),
-        "schema de entidade sem manifesto"
+        "entity schema without a manifest entry"
     );
 
     for (i, entity) in entities.iter().enumerate() {
         let name = entity["name"].as_str().unwrap();
-        assert_eq!(entity["order"], json!(i + 1), "{name}: ordem");
+        assert_eq!(entity["order"], json!(i + 1), "{name}: order");
         let file = entity["schema"].as_str().unwrap();
         let schema = &all
             .iter()
             .find(|(n, _)| format!("schemas/{n}") == file)
-            .unwrap_or_else(|| panic!("{file} não existe"))
+            .unwrap_or_else(|| panic!("{file} does not exist"))
             .1;
         let props = schema["properties"].as_object().unwrap();
         for required in schema["$defs"]["full"]["required"].as_array().unwrap() {
             assert!(
                 props.contains_key(required.as_str().unwrap()),
-                "{name}: obrigatório {required} sem propriedade"
+                "{name}: required {required} without a property"
             );
         }
         for local in entity["localOnly"].as_array().into_iter().flatten() {
             assert!(
                 !props.contains_key(local.as_str().unwrap()),
-                "{name}: {local} é local e não pode estar no contrato"
+                "{name}: {local} is local and cannot be in the contract"
             );
         }
         for field in entity["notYetInDesktop"].as_array().into_iter().flatten() {
             assert!(
                 props.contains_key(field.as_str().unwrap()),
-                "{name}: {field} em notYetInDesktop sem propriedade"
+                "{name}: {field} in notYetInDesktop without a property"
             );
         }
     }

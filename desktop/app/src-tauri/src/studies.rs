@@ -1,5 +1,5 @@
-//! Comandos do corpus de estudos (Fase 2): tabela, cadastro, importação de planilhas e
-//! exportações BibTeX/RIS, PDFs e remoção de duplicados.
+//! Study corpus commands (Phase 2): table, entry form, spreadsheet and BibTeX/RIS import, PDFs, and
+//! duplicate removal.
 
 use std::path::{Path, PathBuf};
 
@@ -17,9 +17,9 @@ use tauri_plugin_opener::OpenerExt;
 use crate::error::{CommandError, CommandResult};
 use crate::state::AppState;
 
-/// Tamanho máximo de um arquivo de estudos (a web aceita 10 MiB; no desktop sobra folga).
+/// Maximum size of a study file (the web accepts 10 MiB; the desktop has room to spare).
 const MAX_STUDY_FILE_BYTES: u64 = 50 * 1024 * 1024;
-/// Linhas mostradas na prévia da importação.
+/// Rows shown in the import preview.
 const PREVIEW_ROWS: usize = 5;
 
 fn store_of(guard: &Option<ProjectStore>) -> CommandResult<&ProjectStore> {
@@ -39,7 +39,7 @@ impl From<IoError> for CommandError {
     }
 }
 
-// ---------------------------------------------------------------- tabela e cadastro
+// ---------------------------------------------------------------- table and entry form
 
 #[tauri::command]
 pub async fn study_page(state: State<'_, AppState>, query: StudyQuery) -> CommandResult<StudyPage> {
@@ -101,7 +101,7 @@ pub async fn delete_study(state: State<'_, AppState>, uuid: String) -> CommandRe
     Ok(store_of(&guard)?.delete_study(&uuid).await?)
 }
 
-// ---------------------------------------------------------------- importação
+// ---------------------------------------------------------------- import
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -124,7 +124,7 @@ impl StudyFileKind {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RowProblem {
-    /// Linha da planilha (1 = cabeçalho) ou posição da referência no arquivo.
+    /// Spreadsheet row (1 = header) or position of the reference in the file.
     pub row: usize,
     pub issue: RowIssue,
 }
@@ -136,7 +136,7 @@ pub struct StudyFilePreview {
     pub count: usize,
     pub sample: Vec<StudyInput>,
     pub problems: Vec<RowProblem>,
-    /// Campos reconhecidos nos cabeçalhos da planilha.
+    /// Fields recognized in the spreadsheet headers.
     pub columns: Vec<Column>,
 }
 
@@ -177,7 +177,7 @@ fn extension(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
-/// Lê um arquivo de estudos: planilha (Excel, ODS, CSV) ou exportação BibTeX/RIS.
+/// Reads a study file: spreadsheet (Excel, ODS, CSV) or BibTeX/RIS export.
 fn parse_study_file(path: &Path) -> CommandResult<ParsedFile> {
     if std::fs::metadata(path).map_err(IoError::from)?.len() > MAX_STUDY_FILE_BYTES {
         return Err(CommandError::new(
@@ -265,7 +265,7 @@ pub async fn preview_study_file(path: PathBuf) -> CommandResult<StudyFilePreview
     })
 }
 
-/// Importa o arquivo vinculando cada estudo à string de busca (base) de onde ele veio.
+/// Imports the file, linking each study to the search string (database) it came from.
 #[tauri::command]
 pub async fn import_study_file(
     state: State<'_, AppState>,
@@ -351,7 +351,7 @@ pub async fn attach_pdfs_by_name(
     Ok(result)
 }
 
-// ---------------------------------------------------------------- duplicados
+// ---------------------------------------------------------------- duplicates
 
 #[tauri::command]
 pub async fn set_duplicates_decision(
@@ -389,7 +389,7 @@ pub async fn duplicate_matches(
     Ok(store_of(&guard)?.duplicate_matches(&uuid).await?)
 }
 
-/// Caminho sugerido para a planilha de incluídos, na pasta `exports/` do projeto.
+/// Suggested path for the spreadsheet of included studies, in the project's `exports/` folder.
 #[tauri::command]
 pub async fn included_export_path(state: State<'_, AppState>) -> CommandResult<PathBuf> {
     let guard = state.project.lock().await;
@@ -400,7 +400,7 @@ pub async fn included_export_path(state: State<'_, AppState>) -> CommandResult<P
         .join(format!("included_studies_{stamp}.xlsx")))
 }
 
-/// Planilha dos estudos incluídos na remoção de duplicados (`downloadIncluded`).
+/// Spreadsheet of the studies included in the duplicate removal (`downloadIncluded`).
 #[tauri::command]
 pub async fn export_included_studies(
     state: State<'_, AppState>,

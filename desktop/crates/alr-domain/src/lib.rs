@@ -1,7 +1,7 @@
-//! Tipos e regras do AI LitReview.
+//! Types and rules of IAra-slr.
 //!
-//! Este crate não faz IO: nada de rede, banco ou arquivos. É aqui que ficam as regras
-//! que precisam dar o mesmo resultado que a versão web (seção 3.6 do plano).
+//! This crate does no IO: no network, database, or files. It holds the rules that must give the
+//! same result as the web version (section 3.6 of the plan).
 
 pub mod bibliography;
 pub mod calibration;

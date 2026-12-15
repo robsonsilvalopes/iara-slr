@@ -1,5 +1,5 @@
-//! Modelos de IA (Fase 3): catálogo do OpenRouter (com cache de 6 h), modelos locais do Ollama,
-//! "Meus modelos" e a chamada de teste, como a tela AI Models da web.
+//! AI models (Phase 3): OpenRouter catalog (with a 6 h cache), local Ollama models, "My models",
+//! and the test call, like the web's AI Models screen.
 
 use std::time::Duration;
 
@@ -13,14 +13,14 @@ use tauri::State;
 use crate::error::{CommandError, CommandResult};
 use crate::state::AppState;
 
-/// O catálogo muda pouco; a web guarda os níveis de raciocínio por 6 h.
+/// The catalog rarely changes; the web caches the reasoning levels for 6 h.
 const CATALOG_MAX_AGE: Duration = Duration::from_secs(6 * 3600);
 const CATALOG_FILE: &str = "openrouter-models.json";
-/// Descrições longas não ajudam na lista.
+/// Long descriptions do not help in the list.
 const MAX_DESCRIPTION: usize = 400;
 
 impl From<LlmError> for CommandError {
-    /// A mensagem leva só o detalhe; a frase vem da tradução.
+    /// The message only carries the detail; the sentence comes from the translation.
     fn from(err: LlmError) -> Self {
         tracing::warn!(error = %err, "AI call error");
         let (code, detail) = match &err {
@@ -48,7 +48,7 @@ impl From<LlmError> for CommandError {
     }
 }
 
-/// Catálogo do OpenRouter lido por último (memória e disco).
+/// OpenRouter catalog read most recently (memory and disk).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Catalog {
@@ -68,7 +68,7 @@ impl Catalog {
     }
 }
 
-/// Um modelo do catálogo, como a tela mostra (sem o JSON bruto).
+/// A catalog model, as the screen shows it (without the raw JSON).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogEntry {
@@ -106,7 +106,7 @@ impl From<&CatalogModel> for CatalogEntry {
 pub struct CatalogView {
     fetched_at: String,
     models: Vec<CatalogEntry>,
-    /// A atualização falhou e o catálogo mostrado é o guardado (código de erro traduzível).
+    /// The refresh failed and the catalog shown is the cached one (translatable error code).
     refresh_error: Option<CommandError>,
 }
 
@@ -134,8 +134,8 @@ fn write_cached(state: &AppState, catalog: &Catalog) {
     }
 }
 
-/// O catálogo: o da memória ou do disco se tiver menos de 6 h, senão baixado de novo. Se a
-/// atualização falhar e houver um guardado, devolve o guardado com o erro.
+/// The catalog: the one in memory or on disk if it is less than 6 h old, otherwise downloaded
+/// again. If the refresh fails and there is a cached one, returns the cached one with the error.
 async fn catalog(
     state: &AppState,
     refresh: bool,
@@ -229,7 +229,7 @@ fn model_not_found(provider: Provider, model_id: &str) -> CommandError {
     CommandError::new("modelNotFound", format!("{}: {model_id}", provider.label()))
 }
 
-/// Põe o modelo em "Meus modelos", com os dados do provedor.
+/// Adds the model to "My models", with the provider's data.
 #[tauri::command]
 pub async fn add_available_model(
     state: State<'_, AppState>,
@@ -292,7 +292,7 @@ pub fn remove_available_model(
     Ok(state.models().remove(provider, &model_id)?.to_vec())
 }
 
-/// Onde chamar o provedor agora: a chave do cofre ou o endereço das Configurações.
+/// Where to call the provider now: the key from the vault or the address from the Settings.
 pub fn endpoint_for(state: &AppState, provider: Provider) -> Result<Endpoint, LlmError> {
     match provider {
         Provider::OpenRouter => {
@@ -328,11 +328,11 @@ pub struct ModelTest {
 pub struct ModelTestResult {
     #[serde(flatten)]
     response: ChatResponse,
-    /// O corpo da resposta, formatado para leitura.
+    /// The response body, formatted for reading.
     pretty: String,
 }
 
-/// Uma chamada de teste, direta (fora da fila), para conferir chave, modelo e custo.
+/// A direct test call (outside the queue) to check the key, the model, and the cost.
 #[tauri::command]
 pub async fn test_model(
     state: State<'_, AppState>,

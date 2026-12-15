@@ -1,4 +1,5 @@
-//! Teste manual contra as APIs reais: `cargo run -p alr-sources --example live -- openalex "llm AND screening"`.
+//! Manual test against the real APIs: `cargo run -p alr-sources --example live -- openalex "llm AND
+//! screening"`.
 
 use alr_domain::planning::ApiSource;
 use alr_sources::{ApiKeys, SearchClient};
@@ -10,7 +11,7 @@ async fn main() {
         .next()
         .and_then(|s| ApiSource::parse(&s))
         .expect("base: ieee|scopus|openalex|pubmed");
-    let query = args.next().expect("string de busca");
+    let query = args.next().expect("search string");
     let page: u32 = args.next().and_then(|p| p.parse().ok()).unwrap_or(1);
     let client = SearchClient::new().expect("cliente");
     match client
@@ -45,6 +46,6 @@ async fn main() {
                 );
             }
         }
-        Err(e) => println!("erro: {e}"),
+        Err(e) => println!("error: {e}"),
     }
 }

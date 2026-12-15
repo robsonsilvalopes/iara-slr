@@ -6,7 +6,7 @@ import { errorText } from "../i18n/index.svelte";
 interface UpdateState {
   available: Update | null;
   checking: boolean;
-  /** A última verificação manual não achou versão nova. */
+  /** The last manual check found no new version. */
   upToDate: boolean;
   installing: boolean;
   downloaded: number;
@@ -27,8 +27,8 @@ export const updates = $state<UpdateState>({
 });
 
 /**
- * Procura uma versão nova nas Releases do GitHub. Na abertura do app (`silent`) os erros
- * ficam só no console: sem rede ou sem release publicada não é motivo para alarme.
+ * Looks for a new version in the GitHub Releases. When the app opens (`silent`), errors only go to
+ * the console: having no network or no published release is no cause for alarm.
  */
 export async function checkForUpdates(silent: boolean): Promise<void> {
   if (updates.checking || updates.installing) return;
@@ -41,14 +41,14 @@ export async function checkForUpdates(silent: boolean): Promise<void> {
     updates.upToDate = !update;
     if (update) updates.dismissed = false;
   } catch (err) {
-    console.warn("verificação de atualização falhou", err);
+    console.warn("update check failed", err);
     if (!silent) updates.error = errorText(err);
   } finally {
     updates.checking = false;
   }
 }
 
-/** Baixa, instala e reinicia. Fecha o projeto antes, o que sincroniza e solta a trava da pasta. */
+/** Downloads, installs, and restarts. Closes the project first, which syncs it and releases the folder lock. */
 export async function installUpdate(): Promise<void> {
   const update = updates.available;
   if (!update || updates.installing) return;

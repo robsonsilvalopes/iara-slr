@@ -1,7 +1,6 @@
-//! Configurações do app (não do projeto): perfil do revisor, endereço do Ollama,
-//! e-mail de contato, idioma e projetos recentes, num `settings.json` no diretório de
-//! configuração do usuário, e os modelos de IA escolhidos (`models.json`). Chaves de API
-//! ficam no cofre do sistema (`secrets`).
+//! App settings (not the project's): reviewer profile, Ollama address, contact e-mail, language,
+//! and recent projects, in a `settings.json` in the user's configuration directory, and the chosen
+//! AI models (`models.json`). API keys stay in the system vault (`secrets`).
 
 mod files;
 mod models;

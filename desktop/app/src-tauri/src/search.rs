@@ -1,5 +1,5 @@
-//! Busca nas bases (Fase 2b): roda a string de busca ligada a uma API e adiciona ao projeto
-//! os resultados escolhidos, como o `DatabaseSearchController` da web.
+//! Database search (Phase 2b): runs the search string linked to an API and adds the chosen results
+//! to the project, like the web's `DatabaseSearchController`.
 
 use alr_config::SecretKey;
 use alr_domain::planning::ApiSource;
@@ -13,7 +13,8 @@ use crate::error::{CommandError, CommandResult};
 use crate::state::AppState;
 
 impl From<SearchError> for CommandError {
-    /// A mensagem leva só o detalhe (base, HTTP, texto da API); a frase vem da tradução.
+    /// The message only carries the detail (database, HTTP, API text); the sentence comes from the
+    /// translation.
     fn from(err: SearchError) -> Self {
         tracing::warn!(error = %err, "database search error");
         let (code, detail) = match &err {
@@ -43,7 +44,7 @@ fn store_of(guard: &Option<ProjectStore>) -> CommandResult<&ProjectStore> {
     guard.as_ref().ok_or_else(CommandError::no_project)
 }
 
-/// A base de API da string de busca (só strings ligadas a uma API são executadas).
+/// The search string's API database (only strings linked to an API are run).
 async fn api_of(state: &AppState, search_string_uuid: &str) -> CommandResult<ApiSource> {
     let guard = state.project.lock().await;
     store_of(&guard)?
@@ -100,8 +101,8 @@ pub struct SearchResultPage {
     items: Vec<FoundStudy>,
 }
 
-/// Uma página de resultados; cada um vem marcado quando o projeto já tem o DOI ou o título.
-/// `query` é o texto da tela, que pode ter sido ajustado em relação à string salva.
+/// A page of results; each one is flagged when the project already has its DOI or title. `query` is
+/// the text on the screen, which may have been adjusted from the saved string.
 #[tauri::command]
 pub async fn search_database(
     state: State<'_, AppState>,
@@ -111,7 +112,7 @@ pub async fn search_database(
 ) -> CommandResult<SearchResultPage> {
     let api = api_of(&state, &search_string_uuid).await?;
     let keys = keys_for(&state, api)?;
-    // O projeto não fica travado enquanto a API responde.
+    // The project is not locked while the API responds.
     let result = state
         .search_client()?
         .search(api, &query, page, &keys)
@@ -141,11 +142,11 @@ pub async fn search_database(
 #[serde(rename_all = "camelCase")]
 pub struct SearchImportResult {
     imported: u32,
-    /// Resultados sem título, que não viram estudo.
+    /// Results without a title, which do not become studies.
     skipped: usize,
 }
 
-/// Cria estudos a partir dos resultados escolhidos, ligados à string de busca.
+/// Creates studies from the chosen results, linked to the search string.
 #[tauri::command]
 pub async fn import_search_results(
     state: State<'_, AppState>,

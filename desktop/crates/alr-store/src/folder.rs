@@ -1,30 +1,30 @@
-//! Nome e conteúdo da pasta de um projeto.
+//! Name and contents of a project's folder.
 
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 
 use crate::StoreError;
 
-/// Extensão da pasta de projeto.
+/// Extension of the project folder.
 pub const PROJECT_EXTENSION: &str = "alrproj";
 
 pub(crate) const DB_FILE: &str = "project.db";
 const LOCK_FILE: &str = ".lock";
 pub(crate) const SUBFOLDERS: &[&str] = &["pdfs", "markdown", "exports"];
 
-/// Tamanho máximo do nome da pasta, sem a extensão (deixa folga para caminhos longos no Windows).
+/// Maximum size of the folder name, without the extension (leaves room for long paths on Windows).
 const MAX_FOLDER_STEM: usize = 80;
 
-/// Nomes de dispositivo reservados no Windows, que não podem ser nome de pasta.
+/// Device names reserved on Windows, which cannot be a folder name.
 const WINDOWS_RESERVED: &[&str] = &[
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// Nome de pasta para um projeto, válido no Windows e no Linux: `Minha RSL.alrproj`.
+/// Folder name for a project, valid on Windows and Linux: `My SLR.alrproj`.
 ///
-/// Troca caracteres proibidos por `_`, apara espaços e pontos no fim, limita o tamanho
-/// e evita nomes reservados do Windows.
+/// Replaces forbidden characters with `_`, trims spaces and periods at the end, limits the size,
+/// and avoids Windows reserved names.
 pub fn folder_name_for(project_name: &str) -> Result<String, StoreError> {
     let replaced: String = project_name
         .trim()
@@ -50,12 +50,12 @@ pub fn folder_name_for(project_name: &str) -> Result<String, StoreError> {
     Ok(format!("{stem}.{PROJECT_EXTENSION}"))
 }
 
-/// A pasta parece um projeto (tem `project.db`).
+/// The folder looks like a project (it has a `project.db`).
 pub fn is_project_folder(path: &Path) -> bool {
     path.join(DB_FILE).is_file()
 }
 
-/// Cria a pasta nova e as subpastas. Falha se o caminho já existe.
+/// Creates the new folder and the subfolders. Fails if the path already exists.
 pub(crate) fn create_layout(root: &Path) -> Result<(), StoreError> {
     if root.exists() {
         return Err(StoreError::AlreadyExists(root.to_path_buf()));
@@ -64,7 +64,7 @@ pub(crate) fn create_layout(root: &Path) -> Result<(), StoreError> {
     ensure_subfolders(root)
 }
 
-/// Garante as subpastas (um projeto copiado sem as pastas vazias continua abrindo).
+/// Ensures the subfolders (a project copied without the empty folders still opens).
 pub(crate) fn ensure_subfolders(root: &Path) -> Result<(), StoreError> {
     for sub in SUBFOLDERS {
         fs::create_dir_all(root.join(sub))?;
@@ -72,7 +72,7 @@ pub(crate) fn ensure_subfolders(root: &Path) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Trava exclusiva da pasta; solta quando o `File` é descartado ou o processo termina.
+/// Exclusive lock of the folder; released when the `File` is dropped or the process ends.
 #[derive(Debug)]
 pub(crate) struct FolderLock {
     _file: File,
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn keeps_accents_and_spaces() {
         assert_eq!(
-            folder_name_for("  Revisão sobre IA  ").expect("válido"),
+            folder_name_for("  Revisão sobre IA  ").expect("valid"),
             "Revisão sobre IA.alrproj"
         );
     }
@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn replaces_forbidden_characters() {
         assert_eq!(
-            folder_name_for("RSL: LLM/Triagem?").expect("válido"),
+            folder_name_for("RSL: LLM/Triagem?").expect("valid"),
             "RSL_ LLM_Triagem_.alrproj"
         );
     }
@@ -122,12 +122,12 @@ mod tests {
     #[test]
     fn trims_trailing_dots_and_reserved_names() {
         assert_eq!(
-            folder_name_for("Projeto...").expect("válido"),
+            folder_name_for("Projeto...").expect("valid"),
             "Projeto.alrproj"
         );
-        assert_eq!(folder_name_for("con").expect("válido"), "con_.alrproj");
+        assert_eq!(folder_name_for("con").expect("valid"), "con_.alrproj");
         assert_eq!(
-            folder_name_for("COM1.txt").expect("válido"),
+            folder_name_for("COM1.txt").expect("valid"),
             "COM1.txt_.alrproj"
         );
     }
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn limits_length() {
-        let name = folder_name_for(&"a".repeat(300)).expect("válido");
+        let name = folder_name_for(&"a".repeat(300)).expect("valid");
         assert_eq!(name.len(), MAX_FOLDER_STEM + 1 + PROJECT_EXTENSION.len());
     }
 }

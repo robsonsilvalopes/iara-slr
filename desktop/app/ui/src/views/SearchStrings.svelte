@@ -41,7 +41,7 @@
       .finally(() => (loaded = true));
   });
 
-  // Rascunho vindo do framework: abre o editor já preenchido.
+  // Draft coming from the framework: opens the editor already filled in.
   untrack(() => {
     const draft = app.draftSearchString;
     if (draft) {
@@ -63,7 +63,7 @@
     error = null;
   }
 
-  // Escolher uma base com API sugere a fonte, se ainda não houver uma.
+  // Choosing a database with an API suggests the source, if there is none yet.
   function databaseChanged() {
     if (form.apiSource) return;
     const match = SOURCES.find((s) => s.label.toLowerCase() === form.database.trim().toLowerCase());

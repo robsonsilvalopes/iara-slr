@@ -9,7 +9,7 @@
   import RunList from "./appraisal/RunList.svelte";
   import RunView from "./appraisal/RunView.svelte";
 
-  /** Extração de dados ou avaliação de qualidade: as duas têm itens, execuções e estudos. */
+  /** Data extraction or quality assessment: both have items, runs, and studies. */
   let { phase }: { phase: RunPhase } = $props();
 
   type Tab = "items" | "runs";
@@ -21,7 +21,7 @@
   let groups = $state<TaskGroup[]>([]);
   let loaded = $state(false);
   let opened = $state<string | null>(null);
-  /** Sobe quando a fila grava respostas ou uma aba muda dados: as outras recarregam. */
+  /** Goes up when the queue saves answers or a tab changes data: the others reload. */
   let version = $state(0);
 
   const isExtraction = $derived(phase === "extraction");
@@ -57,7 +57,7 @@
     void refreshProject();
   }
 
-  // A fila avisa a cada tarefa: junta os avisos num recarregamento a cada 700 ms.
+  // The queue notifies on every task: groups the notifications into one reload every 700 ms.
   $effect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;

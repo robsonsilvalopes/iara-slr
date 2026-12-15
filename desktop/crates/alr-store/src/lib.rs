@@ -1,11 +1,11 @@
-//! Armazenamento de um projeto do AI LitReview.
+//! Storage of an IAra-slr project.
 //!
-//! Um projeto é uma pasta `<nome>.alrproj` (seção 3.3 do plano):
+//! A project is a `<name>.alrproj` folder (section 3.3 of the plan):
 //!
 //! ```text
-//! Minha RSL.alrproj/
+//! My SLR.alrproj/
 //! ├── project.db      SQLite (WAL)
-//! ├── .lock           impede abrir o mesmo projeto em duas janelas ou dois processos
+//! ├── .lock           prevents opening the same project in two windows or two processes
 //! ├── pdfs/
 //! ├── markdown/
 //! └── exports/
