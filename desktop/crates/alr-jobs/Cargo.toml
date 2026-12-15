@@ -1,6 +1,6 @@
 [package]
 name = "alr-jobs"
-description = "IAra-slr background task runner: persisted queue, limits per provider, retries, cancellation, and resuming."
+description = "IARA-SLR background task runner: persisted queue, limits per provider, retries, cancellation, and resuming."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

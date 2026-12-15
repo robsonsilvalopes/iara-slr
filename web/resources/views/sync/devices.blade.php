@@ -26,7 +26,7 @@
                         @foreach ($devices as $device)
                             <tr>
                                 <td>
-                                    <div>{{ $device->user_agent ?: 'AI LitReview Desktop' }}</div>
+                                    <div>{{ $device->user_agent ?: 'IARA-SLR Desktop' }}</div>
                                     <small class="text-muted">{{ $device->client_id }}</small>
                                 </td>
                                 <td>{{ $device->last_seen_at ? \Illuminate\Support\Carbon::parse($device->last_seen_at)->diffForHumans() : '—' }}</td>

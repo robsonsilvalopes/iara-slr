@@ -87,9 +87,9 @@ jobs:
         with:
           projectPath: desktop/app
           tagName: ${{ env.TAG }}
-          releaseName: IAra-slr ${{ env.TAG }}
+          releaseName: IARA-SLR ${{ env.TAG }}
           releaseBody: |
-            IAra-slr Desktop installers.
+            IARA-SLR Desktop installers.
 
             - Windows: `.exe` (recommended) or `.msi`. The installer is not signed yet; SmartScreen may ask for "More info → Run anyway".
             - Linux: `.AppImage` (updates itself), `.deb`, or `.rpm`.

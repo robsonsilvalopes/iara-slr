@@ -1,7 +1,8 @@
 import type { MessageKey } from "./pt-BR";
 
 export const en: Record<MessageKey, string> = {
-  "app.name": "IAra-slr",
+  "app.name": "IARA-SLR",
+  "app.fullName": "Intelligent Assistant for Review Automation – Systematic Literature Review",
   "app.tagline": "AI-assisted systematic literature reviews",
 
   "common.save": "Save",
@@ -108,9 +109,9 @@ export const en: Record<MessageKey, string> = {
 
   "error.title": "Something went wrong",
   "error.alreadyExists": "A folder with this name already exists in the chosen location.",
-  "error.notAProject": "This folder is not an IAra-slr project.",
+  "error.notAProject": "This folder is not an IARA-SLR project.",
   "error.projectInUse": "This project is already open in another window or program.",
-  "error.newerVersion": "This project was created by a newer version of IAra-slr. Update the app.",
+  "error.newerVersion": "This project was created by a newer version of IARA-SLR. Update the app.",
   "error.invalidFolderName": "The project name needs letters or numbers.",
   "error.nameRequired": "The project name is required.",
   "error.nameTooLong": "The project name is too long (255 characters at most).",
@@ -277,7 +278,7 @@ export const en: Record<MessageKey, string> = {
   "error.dateFromRequired": "Enter the start date of the search date range.",
   "error.dateToRequired": "Enter the end date of the search date range.",
   "error.dateOrder": "The end date must be on or after the start date.",
-  "error.notAnExport": "The file is not an IAra-slr project export.",
+  "error.notAnExport": "The file is not an IARA-SLR project export.",
   "error.nothingToImport": "The file has none of the selected items.",
   "error.notFound": "The item no longer exists.",
   "error.noSections": "Select at least one item.",
@@ -1096,7 +1097,7 @@ export const en: Record<MessageKey, string> = {
   // sync (Phase 8)
   "home.cloneProject": "Download from server",
   "server.title": "Web server",
-  "server.hint": "Connect the IAra-slr web version to review in pairs and sync projects. Each server has its own account; AI API keys are never sent.",
+  "server.hint": "Connect the IARA-SLR web version to review in pairs and sync projects. Each server has its own account; AI API keys are never sent.",
   "server.none": "No server added.",
   "server.connectedAs": "Connected as {name} since {date}",
   "server.notConnected": "Account not connected",

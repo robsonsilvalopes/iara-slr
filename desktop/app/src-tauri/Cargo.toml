@@ -1,6 +1,6 @@
 [package]
 name = "ai-litreview-desktop"
-description = "IAra-slr Desktop: AI-assisted systematic literature reviews."
+description = "IARA-SLR Desktop: AI-assisted systematic literature reviews."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

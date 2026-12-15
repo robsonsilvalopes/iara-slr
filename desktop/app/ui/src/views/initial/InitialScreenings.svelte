@@ -143,7 +143,7 @@
       const path = await save({
         title: t("screening.exportFile"),
         defaultPath,
-        filters: [{ name: "IAra-slr", extensions: ["json"] }],
+        filters: [{ name: "IARA-SLR", extensions: ["json"] }],
       });
       if (!path) return;
       const n = await api.exportScreeningFile(s.uuid, path);
@@ -157,7 +157,7 @@
       const path = await open({
         title: t("screening.importFile"),
         multiple: false,
-        filters: [{ name: "IAra-slr", extensions: ["json"] }],
+        filters: [{ name: "IARA-SLR", extensions: ["json"] }],
       });
       if (typeof path !== "string") return;
       const r = await api.importScreeningFile(path);

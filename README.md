@@ -1,6 +1,6 @@
-# IAra-slr
+# IARA-SLR
 
-**IAra-slr** supports **AI-assisted Systematic Literature Reviews (SLRs)**: protocol, study import, duplicate removal, initial and final selection, data extraction, quality assessment, and reporting with PRISMA 2020. It has two versions that work alone or together:
+**IARA-SLR** (Intelligent Assistant for Review Automation – Systematic Literature Review) supports **AI-assisted Systematic Literature Reviews (SLRs)**: protocol, study import, duplicate removal, initial and final selection, data extraction, quality assessment, and reporting with PRISMA 2020. It has two versions that work alone or together:
 
 - a **web version**, which a research group installs on its own server;
 - a **desktop version**, which each researcher installs on their own computer and can sync with that server.
@@ -11,7 +11,7 @@ Language models are optional. They can run **locally**, with [Ollama](https://ol
 
 ## Why two versions
 
-A systematic review is teamwork that takes months, but much of it is done alone: reading abstracts, deciding on full texts, extracting data. IAra-slr covers both situations.
+A systematic review is teamwork that takes months, but much of it is done alone: reading abstracts, deciding on full texts, extracting data. IARA-SLR covers both situations.
 
 - **The lab keeps its own data.** The web version runs on a server of the research group, with Docker. Projects, PDFs, and decisions stay in an installation the group controls.
 - **Local models on the lab's hardware.** If the server has a GPU, the whole group can use local models through Ollama. The text of the studies does not go to an external provider, and there is no cost per call.

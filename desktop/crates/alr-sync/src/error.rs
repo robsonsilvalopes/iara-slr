@@ -8,7 +8,7 @@ pub enum SyncError {
     #[error("the account is not connected to this server, or the connection expired: connect again in Settings → Web server")]
     Unauthorized,
 
-    #[error("the server does not accept this version of the app (it accepts schema {0:?}, the app uses {1}); update IAra-slr")]
+    #[error("the server does not accept this version of the app (it accepts schema {0:?}, the app uses {1}); update IARA-SLR")]
     Incompatible(Vec<u32>, u32),
 
     #[error("the server refused ({status} {code}): {message}")]

@@ -1,6 +1,6 @@
 [package]
 name = "alr-io"
-description = "IAra-slr file reading and writing: spreadsheets, BibTeX/RIS, and XLSX exports."
+description = "IARA-SLR file reading and writing: spreadsheets, BibTeX/RIS, and XLSX exports."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

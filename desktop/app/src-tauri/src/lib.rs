@@ -1,4 +1,4 @@
-//! IAra-slr Desktop: Tauri window and commands.
+//! IARA-SLR Desktop: Tauri window and commands.
 
 mod appraisal;
 mod commands;
@@ -32,7 +32,7 @@ pub fn run() {
     };
     // The guard keeps the file log writing until the process ends.
     let _log_guard = init_logging(&paths);
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), "IAra-slr starting");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "IARA-SLR starting");
 
     let config = match ConfigStore::load(&paths.config_dir) {
         Ok(c) => c,
@@ -227,7 +227,7 @@ pub fn run() {
                 sync::sync_before_close(&state).await;
                 state.close_project().await;
             });
-            tracing::info!("IAra-slr closed");
+            tracing::info!("IARA-SLR closed");
         }
     });
 }

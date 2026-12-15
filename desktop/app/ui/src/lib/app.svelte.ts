@@ -57,7 +57,7 @@ export function showProject(project: ProjectView): void {
   if (app.project?.info.uuid !== project.info.uuid) app.step = "projectInfo";
   app.project = project;
   app.view = "project";
-  document.title = `${project.info.name} · IAra-slr`;
+  document.title = `${project.info.name} · IARA-SLR`;
 }
 
 export async function closeProject(): Promise<void> {
@@ -68,7 +68,7 @@ export async function closeProject(): Promise<void> {
   }
   app.project = null;
   app.view = "home";
-  document.title = "IAra-slr";
+  document.title = "IARA-SLR";
 }
 
 /** Opens an app screen (outside the project); "Back" returns to the previous screen. */

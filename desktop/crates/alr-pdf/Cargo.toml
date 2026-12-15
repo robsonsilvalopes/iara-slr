@@ -1,6 +1,6 @@
 [package]
 name = "alr-pdf"
-description = "IAra-slr PDF → Markdown, with PDFium (no Python)."
+description = "IARA-SLR PDF → Markdown, with PDFium (no Python)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

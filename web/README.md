@@ -1,8 +1,8 @@
-# IAra-slr Web
+# IARA-SLR Web
 
-> Web app of [IAra-slr](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). The desktop app is in [desktop/](../desktop/README.md) and the sync contract in [sync-api/](../sync-api/README.md).
+> Web app of [IARA-SLR](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). The desktop app is in [desktop/](../desktop/README.md) and the sync contract in [sync-api/](../sync-api/README.md).
 
-**IAra-slr** is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, **quality assessment**, and **reporting**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
+**IARA-SLR** (Intelligent Assistant for Review Automation – Systematic Literature Review) is a collaborative, web-based tool for **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It supports the full SLR workflow—from **protocol definition** through **study import**, **duplicate removal**, **initial and final study selection**, **structured data extraction**, **quality assessment**, and **reporting**—with optional Large Language Models (LLMs) via the [OpenRouter](https://openrouter.ai) API (365+ models) or **local inference** via [Ollama](https://ollama.com).
 
 **Live demo of the original AI LitReview:** [https://ailitreview.dzp.net.br](https://ailitreview.dzp.net.br)
 
@@ -26,9 +26,9 @@
 
 ## SLR workflow and phases
 
-IAra-slr follows the established SLR process (planning → execution → reporting). In the tool, work is organized into **projects** (one SLR per project) with **multi-user collaboration** and per-project data isolation.
+IARA-SLR follows the established SLR process (planning → execution → reporting). In the tool, work is organized into **projects** (one SLR per project) with **multi-user collaboration** and per-project data isolation.
 
-| Phase | Activities in IAra-slr |
+| Phase | Activities in IARA-SLR |
 |-------|---------------------------|
 | **Planning** | Protocol definition: research questions (RQs), search strings, inclusion criteria (ICs), exclusion criteria (ECs), and the data extraction form (extraction fields). |
 | **Execution** | Study import (Excel/CSV, BibTeX/RIS, manual entry, bulk PDF upload), duplicate removal, **initial selection** (title/abstract), **final selection** (full-text PDF), **data extraction**, and an optional **quality assessment** of the included studies. |
@@ -530,7 +530,7 @@ docker compose down
 
 ## Citation
 
-IAra-slr is derived from AI LitReview. If you use it in research, please cite the SBES 2026 tool paper:
+IARA-SLR is derived from AI LitReview. If you use it in research, please cite the SBES 2026 tool paper:
 
 > Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. *AI LitReview: A Web-Based Tool for AI-Assisted Systematic Literature Reviews.* 40th Brazilian Symposium on Software Engineering (SBES 2026).
 

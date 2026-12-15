@@ -88,7 +88,7 @@ impl Section {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ExchangeError {
-    #[error("the file is not an IAra-slr project export")]
+    #[error("the file is not an IARA-SLR project export")]
     NotAnExport,
     #[error("the file has none of the chosen sections")]
     NothingToImport,

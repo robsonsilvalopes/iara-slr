@@ -1,4 +1,4 @@
-//! Storage of an IAra-slr project.
+//! Storage of an IARA-SLR project.
 //!
 //! A project is a `<name>.alrproj` folder (section 3.3 of the plan):
 //!

@@ -1,6 +1,6 @@
 {
   "folders": [
-    { "name": "IAra-slr", "path": "." },
+    { "name": "IARA-SLR", "path": "." },
     { "name": "web", "path": "web" },
     { "name": "desktop", "path": "desktop" },
     { "name": "sync-api", "path": "sync-api" }

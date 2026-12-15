@@ -81,7 +81,7 @@ Artisan::command('sync:oauth-client', function () {
     $client = \App\Sync\DesktopClient::ensure();
     $this->info('Desktop OAuth client ready (public, PKCE, redirect to 127.0.0.1 on any port).');
     $this->line('Client id: ' . $client->id);
-})->purpose('Create or update the OAuth client of the AI LitReview desktop app (sync API)');
+})->purpose('Create or update the OAuth client of the IARA-SLR desktop app (sync API)');
 
 Artisan::command('sync:prune', function () {
     /** @var ClosureCommand $this */

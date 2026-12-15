@@ -1,6 +1,6 @@
 [package]
 name = "alr-sources"
-description = "IAra-slr search on the database APIs (IEEE Xplore, Scopus, OpenAlex, PubMed)."
+description = "IARA-SLR search on the database APIs (IEEE Xplore, Scopus, OpenAlex, PubMed)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

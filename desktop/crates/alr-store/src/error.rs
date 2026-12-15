@@ -5,13 +5,13 @@ pub enum StoreError {
     #[error("a file or folder already exists at {0}")]
     AlreadyExists(PathBuf),
 
-    #[error("{0} is not an IAra-slr project folder")]
+    #[error("{0} is not an IARA-SLR project folder")]
     NotAProject(PathBuf),
 
     #[error("the project at {0} is already open in another window or program")]
     InUse(PathBuf),
 
-    #[error("the project was created by a newer version of IAra-slr (unknown migration {0})")]
+    #[error("the project was created by a newer version of IARA-SLR (unknown migration {0})")]
     NewerVersion(i64),
 
     #[error("the project name does not produce a valid folder name")]

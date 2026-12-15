@@ -58,6 +58,7 @@
 <div class="home">
   <section class="hero">
     <h1>{t("app.name")}</h1>
+    <p lang="en">{t("app.fullName")}</p>
     <p class="muted">{t("app.tagline")}</p>
     <div class="actions">
       <button class="btn primary" onclick={() => (creating = true)} disabled={busy}>

@@ -1,4 +1,4 @@
-# IAra-slr Desktop: implementation plan in Rust (Windows and Linux)
+# IARA-SLR Desktop: implementation plan in Rust (Windows and Linux)
 
 > Written while the project was still called AI LitReview and the desktop app had its own repository. Names and paths from that time, such as `ai_litreview_desktop/`, are kept where they describe decisions and records.
 

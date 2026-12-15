@@ -149,7 +149,7 @@ pub enum ScreeningError {
     SampleRequired,
     #[error("the remaining studies are only screened by applying a configuration approved in the calibration")]
     RestNotAllowed,
-    #[error("the file is not a screening exported by IAra-slr: {detail}")]
+    #[error("the file is not a screening exported by IARA-SLR: {detail}")]
     InvalidFile { detail: String },
     #[error("the model does not accept the reasoning effort {effort:?}")]
     EffortNotAccepted {

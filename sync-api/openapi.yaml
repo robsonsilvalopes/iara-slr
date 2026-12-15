@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: IAra-slr — Sync API
+  title: IARA-SLR — Sync API
   version: "1.0"
-  summary: Sync between the IAra-slr desktop app and the web version (Laravel).
+  summary: Sync between the IARA-SLR desktop app and the web version (Laravel).
   description: |
     Sync contract (section 3.7 of IMPLEMENTATION_PLAN.md). The rules that do not fit in
     OpenAPI (field-by-field merge, who can change what, order of the operations, outbox

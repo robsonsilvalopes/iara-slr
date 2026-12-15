@@ -1,6 +1,6 @@
 [package]
 name = "alr-llm"
-description = "IAra-slr AI clients: OpenRouter and Ollama (model catalog, calls, tokens, and cost)."
+description = "IARA-SLR AI clients: OpenRouter and Ollama (model catalog, calls, tokens, and cost)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

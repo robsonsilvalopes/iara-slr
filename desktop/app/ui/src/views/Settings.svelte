@@ -154,6 +154,7 @@
     {#if app.info}
       <section class="card">
         <h2>{t("settings.about")}</h2>
+        <p>{t("app.name")}: <span lang="en">{t("app.fullName")}</span></p>
         <dl>
           <dt>{t("settings.version")}</dt>
           <dd>{app.info.version} · {app.info.projectFormat}</dd>

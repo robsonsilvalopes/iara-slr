@@ -1,7 +1,7 @@
 {
   "apiVersion": "1.0",
   "schemaVersions": [1],
-  "server": { "name": "IAra-slr", "version": "3.8.0" },
+  "server": { "name": "IARA-SLR", "version": "3.8.0" },
   "limits": {
     "maxBatchChanges": 500,
     "maxBatchBytes": 8388608,

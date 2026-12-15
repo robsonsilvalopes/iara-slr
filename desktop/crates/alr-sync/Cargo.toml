@@ -1,6 +1,6 @@
 [package]
 name = "alr-sync"
-description = "Sync with the IAra-slr web version (contract in sync-api/)."
+description = "Sync with the IARA-SLR web version (contract in sync-api/)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

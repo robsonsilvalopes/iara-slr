@@ -1,5 +1,6 @@
 export const ptBR = {
-  "app.name": "IAra-slr",
+  "app.name": "IARA-SLR",
+  "app.fullName": "Intelligent Assistant for Review Automation – Systematic Literature Review",
   "app.tagline": "Revisões sistemáticas da literatura assistidas por IA",
 
   "common.save": "Salvar",
@@ -106,9 +107,9 @@ export const ptBR = {
 
   "error.title": "Algo deu errado",
   "error.alreadyExists": "Já existe uma pasta com esse nome no local escolhido.",
-  "error.notAProject": "Esta pasta não é um projeto do IAra-slr.",
+  "error.notAProject": "Esta pasta não é um projeto do IARA-SLR.",
   "error.projectInUse": "Este projeto já está aberto em outra janela ou programa.",
-  "error.newerVersion": "Este projeto foi criado por uma versão mais nova do IAra-slr. Atualize o app.",
+  "error.newerVersion": "Este projeto foi criado por uma versão mais nova do IARA-SLR. Atualize o app.",
   "error.invalidFolderName": "O nome do projeto precisa ter letras ou números.",
   "error.nameRequired": "O nome do projeto é obrigatório.",
   "error.nameTooLong": "O nome do projeto é longo demais (máximo de 255 caracteres).",
@@ -275,7 +276,7 @@ export const ptBR = {
   "error.dateFromRequired": "Informe a data inicial do intervalo da busca.",
   "error.dateToRequired": "Informe a data final do intervalo da busca.",
   "error.dateOrder": "A data final deve ser igual ou posterior à inicial.",
-  "error.notAnExport": "O arquivo não é uma exportação de projeto do IAra-slr.",
+  "error.notAnExport": "O arquivo não é uma exportação de projeto do IARA-SLR.",
   "error.nothingToImport": "O arquivo não tem nenhum dos itens escolhidos.",
   "error.notFound": "O item não existe mais.",
   "error.noSections": "Escolha ao menos um item.",
@@ -1094,7 +1095,7 @@ export const ptBR = {
   // sincronização (Fase 8)
   "home.cloneProject": "Baixar do servidor",
   "server.title": "Servidor web",
-  "server.hint": "Conecte a versão web do IAra-slr para fazer revisão em dupla e sincronizar projetos. Cada servidor tem sua própria conta; a chave de API de IA nunca é enviada.",
+  "server.hint": "Conecte a versão web do IARA-SLR para fazer revisão em dupla e sincronizar projetos. Cada servidor tem sua própria conta; a chave de API de IA nunca é enviada.",
   "server.none": "Nenhum servidor adicionado.",
   "server.connectedAs": "Conectado como {name} desde {date}",
   "server.notConnected": "Conta não conectada",

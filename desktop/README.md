@@ -1,8 +1,8 @@
-# IAra-slr Desktop
+# IARA-SLR Desktop
 
-**IAra-slr Desktop** is an app for Windows and Linux that supports **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It covers the whole process: **protocol**, **study import and search**, **duplicate removal**, **initial and final selection**, **data extraction**, **quality assessment**, and a **report with PRISMA 2020**. Large Language Models (LLMs) are optional and come from [OpenRouter](https://openrouter.ai) (hundreds of cloud models) or [Ollama](https://ollama.com) (local models, with no data sent out).
+**IARA-SLR Desktop** (Intelligent Assistant for Review Automation – Systematic Literature Review) is an app for Windows and Linux that supports **AI-assisted Systematic Literature Reviews (SLRs)** in Software Engineering and related fields. It covers the whole process: **protocol**, **study import and search**, **duplicate removal**, **initial and final selection**, **data extraction**, **quality assessment**, and a **report with PRISMA 2020**. Large Language Models (LLMs) are optional and come from [OpenRouter](https://openrouter.ai) (hundreds of cloud models) or [Ollama](https://ollama.com) (local models, with no data sent out).
 
-It is the desktop version of [IAra-slr](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview), and exchanges data with the [web version](../web/README.md). The desktop app works **with no server and no account**. Each review is a folder on your computer, and you can sync it with the web to review in pairs.
+It is the desktop version of [IARA-SLR](../README.md), derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview), and exchanges data with the [web version](../web/README.md). The desktop app works **with no server and no account**. Each review is a folder on your computer, and you can sync it with the web to review in pairs.
 
 **Download:** installers for Windows (`.exe`, `.msi`) and Linux (`.AppImage`, `.deb`, `.rpm`) on the [Releases](https://github.com/robsonsilvalopes/iara-slr/releases) page. The app tells you when there is a new version.
 
@@ -23,7 +23,7 @@ It is the desktop version of [IAra-slr](../README.md), derived from [AI LitRevie
 
 ## Review workflow
 
-IAra-slr follows the established SLR process (planning → execution → reporting). Each review is a **project**, and the project sidebar shows the steps in order, with a ✓ on the finished ones and a summary of what is missing on hover.
+IARA-SLR follows the established SLR process (planning → execution → reporting). Each review is a **project**, and the project sidebar shows the steps in order, with a ✓ on the finished ones and a summary of what is missing on hover.
 
 | Phase | Steps in the app |
 |-------|------------------|
@@ -71,7 +71,7 @@ The planning export formats are the same, and "Download from server" brings a pr
 ## Installation
 
 1. Download the installer for your platform from [Releases](https://github.com/robsonsilvalopes/iara-slr/releases):
-   - **Windows 10/11:** `IAra-slr_x.y.z_x64-setup.exe` (recommended) or the `.msi`. The installer is not code-signed yet, so SmartScreen may warn you: click **More info → Run anyway**. WebView2 is installed if missing.
+   - **Windows 10/11:** `IARA-SLR_x.y.z_x64-setup.exe` (recommended) or the `.msi`. The installer is not code-signed yet, so SmartScreen may warn you: click **More info → Run anyway**. WebView2 is installed if missing.
    - **Linux:** `.AppImage` (runs directly and updates itself), `.deb` (Debian/Ubuntu), or `.rpm` (Fedora). Saving API keys requires a password vault (GNOME Keyring or KWallet).
 2. Open the app and enter your reviewer name in **Settings**.
 3. To use AI: add your **OpenRouter** key or the **Ollama** address (default `http://localhost:11434`) and choose the models in **AI models**.
@@ -259,7 +259,7 @@ On Linux, only the AppImage updates itself; `.deb` and `.rpm` are updated by dow
 
 ## Citation
 
-IAra-slr is derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). If you use it in research, please cite the SBES 2026 tool paper:
+IARA-SLR is derived from [AI LitReview](https://github.com/Deizepe/AI_LitReview). If you use it in research, please cite the SBES 2026 tool paper:
 
 > Anderson Deizepe, Katia Romero Felizardo, and Roberto Pereira. *AI LitReview: A Web-Based Tool for AI-Assisted Systematic Literature Reviews.* 40th Brazilian Symposium on Software Engineering (SBES 2026).
 

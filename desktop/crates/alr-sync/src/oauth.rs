@@ -143,7 +143,7 @@ impl PendingLogin {
                 respond(
                     &mut socket,
                     400,
-                    "Response from another sign-in. Go back to IAra-slr and try again.",
+                    "Response from another sign-in. Go back to IARA-SLR and try again.",
                 )
                 .await;
                 continue;
@@ -169,7 +169,7 @@ impl PendingLogin {
             respond(
                 &mut socket,
                 200,
-                "Account connected to IAra-slr. You can close this window and go back to the app.",
+                "Account connected to IARA-SLR. You can close this window and go back to the app.",
             )
             .await;
             return Ok(code);
@@ -240,7 +240,7 @@ async fn respond(socket: &mut tokio::net::TcpStream, status: u16, message: &str)
         _ => "Bad Request",
     };
     let body = format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>IAra-slr</title>\
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>IARA-SLR</title>\
          </head><body style=\"font-family:sans-serif;margin:3rem\"><p>{}</p></body></html>",
         message.replace('<', "&lt;")
     );

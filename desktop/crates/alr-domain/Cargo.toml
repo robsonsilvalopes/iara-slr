@@ -1,6 +1,6 @@
 [package]
 name = "alr-domain"
-description = "IAra-slr types and rules, with no IO (no network, no database)."
+description = "IARA-SLR types and rules, with no IO (no network, no database)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

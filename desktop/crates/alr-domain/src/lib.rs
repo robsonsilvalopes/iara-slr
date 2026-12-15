@@ -1,4 +1,4 @@
-//! Types and rules of IAra-slr.
+//! Types and rules of IARA-SLR.
 //!
 //! This crate does no IO: no network, database, or files. It holds the rules that must give the
 //! same result as the web version (section 3.6 of the plan).
