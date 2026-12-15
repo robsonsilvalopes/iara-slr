@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "ai-litreview-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-config",
  "alr-domain",
@@ -95,7 +95,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alr-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "jiff 1.1.0",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "alr-domain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "deunicode",
  "jiff 1.1.0",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "alr-io"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calamine",
  "csv",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "alr-jobs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "alr-llm",
@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "alr-llm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "reqwest",
@@ -166,7 +166,7 @@ dependencies = [
 
 [[package]]
 name = "alr-pdf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pdfium-render",
  "thiserror 2.0.21",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "alr-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "html-escape",
@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "alr-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "jiff 1.1.0",
@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "alr-sync"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alr-domain",
  "alr-store",
