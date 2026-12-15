@@ -80,7 +80,7 @@ Download the installer from [Releases](https://github.com/robsonsilvalopes/iara-
      php artisan sync:oauth-client     # registers the desktop app
      ```
 
-   The Coolify file does not pass these settings to the containers yet, so syncing currently needs the standard Docker installation.
+   On Coolify, the keys go in variables instead, and the client is registered on each deploy: see [Coolify](web/README.md#production-deployment-coolify).
 
 4. Researchers who work from home need to reach that address, for example through the institution's VPN. If it is only available inside the lab, they can work offline and sync when they are back.
 

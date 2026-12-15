@@ -6,7 +6,10 @@
 # PHP local.ini and nginx default.conf come from the image (a file bind on the Coolify host fails if the path does not exist).
 # Storage: AWS S3 (set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET, and the region in Coolify).
 # The Laravel code comes from the image (a ./ bind on Coolify does not replicate the repo, and artisan would fail).
-# The "migrate" service runs scripts/coolify-migrate.sh (optimize:clear + migrate with retries).
+# The "migrate" service runs scripts/coolify-migrate.sh (optimize:clear + migrate with retries;
+# with the sync API on, it also registers the desktop OAuth client).
+# Desktop sync (off by default): set SYNC_API_ENABLED=true and the Passport keys PASSPORT_PRIVATE_KEY
+# and PASSPORT_PUBLIC_KEY (PEM; a multiline variable, or one line with \n). See web/README.md.
 # exclude_from_hc: Coolify extension (removed before `docker compose` on deploy). Do not run
 # `docker compose -f docker-compose.coolify.yml config` locally without removing those keys.
 # https://coolify.io/docs/knowledge-base/docker/compose#exclude-from-healthchecks
@@ -27,6 +30,10 @@ x-laravel-env: &laravel-env
   AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
   AWS_BUCKET: ${AWS_BUCKET:?}
   AWS_URL: ${AWS_URL:-}
+  SYNC_API_ENABLED: ${SYNC_API_ENABLED:-false}
+  SYNC_OAUTH_CLIENT_ID: ${SYNC_OAUTH_CLIENT_ID:-0193a0f0-a1d0-7000-8000-00000000de5c}
+  PASSPORT_PRIVATE_KEY: ${PASSPORT_PRIVATE_KEY:-}
+  PASSPORT_PUBLIC_KEY: ${PASSPORT_PUBLIC_KEY:-}
 
 # Two fixed queue:work processes (avoids scaling a single service to N on Coolify).
 x-queue-worker: &queue-worker

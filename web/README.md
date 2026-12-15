@@ -497,6 +497,20 @@ Use **`web/docker-compose.coolify.yml`**. The images are built from the reposito
 
 Required variables include `APP_KEY`, `DB_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, and `APP_URL` / `SERVICE_URL_WEB`.
 
+**Desktop sync (optional, off by default).** The containers are rebuilt on each deploy, so the Passport keys go in variables instead of files:
+
+1. Generate the key pair once, on any machine with OpenSSL:
+
+   ```bash
+   openssl genrsa -out oauth-private.key 4096
+   openssl rsa -in oauth-private.key -pubout -out oauth-public.key
+   ```
+
+2. In Coolify, set `SYNC_API_ENABLED=true`, and paste the content of each file into `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` (mark them as multiline, or write them in one line with `\n` between the lines). Keep the private key secret and do not change it later: a new key signs out every desktop.
+3. Deploy. The `migrate` service registers the desktop OAuth client (`php artisan sync:oauth-client`) and warns in its log if the keys are missing. `SYNC_OAUTH_CLIENT_ID` only needs to be set if you changed the client id.
+
+The domain of the `web` service must be HTTPS: the desktop refuses plain HTTP, except on `localhost`.
+
 MySQL and S3 are provisioned outside the compose file. For Ollama on the host, set `http://host.docker.internal:11434/` in user **Settings**.
 
 Recommended health check on `web`: path **`/up`**, HTTP **200**.

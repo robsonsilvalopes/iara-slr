@@ -11,6 +11,13 @@ sleep_seconds=2
 
 for attempt in $(seq 1 "${max_attempts}"); do
   if php artisan migrate --force --no-interaction; then
+    if [ "${SYNC_API_ENABLED:-false}" = "true" ]; then
+      if [ -z "${PASSPORT_PRIVATE_KEY:-}" ] || [ -z "${PASSPORT_PUBLIC_KEY:-}" ]; then
+        echo "migrate: SYNC_API_ENABLED is true but PASSPORT_PRIVATE_KEY/PASSPORT_PUBLIC_KEY are empty: the desktop cannot sign in" >&2
+      fi
+      # Creates or updates the desktop OAuth client (idempotent).
+      php artisan sync:oauth-client --no-interaction || exit 1
+    fi
     exit 0
   fi
   echo "migrate: attempt ${attempt}/${max_attempts} failed, sleeping ${sleep_seconds}s..." >&2
