@@ -131,7 +131,7 @@ class ProcessOpenRouterStudy implements ShouldQueue
                 'Authorization' => 'Bearer ' . $user->openrouter_api_key,
                 'Content-Type' => 'application/json',
                 'HTTP-Referer' => config('app.url'),
-                'X-Title' => 'AILitReview Screening',
+                'X-Title' => 'IARA-SLR Screening',
             ])->post('https://openrouter.ai/api/v1/chat/completions', array_merge([
                 'model' => $modelId,
                 'messages' => [

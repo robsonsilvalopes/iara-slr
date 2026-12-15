@@ -12,8 +12,8 @@ use crate::{
 
 pub const OPENROUTER_URL: &str = "https://openrouter.ai/api/v1";
 /// The project's site and the app's name, which OpenRouter shows in its usage statistics.
-const REFERER: &str = "https://github.com/robsonsilvalopes/AI_LitReview";
-const TITLE: &str = "AI LitReview Desktop";
+const REFERER: &str = "https://github.com/robsonsilvalopes/iara-slr";
+const TITLE: &str = "IARA-SLR Desktop";
 /// Temperature when the screening does not set one (the same as the web's).
 pub(crate) const DEFAULT_TEMPERATURE: f64 = 0.7;
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);

@@ -86,7 +86,7 @@ class QualityAssessmentAi
                 'Authorization' => 'Bearer ' . $user->openrouter_api_key,
                 'Content-Type' => 'application/json',
                 'HTTP-Referer' => config('app.url'),
-                'X-Title' => 'AILitReview Quality Assessment',
+                'X-Title' => 'IARA-SLR Quality Assessment',
             ])->post('https://openrouter.ai/api/v1/chat/completions', [
                 'model' => $model,
                 'messages' => [['role' => 'user', 'content' => $prompt]],

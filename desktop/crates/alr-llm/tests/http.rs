@@ -22,7 +22,7 @@ async fn openrouter_chat_sends_key_and_parameters() {
     Mock::given(method("POST"))
         .and(path("/chat/completions"))
         .and(header("authorization", "Bearer sk-test"))
-        .and(header("x-title", "AI LitReview Desktop"))
+        .and(header("x-title", "IARA-SLR Desktop"))
         .and(body_json(json!({
             "model": "openai/gpt-5-mini",
             "messages": [{"role": "user", "content": "Is this study about screening?"}],
